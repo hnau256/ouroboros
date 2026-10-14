@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
+import org.hnau.bagent.processor.dto.TaskId
 import org.hnau.commons.kotlin.KeyValue
 
 fun main(): Unit = runBlocking {

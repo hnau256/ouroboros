@@ -8,10 +8,7 @@ import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
 
-interface TasksRepository {
 
-    suspend fun getTasks(): StateFlow<List<KeyValue<TaskId, TaskInfo>>>
-}
 
 inline fun <R> StateFlow<List<KeyValue<TaskId, TaskInfo>>>.handleTasksStates(
     scope: CoroutineScope,

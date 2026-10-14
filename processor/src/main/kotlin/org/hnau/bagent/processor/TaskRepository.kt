@@ -1,4 +1,3 @@
 package org.hnau.bagent.processor
 
-interface TaskRepository {
-}
+interface TaskRepository

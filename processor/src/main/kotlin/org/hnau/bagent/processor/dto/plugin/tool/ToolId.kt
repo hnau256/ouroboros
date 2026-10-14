@@ -4,6 +4,7 @@ import org.hnau.bagent.processor.dto.plugin.PluginId
 import org.hnau.commons.kotlin.mapper.Mapper
 import org.hnau.commons.kotlin.mapper.plus
 import org.hnau.commons.kotlin.mapper.stringSplit
+import org.hnau.commons.kotlin.mapper.stringToStringsBySeparator
 
 data class ToolId(
     val safeness: ToolSafeness,
@@ -13,7 +14,7 @@ data class ToolId(
 
     companion object {
 
-        val stringMapper: Mapper<String, ToolId> = Mapper.stringSplit('_') + Mapper(
+        val stringMapper: Mapper<String, ToolId> = Mapper.stringToStringsBySeparator('_') + Mapper(
             direct = { elements ->
                 ToolId(
                     safeness = ToolSafeness.stringMapper.direct(elements[0]),

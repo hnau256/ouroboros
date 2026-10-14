@@ -7,4 +7,5 @@ plugins {
 dependencies {
     implementation(libs.sqlite.jdbc)
     implementation(libs.flyway.core)
+    implementation(hnau.kotlinx.serialization.json)
 }

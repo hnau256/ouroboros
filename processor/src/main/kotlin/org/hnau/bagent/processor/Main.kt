@@ -7,7 +7,6 @@ import kotlinx.coroutines.runBlocking
 import org.hnau.bagent.processor.db.getTasks
 import org.hnau.bagent.processor.db.utils.DBAccessor
 import org.hnau.bagent.processor.db.utils.DBAdapter
-import org.hnau.bagent.processor.db.utils.migrate
 import org.hnau.bagent.processor.db.utils.sqlite
 import org.hnau.bagent.processor.dto.TaskId
 import org.hnau.commons.kotlin.KeyValue
@@ -16,13 +15,11 @@ import java.io.File
 fun main(): Unit = runBlocking {
 
     val dbAccessor = DBAccessor.create(
-        DBAdapter
-            .sqlite(File("db.sqlite")) //TODO
-            .apply { migrate() }
+        DBAdapter.sqlite(File("db.sqlite")) //TODO
     )
 
     val tasks: StateFlow<List<KeyValue<TaskId, TaskInfo>>> =
-        dbAccessor.getTasks()
+        dbAccessor.getTasks(this)
 
     processTasksStates(
         scope = this,

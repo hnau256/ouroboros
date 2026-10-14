@@ -1,6 +1,7 @@
 package org.hnau.bagent.processor
 
 import arrow.core.NonEmptyList
+import org.hnau.bagent.processor.dto.Message
 import org.hnau.bagent.processor.dto.plugin.tool.ToolCall
 import org.hnau.bagent.processor.dto.plugin.tool.ToolResponse
 import org.hnau.commons.gen.fold.annotations.Fold
@@ -10,7 +11,7 @@ import org.hnau.commons.kotlin.KeyValue
 sealed interface TaskState {
 
     data class WaitingForLLM(
-        val addLLMAnswer: suspend (String) -> Unit,
+        val addLLMAnswer: suspend (Message) -> Unit,
         val requestTools: suspend (NonEmptyList<KeyValue<ToolCall.Id, ToolCall>>) -> Unit,
     ) : TaskState
 

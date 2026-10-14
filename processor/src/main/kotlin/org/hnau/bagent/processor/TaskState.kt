@@ -16,6 +16,7 @@ sealed interface TaskState {
     ) : TaskState
 
     data class WaitingForTools(
+        val toolsToExecute: NonEmptyList<KeyValue<ToolCall.Id, ToolCall>>,
         val addToolsResults: suspend (NonEmptyList<KeyValue<ToolCall.Id, ToolResponse>>) -> Unit,
     ) : TaskState
 

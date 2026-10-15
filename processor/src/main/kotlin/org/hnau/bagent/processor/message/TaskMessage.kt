@@ -20,13 +20,6 @@ data class TaskMessage(
     val kind: Kind,
 ) {
 
-    val role: MessageRole
-        get() = kind.fold(
-            ifSystem = { MessageRole.System },
-            ifUser = { MessageRole.User },
-            ifAssistant = { MessageRole.Assistant },
-        )
-
     @Fold
     @Serializable
     sealed interface Kind {

@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import org.hnau.bagent.processor.message.RequestRole
 import org.hnau.bagent.processor.message.TaskMessage
 import org.hnau.bagent.processor.message.TaskMessage.ResponsePart.ToolRequest
 import org.hnau.bagent.processor.message.TaskMessage.SafeToolRequestState
@@ -160,8 +161,7 @@ internal class TaskRepositoryImpl(
     ) {
         val current = record.value.lastMessage ?: return
         val parts = current.kind.fold(
-            ifSystem = { null },
-            ifUser = { null },
+            ifRequest = { _, _ -> null },
             ifAssistant = { it },
         ) ?: return
         val updated = current.copy(
@@ -190,8 +190,7 @@ internal class TaskRepositoryImpl(
             ?: return waitingForUserAnswer(archive)
 
         return message.kind.fold(
-            ifSystem = { waitingForLLM() },
-            ifUser = { waitingForLLM() },
+            ifRequest = { _, _ -> waitingForLLM() },
             ifAssistant = { parts ->
                 val requests = parts.filterIsInstance<ToolRequest>()
                 val awaitingDecision = requests
@@ -257,7 +256,10 @@ internal class TaskRepositoryImpl(
         reason = UserWaitingReason.Answer(
             addUserAnswer = { message ->
                 addMessage(
-                    kind = TaskMessage.Kind.User(part = TextPart(message)),
+                    kind = TaskMessage.Kind.Request(
+                        parts = nonEmptyListOf(TextPart(message)),
+                        role = RequestRole.User,
+                    ),
                 )
             },
         ),

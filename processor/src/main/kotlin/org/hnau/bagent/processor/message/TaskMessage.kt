@@ -25,15 +25,10 @@ data class TaskMessage(
     sealed interface Kind {
 
         @Serializable
-        @SerialName("system")
-        data class System(
+        @SerialName("request")
+        data class Request(
             val parts: NonEmptyList<TextPart>,
-        ) : Kind
-
-        @Serializable
-        @SerialName("user")
-        data class User(
-            val part: TextPart,
+            val role: RequestRole,
         ) : Kind
 
         @Serializable

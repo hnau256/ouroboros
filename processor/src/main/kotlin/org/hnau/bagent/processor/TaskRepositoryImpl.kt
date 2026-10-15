@@ -1,4 +1,4 @@
-package org.hnau.bagent.processor.db
+package org.hnau.bagent.processor
 
 import arrow.core.NonEmptyList
 import arrow.core.NonEmptySet
@@ -8,10 +8,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import org.hnau.bagent.processor.TaskRepository
-import org.hnau.bagent.processor.TaskState
-import org.hnau.bagent.processor.UserWaitingReason
-import org.hnau.bagent.processor.dto.TaskId
 import org.hnau.bagent.processor.dto.TaskMessage
 import org.hnau.bagent.processor.dto.TaskMessage.ResponsePart.ToolRequest
 import org.hnau.bagent.processor.dto.TaskMessage.SafeToolRequestState
@@ -23,20 +19,12 @@ import org.hnau.bagent.processor.dto.plugin.tool.ToolCall
 import org.hnau.bagent.processor.dto.plugin.tool.ToolResponse
 import org.hnau.bagent.processor.dto.plugin.tool.ToolSafeness
 import org.hnau.bagent.processor.dto.plugin.tool.fold
-import org.hnau.bagent.processor.db.utils.DBAccessor
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
 import kotlin.time.Instant
 
-internal data class TaskRecord(
-    val id: TaskId,
-    val isArchived: Boolean,
-    val lastMessage: TaskMessage?,
-)
-
-internal class DBTaskRepository(
-    val id: TaskId,
-    private val db: DBAccessor,
+internal class TaskRepositoryImpl(
+    private val storage: TaskStorage,
     scope: CoroutineScope,
     initial: TaskRecord,
 ) : TaskRepository {
@@ -66,18 +54,12 @@ internal class DBTaskRepository(
     }
 
     private suspend fun addMessage(message: TaskMessage) {
-        db.appendMessage(
-            taskId = id,
-            message = message,
-        )
+        storage.appendMessage(message)
         record.update { it.copy(lastMessage = message) }
     }
 
     private suspend fun setArchived(isArchived: Boolean) {
-        db.setTaskArchived(
-            taskId = id,
-            isArchived = isArchived,
-        )
+        storage.setArchived(isArchived)
         record.update { it.copy(isArchived = isArchived) }
     }
 
@@ -193,10 +175,7 @@ internal class DBTaskRepository(
                 }
             )
         )
-        db.updateMessage(
-            taskId = id,
-            message = updated,
-        )
+        storage.updateMessage(updated)
         record.update { it.copy(lastMessage = updated) }
     }
 

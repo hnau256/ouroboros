@@ -4,18 +4,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 import org.hnau.bagent.processor.TaskInfo
+import org.hnau.bagent.processor.TaskRecord
+import org.hnau.bagent.processor.TaskRepositoryImpl
 import org.hnau.bagent.processor.dto.MessageRole
 import org.hnau.bagent.processor.dto.TaskId
 import org.hnau.bagent.processor.dto.TaskMessage
 import org.hnau.bagent.processor.dto.fold
-import org.hnau.bagent.processor.dto.foldRaw
 import org.hnau.bagent.processor.db.utils.DBAccessor
 import org.hnau.bagent.processor.db.utils.buildList
 import org.hnau.commons.kotlin.KeyValue
 import java.sql.Connection
-import java.sql.PreparedStatement
 import java.sql.ResultSet
 import kotlin.time.Instant
 
@@ -28,9 +27,11 @@ suspend fun DBAccessor.getTasks(
     }
     return MutableStateFlow(
         records.map { record ->
-            val repository = DBTaskRepository(
-                id = record.id,
-                db = accessor,
+            val repository = TaskRepositoryImpl(
+                storage = DBTaskStorage(
+                    db = accessor,
+                    taskId = record.id,
+                ),
                 scope = scope,
                 initial = record,
             )
@@ -96,89 +97,3 @@ private fun ResultSet.readLastMessage(): TaskMessage? {
             ),
     )
 }
-
-internal suspend fun DBAccessor.appendMessage(
-    taskId: TaskId,
-    message: TaskMessage,
-) {
-    withConnection { connection ->
-        connection.insertMessage(
-            taskId = taskId,
-            message = message,
-        )
-    }
-}
-
-internal suspend fun DBAccessor.updateMessage(
-    taskId: TaskId,
-    message: TaskMessage,
-) {
-    withConnection { connection ->
-        connection
-            .prepareStatement(
-                """
-                UPDATE ${MessagesDBConstants.MessagesTable}
-                    SET ${MessagesDBConstants.RoleColumn} = ?, ${MessagesDBConstants.MessageColumn} = ?
-                WHERE ${MessagesDBConstants.TaskIdColumn} = ? AND ${MessagesDBConstants.TimestampColumn} = ?
-                """.trimIndent()
-            )
-            .apply {
-                setString(1, MessageRole.stringMapper.reverse(message.role))
-                setString(2, message.content())
-                setString(3, TaskId.stringMapper.reverse(taskId))
-                setLong(4, message.timestamp.toEpochMilliseconds())
-            }
-            .use(PreparedStatement::executeUpdate)
-    }
-}
-
-internal suspend fun DBAccessor.setTaskArchived(
-    taskId: TaskId,
-    isArchived: Boolean,
-) {
-    withConnection { connection ->
-        connection
-            .prepareStatement(
-                """
-                UPDATE ${TasksDBConstants.TasksTable}
-                    SET ${TasksDBConstants.IsArchivedColumn} = ?
-                WHERE ${TasksDBConstants.TaskIdColumn} = ?
-                """.trimIndent()
-            )
-            .apply {
-                setInt(1, if (isArchived) 1 else 0)
-                setString(2, TaskId.stringMapper.reverse(taskId))
-            }
-            .use(PreparedStatement::executeUpdate)
-    }
-}
-
-private fun Connection.insertMessage(
-    taskId: TaskId,
-    message: TaskMessage,
-) {
-    prepareStatement(
-        """
-        INSERT INTO ${MessagesDBConstants.MessagesTable} (
-            ${MessagesDBConstants.TaskIdColumn},
-            ${MessagesDBConstants.TimestampColumn},
-            ${MessagesDBConstants.RoleColumn},
-            ${MessagesDBConstants.MessageColumn}
-        )
-        VALUES (?, ?, ?, ?)
-        """.trimIndent()
-    )
-        .apply {
-            setString(1, TaskId.stringMapper.reverse(taskId))
-            setLong(2, message.timestamp.toEpochMilliseconds())
-            setString(3, MessageRole.stringMapper.reverse(message.role))
-            setString(4, message.content())
-        }
-        .use(PreparedStatement::executeUpdate)
-}
-
-private fun TaskMessage.content(): String = kind.foldRaw(
-    ifSystem = { messageJson.encodeToString(TaskMessage.Kind.System.serializer(), it) },
-    ifUser = { messageJson.encodeToString(TaskMessage.Kind.User.serializer(), it) },
-    ifAssistant = { messageJson.encodeToString(TaskMessage.Kind.Assistant.serializer(), it) },
-)

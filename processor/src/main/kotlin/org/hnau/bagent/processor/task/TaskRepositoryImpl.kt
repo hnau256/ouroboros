@@ -3,7 +3,7 @@ package org.hnau.bagent.processor.task
 import arrow.core.NonEmptyList
 import arrow.core.NonEmptySet
 import arrow.core.nonEmptyListOf
-import arrow.core.toNonEmptyListOrThrow
+import arrow.core.toNonEmptyListOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -194,49 +194,53 @@ internal class TaskRepositoryImpl(
             ifUser = { waitingForLLM() },
             ifAssistant = { parts ->
                 val requests = parts.filterIsInstance<ToolRequest>()
-                val awaitingDecision = requests.mapNotNull { request ->
-                    request.kind.foldRaw(
-                        ifSafe = { null },
-                        ifUnsafe = { kind ->
-                            kind.state.fold(
-                                ifAwaitingDecision = { KeyValue(request.id, kind.call) },
-                                ifAwaitingExecution = { null },
-                                ifCompleted = { null },
-                            )
-                        },
-                    )
-                }
-                val awaitingExecution = requests.mapNotNull { request ->
-                    request.kind.foldRaw(
-                        ifSafe = { kind ->
-                            kind.state.fold(
-                                ifAwaitingExecution = { KeyValue(request.id, kind.call) },
-                                ifExecuted = { null },
-                            )
-                        },
-                        ifUnsafe = { kind ->
-                            kind.state.fold(
-                                ifAwaitingDecision = { null },
-                                ifAwaitingExecution = { KeyValue(request.id, kind.call) },
-                                ifCompleted = { null },
-                            )
-                        },
-                    )
-                }
+                val awaitingDecision = requests
+                    .mapNotNull { request ->
+                        request.kind.foldRaw(
+                            ifSafe = { null },
+                            ifUnsafe = { kind ->
+                                kind.state.fold(
+                                    ifAwaitingDecision = { KeyValue(request.id, kind.call) },
+                                    ifAwaitingExecution = { null },
+                                    ifCompleted = { null },
+                                )
+                            },
+                        )
+                    }
+                    .toNonEmptyListOrNull()
+                val awaitingExecution = requests
+                    .mapNotNull { request ->
+                        request.kind.foldRaw(
+                            ifSafe = { kind ->
+                                kind.state.fold(
+                                    ifAwaitingExecution = { KeyValue(request.id, kind.call) },
+                                    ifExecuted = { null },
+                                )
+                            },
+                            ifUnsafe = { kind ->
+                                kind.state.fold(
+                                    ifAwaitingDecision = { null },
+                                    ifAwaitingExecution = { KeyValue(request.id, kind.call) },
+                                    ifCompleted = { null },
+                                )
+                            },
+                        )
+                    }
+                    .toNonEmptyListOrNull()
                 when {
                     requests.isEmpty() -> waitingForUserAnswer(archive)
 
-                    awaitingDecision.isNotEmpty() -> TaskState.WaitingForUser(
+                    awaitingDecision != null -> TaskState.WaitingForUser(
                         archive = archive,
                         reason = UserWaitingReason.ToolCallApproving(
-                            toolsToApprove = awaitingDecision.toNonEmptyListOrThrow(),
+                            toolsToApprove = awaitingDecision,
                             approveToolCalls = { ids -> approveToolCalls(ids) },
                             denyToolCalls = { idReasons -> denyToolCalls(idReasons) },
                         ),
                     )
 
-                    awaitingExecution.isNotEmpty() -> TaskState.WaitingForTools(
-                        toolsToExecute = awaitingExecution.toNonEmptyListOrThrow(),
+                    awaitingExecution != null -> TaskState.WaitingForTools(
+                        toolsToExecute = awaitingExecution,
                         addToolsResults = { results -> addToolsResults(results) },
                     )
 

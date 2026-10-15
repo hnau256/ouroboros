@@ -1,7 +1,7 @@
 package org.hnau.bagent.processor.message
 
 import arrow.core.NonEmptyList
-import arrow.core.toNonEmptyListOrThrow
+import arrow.core.toNonEmptyListOrNull
 import org.hnau.bagent.processor.message.TaskMessage.ResponsePart.ToolRequest
 import org.hnau.bagent.processor.plugin.tool.ToolCall
 import org.hnau.bagent.processor.plugin.tool.ToolResponse
@@ -23,12 +23,8 @@ fun ToolRequest.toToolResponse(): KeyValue<ToolCall.Id, ToolResponse>? = kind.fo
     },
 )
 
-fun TaskMessage.Kind.Assistant.toolResponses(): NonEmptyList<KeyValue<ToolCall.Id, ToolResponse>>? {
-    val requests = parts.filterIsInstance<ToolRequest>()
-    if (requests.isEmpty()) {
-        return null
-    }
-    return requests
+fun TaskMessage.Kind.Assistant.toolResponses(): NonEmptyList<KeyValue<ToolCall.Id, ToolResponse>>? =
+    parts
+        .filterIsInstance<ToolRequest>()
         .map { it.toToolResponse() ?: return null }
-        .toNonEmptyListOrThrow()
-}
+        .toNonEmptyListOrNull()

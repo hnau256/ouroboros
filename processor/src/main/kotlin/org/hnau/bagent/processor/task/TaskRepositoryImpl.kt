@@ -89,8 +89,7 @@ internal class TaskRepositoryImpl(
                             }
                         },
                         ifAwaitingExecution = { request },
-                        ifDenied = { request },
-                        ifExecuted = { request },
+                        ifCompleted = { request },
                     )
                 },
             )
@@ -108,15 +107,18 @@ internal class TaskRepositoryImpl(
                             val reason = reasons[request.id]
                             if (reason != null) {
                                 request.copy(
-                                    kind = kind.copy(state = UnsafeToolRequestState.Denied(reason)),
+                                    kind = kind.copy(
+                                        state = UnsafeToolRequestState.Completed(
+                                            ToolResponse(output = reason, isError = true),
+                                        ),
+                                    ),
                                 )
                             } else {
                                 request
                             }
                         },
                         ifAwaitingExecution = { request },
-                        ifDenied = { request },
-                        ifExecuted = { request },
+                        ifCompleted = { request },
                     )
                 },
             )
@@ -143,11 +145,10 @@ internal class TaskRepositoryImpl(
                         ifAwaitingDecision = { request },
                         ifAwaitingExecution = {
                             request.copy(
-                                kind = kind.copy(state = UnsafeToolRequestState.Executed(result)),
+                                kind = kind.copy(state = UnsafeToolRequestState.Completed(result)),
                             )
                         },
-                        ifDenied = { request },
-                        ifExecuted = { request },
+                        ifCompleted = { request },
                     )
                 },
             )
@@ -200,8 +201,7 @@ internal class TaskRepositoryImpl(
                             kind.state.fold(
                                 ifAwaitingDecision = { KeyValue(request.id, kind.call) },
                                 ifAwaitingExecution = { null },
-                                ifDenied = { null },
-                                ifExecuted = { null },
+                                ifCompleted = { null },
                             )
                         },
                     )
@@ -218,8 +218,7 @@ internal class TaskRepositoryImpl(
                             kind.state.fold(
                                 ifAwaitingDecision = { null },
                                 ifAwaitingExecution = { KeyValue(request.id, kind.call) },
-                                ifDenied = { null },
-                                ifExecuted = { null },
+                                ifCompleted = { null },
                             )
                         },
                     )

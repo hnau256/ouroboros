@@ -105,18 +105,12 @@ data class TaskMessage(
         data object AwaitingDecision : UnsafeToolRequestState
 
         @Serializable
-        @SerialName("denied")
-        data class Denied(
-            val reason: String,
-        ) : UnsafeToolRequestState
-
-        @Serializable
         @SerialName("awaiting_execution")
         data object AwaitingExecution : UnsafeToolRequestState
 
         @Serializable
-        @SerialName("executed")
-        data class Executed(
+        @SerialName("completed")
+        data class Completed(
             val result: ToolResponse,
         ) : UnsafeToolRequestState
     }

@@ -18,16 +18,7 @@ fun ToolRequest.toToolResponse(): KeyValue<ToolCall.Id, ToolResponse>? = kind.fo
         kind.state.foldRaw(
             ifAwaitingDecision = { null },
             ifAwaitingExecution = { null },
-            ifDenied = {
-                KeyValue(
-                    key = id,
-                    value = ToolResponse(
-                        output = it.reason,
-                        isError = true,
-                    ),
-                )
-            },
-            ifExecuted = { KeyValue(id, it.result) },
+            ifCompleted = { KeyValue(id, it.result) },
         )
     },
 )

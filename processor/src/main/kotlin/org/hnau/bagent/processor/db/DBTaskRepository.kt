@@ -13,10 +13,16 @@ import org.hnau.bagent.processor.TaskState
 import org.hnau.bagent.processor.UserWaitingReason
 import org.hnau.bagent.processor.dto.TaskId
 import org.hnau.bagent.processor.dto.TaskMessage
+import org.hnau.bagent.processor.dto.TaskMessage.ResponsePart.ToolRequest
+import org.hnau.bagent.processor.dto.TaskMessage.SafeToolRequestState
+import org.hnau.bagent.processor.dto.TaskMessage.UnsafeToolRequestState
+import org.hnau.bagent.processor.dto.TextPart
 import org.hnau.bagent.processor.dto.fold
+import org.hnau.bagent.processor.dto.foldRaw
 import org.hnau.bagent.processor.dto.plugin.tool.ToolCall
 import org.hnau.bagent.processor.dto.plugin.tool.ToolResponse
 import org.hnau.bagent.processor.dto.plugin.tool.ToolSafeness
+import org.hnau.bagent.processor.dto.plugin.tool.fold
 import org.hnau.bagent.processor.db.utils.DBAccessor
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
@@ -37,23 +43,11 @@ internal class DBTaskRepository(
 
     private val record = MutableStateFlow(initial)
 
-    private val approvedToolCalls = MutableStateFlow<Set<ToolCall.Id>>(emptySet())
-
     val state: StateFlow<TaskState> = derivedStateFlowOf(scope) {
-        record.state.toTaskState(
-            approvedToolCalls = approvedToolCalls.state,
-        )
+        record.state.toTaskState()
     }
 
-    private suspend fun addMessage(message: TaskMessage) {
-        db.appendMessage(
-            taskId = id,
-            message = message,
-        )
-        record.update { it.copy(lastMessage = message) }
-    }
-
-    private suspend fun addUserMessage(parts: NonEmptyList<TaskMessage.RequestPart>) {
+    private suspend fun addUserMessage(parts: NonEmptyList<TextPart>) {
         addMessage(
             TaskMessage(
                 timestamp = nextTimestamp(),
@@ -69,6 +63,14 @@ internal class DBTaskRepository(
                 kind = TaskMessage.Kind.Assistant(parts = parts),
             )
         )
+    }
+
+    private suspend fun addMessage(message: TaskMessage) {
+        db.appendMessage(
+            taskId = id,
+            message = message,
+        )
+        record.update { it.copy(lastMessage = message) }
     }
 
     private suspend fun setArchived(isArchived: Boolean) {
@@ -91,9 +93,114 @@ internal class DBTaskRepository(
         )
     }
 
-    private fun TaskRecord.toTaskState(
-        approvedToolCalls: Set<ToolCall.Id>,
-    ): TaskState {
+    private suspend fun approveToolCalls(ids: NonEmptySet<ToolCall.Id>) {
+        updateLastToolRequests { request ->
+            request.kind.foldRaw(
+                ifSafe = { request },
+                ifUnsafe = { kind ->
+                    kind.state.fold(
+                        ifAwaitingDecision = {
+                            if (request.id in ids) {
+                                request.copy(
+                                    kind = kind.copy(state = UnsafeToolRequestState.AwaitingExecution),
+                                )
+                            } else {
+                                request
+                            }
+                        },
+                        ifAwaitingExecution = { request },
+                        ifDenied = { request },
+                        ifExecuted = { request },
+                    )
+                },
+            )
+        }
+    }
+
+    private suspend fun denyToolCalls(idReasons: NonEmptySet<KeyValue<ToolCall.Id, String>>) {
+        val reasons = idReasons.associate { it.key to it.value }
+        updateLastToolRequests { request ->
+            request.kind.foldRaw(
+                ifSafe = { request },
+                ifUnsafe = { kind ->
+                    kind.state.fold(
+                        ifAwaitingDecision = {
+                            val reason = reasons[request.id]
+                            if (reason != null) {
+                                request.copy(
+                                    kind = kind.copy(state = UnsafeToolRequestState.Denied(reason)),
+                                )
+                            } else {
+                                request
+                            }
+                        },
+                        ifAwaitingExecution = { request },
+                        ifDenied = { request },
+                        ifExecuted = { request },
+                    )
+                },
+            )
+        }
+    }
+
+    private suspend fun addToolsResults(results: NonEmptyList<KeyValue<ToolCall.Id, ToolResponse>>) {
+        val resultsById = results.associate { it.key to it.value }
+        updateLastToolRequests { request ->
+            val result = resultsById[request.id] ?: return@updateLastToolRequests request
+            request.kind.foldRaw(
+                ifSafe = { kind ->
+                    kind.state.fold(
+                        ifAwaitingExecution = {
+                            request.copy(
+                                kind = kind.copy(state = SafeToolRequestState.Executed(result)),
+                            )
+                        },
+                        ifExecuted = { request },
+                    )
+                },
+                ifUnsafe = { kind ->
+                    kind.state.fold(
+                        ifAwaitingDecision = { request },
+                        ifAwaitingExecution = {
+                            request.copy(
+                                kind = kind.copy(state = UnsafeToolRequestState.Executed(result)),
+                            )
+                        },
+                        ifDenied = { request },
+                        ifExecuted = { request },
+                    )
+                },
+            )
+        }
+    }
+
+    private suspend fun updateLastToolRequests(
+        transform: (ToolRequest) -> ToolRequest,
+    ) {
+        val current = record.value.lastMessage ?: return
+        val parts = current.kind.fold(
+            ifSystem = { null },
+            ifUser = { null },
+            ifAssistant = { it },
+        ) ?: return
+        val updated = current.copy(
+            kind = TaskMessage.Kind.Assistant(
+                parts = parts.map { part ->
+                    part.foldRaw(
+                        ifText = { it },
+                        ifToolRequest = { transform(it) },
+                    )
+                }
+            )
+        )
+        db.updateMessage(
+            taskId = id,
+            message = updated,
+        )
+        record.update { it.copy(lastMessage = updated) }
+    }
+
+    private fun TaskRecord.toTaskState(): TaskState {
         val archive: suspend () -> Unit = { setArchived(true) }
         val unarchive: suspend () -> Unit = { setArchived(false) }
 
@@ -101,107 +208,106 @@ internal class DBTaskRepository(
             return TaskState.Archived(unarchive = unarchive)
         }
 
-        val waitingForUserAnswer = TaskState.WaitingForUser(
-            archive = archive,
-            reason = UserWaitingReason.Answer(
-                addUserAnswer = { message ->
-                    addUserMessage(nonEmptyListOf(TaskMessage.RequestPart.Text(message)))
-                },
-            ),
-        )
-
-        val waitingForLLM = TaskState.WaitingForLLM(
-            addLLMAnswer = { answer ->
-                addAssistantMessage(nonEmptyListOf(TaskMessage.ResponsePart.Text(answer)))
-            },
-            requestTools = { calls ->
-                addAssistantMessage(
-                    calls.map { call ->
-                        TaskMessage.ResponsePart.ToolRequest(
-                            id = call.key,
-                            call = call.value,
-                        )
-                    }
-                )
-            },
-        )
-
         val message = lastMessage
-            ?: return waitingForUserAnswer
+            ?: return waitingForUserAnswer(archive)
 
         return message.kind.fold(
-            ifSystem = { waitingForLLM },
-            ifUser = { waitingForLLM },
+            ifSystem = { waitingForLLM() },
+            ifUser = { waitingForLLM() },
             ifAssistant = { parts ->
-                val toolCalls = parts
-                    .filterIsInstance<TaskMessage.ResponsePart.ToolRequest>()
-                    .map { KeyValue(it.id, it.call) }
-                when (toolCalls.isEmpty()) {
-                    true -> waitingForUserAnswer
+                val requests = parts.filterIsInstance<ToolRequest>()
+                val awaitingDecision = requests.mapNotNull { request ->
+                    request.kind.foldRaw(
+                        ifSafe = { null },
+                        ifUnsafe = { kind ->
+                            kind.state.fold(
+                                ifAwaitingDecision = { KeyValue(request.id, kind.call) },
+                                ifAwaitingExecution = { null },
+                                ifDenied = { null },
+                                ifExecuted = { null },
+                            )
+                        },
+                    )
+                }
+                val awaitingExecution = requests.mapNotNull { request ->
+                    request.kind.foldRaw(
+                        ifSafe = { kind ->
+                            kind.state.fold(
+                                ifAwaitingExecution = { KeyValue(request.id, kind.call) },
+                                ifExecuted = { null },
+                            )
+                        },
+                        ifUnsafe = { kind ->
+                            kind.state.fold(
+                                ifAwaitingDecision = { null },
+                                ifAwaitingExecution = { KeyValue(request.id, kind.call) },
+                                ifDenied = { null },
+                                ifExecuted = { null },
+                            )
+                        },
+                    )
+                }
+                when {
+                    requests.isEmpty() -> waitingForUserAnswer(archive)
 
-                    false -> toolCalls
-                        .toNonEmptyListOrThrow()
-                        .toToolsState(
-                            archive = archive,
-                            approvedToolCalls = approvedToolCalls,
-                        )
+                    awaitingDecision.isNotEmpty() -> TaskState.WaitingForUser(
+                        archive = archive,
+                        reason = UserWaitingReason.ToolCallApproving(
+                            toolsToApprove = awaitingDecision.toNonEmptyListOrThrow(),
+                            approveToolCalls = { ids -> approveToolCalls(ids) },
+                            denyToolCalls = { idReasons -> denyToolCalls(idReasons) },
+                        ),
+                    )
+
+                    awaitingExecution.isNotEmpty() -> TaskState.WaitingForTools(
+                        toolsToExecute = awaitingExecution.toNonEmptyListOrThrow(),
+                        addToolsResults = { results -> addToolsResults(results) },
+                    )
+
+                    else -> waitingForLLM()
                 }
             },
         )
     }
 
-    private fun NonEmptyList<KeyValue<ToolCall.Id, ToolCall>>.toToolsState(
+    private fun waitingForUserAnswer(
         archive: suspend () -> Unit,
-        approvedToolCalls: Set<ToolCall.Id>,
-    ): TaskState {
-        val awaitingApproving = filter { call ->
-            call.value.tool.safeness == ToolSafeness.Unsafe && call.key !in approvedToolCalls
-        }
+    ): TaskState = TaskState.WaitingForUser(
+        archive = archive,
+        reason = UserWaitingReason.Answer(
+            addUserAnswer = { message ->
+                addUserMessage(nonEmptyListOf(TextPart(message)))
+            },
+        ),
+    )
 
-        return when (awaitingApproving.isEmpty()) {
-            true -> TaskState.WaitingForTools(
-                toolsToExecute = this,
-                addToolsResults = { results ->
-                    addUserMessage(
-                        results.map { result ->
-                            TaskMessage.RequestPart.ToolResult(
-                                id = result.key,
-                                response = result.value,
-                            )
-                        }
-                    )
-                },
+    private fun waitingForLLM(): TaskState = TaskState.WaitingForLLM(
+        addLLMAnswer = { answer ->
+            addAssistantMessage(nonEmptyListOf(TaskMessage.ResponsePart.Text(answer)))
+        },
+        requestTools = { calls ->
+            addAssistantMessage(
+                calls.map { call -> call.toToolRequest() }
             )
+        },
+    )
 
-            false -> TaskState.WaitingForUser(
-                archive = archive,
-                reason = UserWaitingReason.ToolCallApproving(
-                    toolsToApprove = awaitingApproving.toNonEmptyListOrThrow(),
-                    approveToolCalls = { ids -> approveToolCalls(ids) },
-                    denyToolCalls = { denials ->
-                        addUserMessage(
-                            denials
-                                .toList()
-                                .map { denial ->
-                                    TaskMessage.RequestPart.ToolResult(
-                                        id = denial.key,
-                                        response = ToolResponse(
-                                            output = denial.value,
-                                            isError = true,
-                                        ),
-                                    )
-                                }
-                                .toNonEmptyListOrThrow()
-                        )
-                    },
-                ),
-            )
-        }
-    }
-
-    private fun approveToolCalls(
-        ids: NonEmptySet<ToolCall.Id>,
-    ) {
-        approvedToolCalls.update { it + ids }
-    }
+    @Suppress("UNCHECKED_CAST")
+    private fun KeyValue<ToolCall.Id, ToolCall<*>>.toToolRequest(): ToolRequest = ToolRequest(
+        id = key,
+        kind = value.tool.safeness.fold(
+            ifSafe = {
+                ToolRequest.Kind.Safe(
+                    call = value as ToolCall<ToolSafeness.Safe>,
+                    state = SafeToolRequestState.AwaitingExecution,
+                )
+            },
+            ifUnsafe = {
+                ToolRequest.Kind.Unsafe(
+                    call = value as ToolCall<ToolSafeness.Unsafe>,
+                    state = UnsafeToolRequestState.AwaitingDecision,
+                )
+            },
+        ),
+    )
 }

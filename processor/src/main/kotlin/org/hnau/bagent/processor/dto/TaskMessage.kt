@@ -11,6 +11,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import org.hnau.bagent.processor.dto.plugin.tool.ToolCall
 import org.hnau.bagent.processor.dto.plugin.tool.ToolResponse
+import org.hnau.bagent.processor.dto.plugin.tool.ToolSafeness
 import org.hnau.commons.gen.fold.annotations.Fold
 import kotlin.time.Instant
 
@@ -31,36 +32,18 @@ data class TaskMessage(
 
         @Serializable
         data class System(
-            val parts: NonEmptyList<RequestPart>,
+            val parts: NonEmptyList<TextPart>,
         ) : Kind
 
         @Serializable
         data class User(
-            val parts: NonEmptyList<RequestPart>,
+            val parts: NonEmptyList<TextPart>,
         ) : Kind
 
         @Serializable
         data class Assistant(
             val parts: NonEmptyList<ResponsePart>,
         ) : Kind
-    }
-
-    @Fold
-    @Serializable
-    sealed interface RequestPart {
-
-        @Serializable
-        @SerialName("text")
-        data class Text(
-            val message: Message,
-        ) : RequestPart
-
-        @Serializable
-        @SerialName("tool_result")
-        data class ToolResult(
-            val id: ToolCall.Id,
-            val response: ToolResponse,
-        ) : RequestPart
     }
 
     @Fold
@@ -77,7 +60,67 @@ data class TaskMessage(
         @SerialName("tool_request")
         data class ToolRequest(
             val id: ToolCall.Id,
-            val call: ToolCall,
-        ) : ResponsePart
+            val kind: Kind,
+        ) : ResponsePart {
+
+            @Fold
+            @Serializable
+            sealed interface Kind {
+
+                @Serializable
+                @SerialName("safe")
+                data class Safe(
+                    val call: ToolCall<ToolSafeness.Safe>,
+                    val state: SafeToolRequestState,
+                ) : Kind
+
+                @Serializable
+                @SerialName("unsafe")
+                data class Unsafe(
+                    val call: ToolCall<ToolSafeness.Unsafe>,
+                    val state: UnsafeToolRequestState,
+                ) : Kind
+            }
+        }
+    }
+
+    @Fold
+    @Serializable
+    sealed interface SafeToolRequestState {
+
+        @Serializable
+        @SerialName("awaiting_execution")
+        data object AwaitingExecution : SafeToolRequestState
+
+        @Serializable
+        @SerialName("executed")
+        data class Executed(
+            val result: ToolResponse,
+        ) : SafeToolRequestState
+    }
+
+    @Fold
+    @Serializable
+    sealed interface UnsafeToolRequestState {
+
+        @Serializable
+        @SerialName("awaiting_decision")
+        data object AwaitingDecision : UnsafeToolRequestState
+
+        @Serializable
+        @SerialName("denied")
+        data class Denied(
+            val reason: String,
+        ) : UnsafeToolRequestState
+
+        @Serializable
+        @SerialName("awaiting_execution")
+        data object AwaitingExecution : UnsafeToolRequestState
+
+        @Serializable
+        @SerialName("executed")
+        data class Executed(
+            val result: ToolResponse,
+        ) : UnsafeToolRequestState
     }
 }

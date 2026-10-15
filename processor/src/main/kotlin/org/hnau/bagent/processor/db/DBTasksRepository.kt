@@ -101,29 +101,32 @@ internal suspend fun DBAccessor.appendMessage(
     taskId: TaskId,
     message: TaskMessage,
 ) {
-    val content = message.kind.foldRaw(
-        ifSystem = { messageJson.encodeToString(TaskMessage.Kind.System.serializer(), it) },
-        ifUser = { messageJson.encodeToString(TaskMessage.Kind.User.serializer(), it) },
-        ifAssistant = { messageJson.encodeToString(TaskMessage.Kind.Assistant.serializer(), it) },
-    )
+    withConnection { connection ->
+        connection.insertMessage(
+            taskId = taskId,
+            message = message,
+        )
+    }
+}
+
+internal suspend fun DBAccessor.updateMessage(
+    taskId: TaskId,
+    message: TaskMessage,
+) {
     withConnection { connection ->
         connection
             .prepareStatement(
                 """
-                INSERT INTO ${MessagesDBConstants.MessagesTable} (
-                    ${MessagesDBConstants.TaskIdColumn},
-                    ${MessagesDBConstants.TimestampColumn},
-                    ${MessagesDBConstants.RoleColumn},
-                    ${MessagesDBConstants.MessageColumn}
-                )
-                VALUES (?, ?, ?, ?)
+                UPDATE ${MessagesDBConstants.MessagesTable}
+                    SET ${MessagesDBConstants.RoleColumn} = ?, ${MessagesDBConstants.MessageColumn} = ?
+                WHERE ${MessagesDBConstants.TaskIdColumn} = ? AND ${MessagesDBConstants.TimestampColumn} = ?
                 """.trimIndent()
             )
             .apply {
-                setString(1, TaskId.stringMapper.reverse(taskId))
-                setLong(2, message.timestamp.toEpochMilliseconds())
-                setString(3, MessageRole.stringMapper.reverse(message.role))
-                setString(4, content)
+                setString(1, MessageRole.stringMapper.reverse(message.role))
+                setString(2, message.content())
+                setString(3, TaskId.stringMapper.reverse(taskId))
+                setLong(4, message.timestamp.toEpochMilliseconds())
             }
             .use(PreparedStatement::executeUpdate)
     }
@@ -149,3 +152,33 @@ internal suspend fun DBAccessor.setTaskArchived(
             .use(PreparedStatement::executeUpdate)
     }
 }
+
+private fun Connection.insertMessage(
+    taskId: TaskId,
+    message: TaskMessage,
+) {
+    prepareStatement(
+        """
+        INSERT INTO ${MessagesDBConstants.MessagesTable} (
+            ${MessagesDBConstants.TaskIdColumn},
+            ${MessagesDBConstants.TimestampColumn},
+            ${MessagesDBConstants.RoleColumn},
+            ${MessagesDBConstants.MessageColumn}
+        )
+        VALUES (?, ?, ?, ?)
+        """.trimIndent()
+    )
+        .apply {
+            setString(1, TaskId.stringMapper.reverse(taskId))
+            setLong(2, message.timestamp.toEpochMilliseconds())
+            setString(3, MessageRole.stringMapper.reverse(message.role))
+            setString(4, message.content())
+        }
+        .use(PreparedStatement::executeUpdate)
+}
+
+private fun TaskMessage.content(): String = kind.foldRaw(
+    ifSystem = { messageJson.encodeToString(TaskMessage.Kind.System.serializer(), it) },
+    ifUser = { messageJson.encodeToString(TaskMessage.Kind.User.serializer(), it) },
+    ifAssistant = { messageJson.encodeToString(TaskMessage.Kind.Assistant.serializer(), it) },
+)

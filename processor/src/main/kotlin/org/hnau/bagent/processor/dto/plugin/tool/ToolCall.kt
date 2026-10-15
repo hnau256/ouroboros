@@ -5,8 +5,8 @@ import org.hnau.bagent.processor.dto.JsonContent
 import org.hnau.commons.kotlin.mapper.Mapper
 
 @Serializable
-data class ToolCall(
-    val tool: ToolId,
+data class ToolCall<S : ToolSafeness>(
+    val tool: ToolId<S>,
     val arguments: Map<String, JsonContent>,
 ) {
 

@@ -1,10 +1,10 @@
-package org.hnau.bagent.processor.dto
+package org.hnau.bagent.processor.message
 
 import arrow.core.NonEmptyList
 import arrow.core.toNonEmptyListOrThrow
-import org.hnau.bagent.processor.dto.TaskMessage.ResponsePart.ToolRequest
-import org.hnau.bagent.processor.dto.plugin.tool.ToolCall
-import org.hnau.bagent.processor.dto.plugin.tool.ToolResponse
+import org.hnau.bagent.processor.message.TaskMessage.ResponsePart.ToolRequest
+import org.hnau.bagent.processor.plugin.tool.ToolCall
+import org.hnau.bagent.processor.plugin.tool.ToolResponse
 import org.hnau.commons.kotlin.KeyValue
 
 fun ToolRequest.toToolResponse(): KeyValue<ToolCall.Id, ToolResponse>? = kind.foldRaw(

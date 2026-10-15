@@ -1,4 +1,4 @@
-package org.hnau.bagent.processor
+package org.hnau.bagent.processor.task
 
 import arrow.core.NonEmptyList
 import arrow.core.NonEmptySet
@@ -8,19 +8,21 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import org.hnau.bagent.processor.dto.TaskMessage
-import org.hnau.bagent.processor.dto.TaskMessage.ResponsePart.ToolRequest
-import org.hnau.bagent.processor.dto.TaskMessage.SafeToolRequestState
-import org.hnau.bagent.processor.dto.TaskMessage.UnsafeToolRequestState
-import org.hnau.bagent.processor.dto.TextPart
-import org.hnau.bagent.processor.dto.fold
-import org.hnau.bagent.processor.dto.foldRaw
-import org.hnau.bagent.processor.dto.plugin.tool.ToolCall
-import org.hnau.bagent.processor.dto.plugin.tool.ToolResponse
-import org.hnau.bagent.processor.dto.plugin.tool.ToolSafeness
-import org.hnau.bagent.processor.dto.plugin.tool.fold
+import org.hnau.bagent.processor.message.TaskMessage
+import org.hnau.bagent.processor.message.TaskMessage.ResponsePart.ToolRequest
+import org.hnau.bagent.processor.message.TaskMessage.SafeToolRequestState
+import org.hnau.bagent.processor.message.TaskMessage.UnsafeToolRequestState
+import org.hnau.bagent.processor.message.TextPart
+import org.hnau.bagent.processor.message.fold
+import org.hnau.bagent.processor.message.foldRaw
+import org.hnau.bagent.processor.plugin.tool.ToolCall
+import org.hnau.bagent.processor.plugin.tool.ToolResponse
+import org.hnau.bagent.processor.plugin.tool.ToolSafeness
+import org.hnau.bagent.processor.plugin.tool.fold
 import org.hnau.commons.kotlin.KeyValue
-import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
+import org.hnau.commons.kotlin.coroutines.flow.state.mapState
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 internal class TaskRepositoryImpl(
@@ -31,25 +33,33 @@ internal class TaskRepositoryImpl(
 
     private val record = MutableStateFlow(initial)
 
-    val state: StateFlow<TaskState> = derivedStateFlowOf(scope) {
-        record.state.toTaskState()
-    }
+    val state: StateFlow<TaskState> = record.mapState(scope) { it.toTaskState() }
 
-    private suspend fun addUserMessage(parts: NonEmptyList<TextPart>) {
+
+    private suspend fun addMessage(
+        kind: TaskMessage.Kind,
+    ) {
+
+        val previous = record
+            .value
+            .lastMessage
+            ?.timestamp
+            ?: Instant.DISTANT_PAST
+
         addMessage(
             TaskMessage(
-                timestamp = nextTimestamp(),
-                kind = TaskMessage.Kind.User(parts = parts),
+                timestamp = maxOf(
+                    Clock.System.now(),
+                    previous + 1.milliseconds,
+                ),
+                kind = kind,
             )
         )
     }
 
     private suspend fun addAssistantMessage(parts: NonEmptyList<TaskMessage.ResponsePart>) {
         addMessage(
-            TaskMessage(
-                timestamp = nextTimestamp(),
-                kind = TaskMessage.Kind.Assistant(parts = parts),
-            )
+            kind = TaskMessage.Kind.Assistant(parts = parts),
         )
     }
 
@@ -61,18 +71,6 @@ internal class TaskRepositoryImpl(
     private suspend fun setArchived(isArchived: Boolean) {
         storage.setArchived(isArchived)
         record.update { it.copy(isArchived = isArchived) }
-    }
-
-    private fun nextTimestamp(): Instant {
-        val previous = record
-            .value
-            .lastMessage
-            ?.timestamp
-            ?.toEpochMilliseconds()
-            ?: 0L
-        return Instant.fromEpochMilliseconds(
-            maxOf(System.currentTimeMillis(), previous + 1L),
-        )
     }
 
     private suspend fun approveToolCalls(ids: NonEmptySet<ToolCall.Id>) {
@@ -255,7 +253,9 @@ internal class TaskRepositoryImpl(
         archive = archive,
         reason = UserWaitingReason.Answer(
             addUserAnswer = { message ->
-                addUserMessage(nonEmptyListOf(TextPart(message)))
+                addMessage(
+                    kind = TaskMessage.Kind.User(part = TextPart(message)),
+                )
             },
         ),
     )

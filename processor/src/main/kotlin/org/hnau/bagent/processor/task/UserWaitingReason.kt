@@ -1,10 +1,10 @@
-package org.hnau.bagent.processor
+package org.hnau.bagent.processor.task
 
 import arrow.core.NonEmptyList
 import arrow.core.NonEmptySet
-import org.hnau.bagent.processor.dto.Message
-import org.hnau.bagent.processor.dto.plugin.tool.ToolCall
-import org.hnau.bagent.processor.dto.plugin.tool.ToolSafeness
+import org.hnau.bagent.processor.message.Message
+import org.hnau.bagent.processor.plugin.tool.ToolCall
+import org.hnau.bagent.processor.plugin.tool.ToolSafeness
 import org.hnau.commons.kotlin.KeyValue
 
 sealed interface UserWaitingReason {

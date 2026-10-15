@@ -1,7 +1,7 @@
-package org.hnau.bagent.processor.dto.plugin.tool
+package org.hnau.bagent.processor.plugin.tool
 
 import kotlinx.serialization.Serializable
-import org.hnau.bagent.processor.dto.plugin.PluginId
+import org.hnau.bagent.processor.plugin.PluginId
 
 @Serializable
 data class ToolId<S : ToolSafeness>(

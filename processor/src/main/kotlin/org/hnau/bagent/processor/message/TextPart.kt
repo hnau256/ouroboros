@@ -1,4 +1,4 @@
-package org.hnau.bagent.processor.dto
+package org.hnau.bagent.processor.message
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

@@ -1,4 +1,4 @@
-package org.hnau.bagent.processor.dto
+package org.hnau.bagent.processor.task
 
 import org.hnau.commons.kotlin.mapper.Mapper
 import org.hnau.commons.kotlin.mapper.plus

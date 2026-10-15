@@ -1,9 +1,9 @@
-package org.hnau.bagent.processor
+package org.hnau.bagent.processor.task
 
 import arrow.core.NonEmptyList
-import org.hnau.bagent.processor.dto.Message
-import org.hnau.bagent.processor.dto.plugin.tool.ToolCall
-import org.hnau.bagent.processor.dto.plugin.tool.ToolResponse
+import org.hnau.bagent.processor.message.Message
+import org.hnau.bagent.processor.plugin.tool.ToolCall
+import org.hnau.bagent.processor.plugin.tool.ToolResponse
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.kotlin.KeyValue
 

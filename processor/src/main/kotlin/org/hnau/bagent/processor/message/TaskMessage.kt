@@ -2,16 +2,16 @@
     NonEmptyListSerializer::class,
 )
 
-package org.hnau.bagent.processor.dto
+package org.hnau.bagent.processor.message
 
 import arrow.core.NonEmptyList
 import arrow.core.serialization.NonEmptyListSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import org.hnau.bagent.processor.dto.plugin.tool.ToolCall
-import org.hnau.bagent.processor.dto.plugin.tool.ToolResponse
-import org.hnau.bagent.processor.dto.plugin.tool.ToolSafeness
+import org.hnau.bagent.processor.plugin.tool.ToolCall
+import org.hnau.bagent.processor.plugin.tool.ToolResponse
+import org.hnau.bagent.processor.plugin.tool.ToolSafeness
 import org.hnau.commons.gen.fold.annotations.Fold
 import kotlin.time.Instant
 
@@ -37,7 +37,7 @@ data class TaskMessage(
 
         @Serializable
         data class User(
-            val parts: NonEmptyList<TextPart>,
+            val part: TextPart,
         ) : Kind
 
         @Serializable

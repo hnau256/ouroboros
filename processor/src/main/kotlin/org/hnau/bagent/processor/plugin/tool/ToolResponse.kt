@@ -1,4 +1,4 @@
-package org.hnau.bagent.processor.dto.plugin.tool
+package org.hnau.bagent.processor.plugin.tool
 
 import kotlinx.serialization.Serializable
 

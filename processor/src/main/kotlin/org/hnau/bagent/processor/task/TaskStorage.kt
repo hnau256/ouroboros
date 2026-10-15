@@ -1,6 +1,6 @@
-package org.hnau.bagent.processor
+package org.hnau.bagent.processor.task
 
-import org.hnau.bagent.processor.dto.TaskMessage
+import org.hnau.bagent.processor.message.TaskMessage
 
 interface TaskStorage {
 

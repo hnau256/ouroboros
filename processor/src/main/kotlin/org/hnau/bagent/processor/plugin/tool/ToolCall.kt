@@ -1,7 +1,6 @@
-package org.hnau.bagent.processor.dto.plugin.tool
+package org.hnau.bagent.processor.plugin.tool
 
 import kotlinx.serialization.Serializable
-import org.hnau.bagent.processor.dto.JsonContent
 import org.hnau.commons.kotlin.mapper.Mapper
 
 @Serializable

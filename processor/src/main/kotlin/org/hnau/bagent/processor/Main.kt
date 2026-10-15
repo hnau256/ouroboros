@@ -8,7 +8,12 @@ import org.hnau.bagent.processor.db.getTasks
 import org.hnau.bagent.processor.db.utils.DBAccessor
 import org.hnau.bagent.processor.db.utils.DBAdapter
 import org.hnau.bagent.processor.db.utils.sqlite
-import org.hnau.bagent.processor.dto.TaskId
+import org.hnau.bagent.processor.task.TaskId
+import org.hnau.bagent.processor.task.TaskInfo
+import org.hnau.bagent.processor.task.foldRaw
+import org.hnau.bagent.processor.task.handleTasksStates
+import org.hnau.bagent.processor.task.processTaskStateWaitingForLLM
+import org.hnau.bagent.processor.task.processTaskStateWaitingForTools
 import org.hnau.commons.kotlin.KeyValue
 import java.io.File
 

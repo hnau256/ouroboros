@@ -1,4 +1,4 @@
-package org.hnau.bagent.processor.dto.plugin
+package org.hnau.bagent.processor.plugin
 
 import kotlinx.serialization.Serializable
 import org.hnau.commons.kotlin.mapper.Mapper

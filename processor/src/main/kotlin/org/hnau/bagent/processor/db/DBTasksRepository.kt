@@ -7,10 +7,8 @@ import kotlinx.serialization.decodeFromString
 import org.hnau.bagent.processor.task.TaskInfo
 import org.hnau.bagent.processor.task.TaskRecord
 import org.hnau.bagent.processor.task.TaskRepositoryImpl
-import org.hnau.bagent.processor.message.MessageRole
 import org.hnau.bagent.processor.task.TaskId
 import org.hnau.bagent.processor.message.TaskMessage
-import org.hnau.bagent.processor.message.fold
 import org.hnau.bagent.processor.db.utils.DBAccessor
 import org.hnau.bagent.processor.db.utils.buildList
 import org.hnau.commons.kotlin.KeyValue
@@ -49,7 +47,7 @@ suspend fun DBAccessor.getTasks(
 private fun Connection.readTaskRecords(): List<TaskRecord> = prepareStatement(
     """
     SELECT t.${TasksDBConstants.TaskIdColumn}, t.${TasksDBConstants.IsArchivedColumn},
-           m.${MessagesDBConstants.TimestampColumn}, m.${MessagesDBConstants.RoleColumn}, m.${MessagesDBConstants.MessageColumn}
+           m.${MessagesDBConstants.TimestampColumn}, m.${MessagesDBConstants.MessageColumn}
     FROM ${TasksDBConstants.TasksTable} t
     LEFT JOIN ${MessagesDBConstants.MessagesTable} m
       ON m.${MessagesDBConstants.TaskIdColumn} = t.${TasksDBConstants.TaskIdColumn}
@@ -75,25 +73,14 @@ private fun Connection.readTaskRecords(): List<TaskRecord> = prepareStatement(
     }
 
 private fun ResultSet.readLastMessage(): TaskMessage? {
-    val role = getString(MessagesDBConstants.RoleColumn)
-        ?: return null
-    val timestamp = Instant.fromEpochMilliseconds(getLong(MessagesDBConstants.TimestampColumn))
-    val message = getString(MessagesDBConstants.MessageColumn)
+    val timestamp = getLong(MessagesDBConstants.TimestampColumn)
+    if (wasNull()) {
+        return null
+    }
     return TaskMessage(
-        timestamp = timestamp,
-        kind = MessageRole
-            .stringMapper
-            .direct(role)
-            .fold(
-                ifSystem = {
-                    messageJson.decodeFromString(TaskMessage.Kind.System.serializer(), message)
-                },
-                ifUser = {
-                    messageJson.decodeFromString(TaskMessage.Kind.User.serializer(), message)
-                },
-                ifAssistant = {
-                    messageJson.decodeFromString(TaskMessage.Kind.Assistant.serializer(), message)
-                },
-            ),
+        timestamp = Instant.fromEpochMilliseconds(timestamp),
+        kind = JsonDB.decodeFromString(
+            checkNotNull(getString(MessagesDBConstants.MessageColumn)),
+        ),
     )
 }

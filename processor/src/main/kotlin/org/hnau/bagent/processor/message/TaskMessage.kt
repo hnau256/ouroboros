@@ -28,19 +28,23 @@ data class TaskMessage(
         )
 
     @Fold
+    @Serializable
     sealed interface Kind {
 
         @Serializable
+        @SerialName("system")
         data class System(
             val parts: NonEmptyList<TextPart>,
         ) : Kind
 
         @Serializable
+        @SerialName("user")
         data class User(
             val part: TextPart,
         ) : Kind
 
         @Serializable
+        @SerialName("assistant")
         data class Assistant(
             val parts: NonEmptyList<ResponsePart>,
         ) : Kind

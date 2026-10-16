@@ -56,8 +56,8 @@ class DBTasksRepository private constructor(
                 value = createTaskInfo(
                     dbAccessor = dbAccessor,
                     scope = scope,
+                    taskId = taskId,
                     record = TaskRecord(
-                        id = taskId,
                         isArchived = false,
                         lastMessage = messages.last(),
                     ),
@@ -76,12 +76,13 @@ class DBTasksRepository private constructor(
             scope = scope,
             initialTasks = dbAccessor
                 .withConnection(Connection::readTaskRecords)
-                .map { record ->
+                .map { (taskId, record) ->
                     KeyValue(
-                        key = record.id,
+                        key = taskId,
                         value = createTaskInfo(
                             dbAccessor = dbAccessor,
                             scope = scope,
+                            taskId = taskId,
                             record = record,
                         ),
                     )
@@ -91,12 +92,13 @@ class DBTasksRepository private constructor(
         private fun createTaskInfo(
             dbAccessor: DBAccessor,
             scope: CoroutineScope,
+            taskId: TaskId,
             record: TaskRecord,
         ): TaskInfo {
             val repository = TaskRepositoryImpl(
                 storage = DBTaskStorage(
                     db = dbAccessor,
-                    taskId = record.id,
+                    taskId = taskId,
                 ),
                 scope = scope,
                 initial = record,
@@ -109,7 +111,7 @@ class DBTasksRepository private constructor(
     }
 }
 
-private fun Connection.readTaskRecords(): List<TaskRecord> = prepareStatement(
+private fun Connection.readTaskRecords(): List<KeyValue<TaskId, TaskRecord>> = prepareStatement(
     """
     SELECT t.${TasksDBConstants.TaskIdColumn}, t.${TasksDBConstants.IsArchivedColumn},
            m.${MessagesDBConstants.TimestampColumn}, m.${MessagesDBConstants.MessageColumn}
@@ -128,15 +130,17 @@ private fun Connection.readTaskRecords(): List<TaskRecord> = prepareStatement(
             .executeQuery()
             .use { resultSet ->
                 buildList(resultSet = resultSet) {
-                    TaskRecord(
-                        id = getString(TasksDBConstants.TaskIdColumn).let(TaskId.stringMapper.direct),
-                        isArchived = getInt(TasksDBConstants.IsArchivedColumn).let(DatabaseMappers.isArchived.direct),
-                        lastMessage = TaskMessage(
-                            timestamp = getLong(MessagesDBConstants.TimestampColumn)
-                                .let(Timestamp.longMapper.direct),
-                            kind = getString(MessagesDBConstants.MessageColumn)
-                                .let(::checkNotNull)
-                                .let(DatabaseMappers.messageKind.direct),
+                    KeyValue(
+                        key = getString(TasksDBConstants.TaskIdColumn).let(TaskId.stringMapper.direct),
+                        value = TaskRecord(
+                            isArchived = getInt(TasksDBConstants.IsArchivedColumn).let(DatabaseMappers.isArchived.direct),
+                            lastMessage = TaskMessage(
+                                timestamp = getLong(MessagesDBConstants.TimestampColumn)
+                                    .let(Timestamp.longMapper.direct),
+                                kind = getString(MessagesDBConstants.MessageColumn)
+                                    .let(::checkNotNull)
+                                    .let(DatabaseMappers.messageKind.direct),
+                            ),
                         ),
                     )
                 }

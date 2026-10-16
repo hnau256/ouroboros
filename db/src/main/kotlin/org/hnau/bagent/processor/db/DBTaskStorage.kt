@@ -13,31 +13,12 @@ internal class DBTaskStorage(
     private val taskId: TaskId,
 ) : TaskStorage {
 
-    override suspend fun appendMessage(message: TaskMessage) {
+    override suspend fun saveMessage(message: TaskMessage) {
         db.withConnection { connection ->
-            connection.insertMessage(
+            connection.saveMessage(
                 taskId = taskId,
                 message = message,
             )
-        }
-    }
-
-    override suspend fun updateMessage(message: TaskMessage) {
-        db.withConnection { connection ->
-            connection
-                .prepareStatement(
-                    """
-                    UPDATE ${MessagesDBConstants.MessagesTable}
-                        SET ${MessagesDBConstants.MessageColumn} = ?
-                    WHERE ${MessagesDBConstants.TaskIdColumn} = ? AND ${MessagesDBConstants.TimestampColumn} = ?
-                    """.trimIndent()
-                )
-                .apply {
-                    setString(1, message.kind.let(DatabaseMappers.messageKind.reverse))
-                    setString(2, taskId.let(TaskId.stringMapper.reverse))
-                    setLong(3, message.timestamp.let(Timestamp.longMapper.reverse))
-                }
-                .use(PreparedStatement::executeUpdate)
         }
     }
 
@@ -60,7 +41,7 @@ internal class DBTaskStorage(
     }
 }
 
-internal fun Connection.insertMessage(
+internal fun Connection.saveMessage(
     taskId: TaskId,
     message: TaskMessage,
 ) {
@@ -72,6 +53,8 @@ internal fun Connection.insertMessage(
             ${MessagesDBConstants.MessageColumn}
         )
         VALUES (?, ?, ?)
+        ON CONFLICT (${MessagesDBConstants.TaskIdColumn}, ${MessagesDBConstants.TimestampColumn})
+            DO UPDATE SET ${MessagesDBConstants.MessageColumn} = excluded.${MessagesDBConstants.MessageColumn}
         """.trimIndent()
     )
         .apply {

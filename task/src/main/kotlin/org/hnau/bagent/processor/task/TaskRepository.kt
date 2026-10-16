@@ -54,7 +54,7 @@ class TaskRepository internal constructor(
     }
 
     private suspend fun addMessage(message: TaskMessage) {
-        storage.appendMessage(message)
+        storage.saveMessage(message)
         record.update { it.copy(lastMessage = message) }
     }
 
@@ -133,7 +133,7 @@ class TaskRepository internal constructor(
                 }
             )
         )
-        storage.updateMessage(updated)
+        storage.saveMessage(updated)
         record.update { it.copy(lastMessage = updated) }
     }
 

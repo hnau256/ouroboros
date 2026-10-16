@@ -29,7 +29,7 @@ class DBTasksStorage(
             connection.inTransaction {
                 insertTask(taskId)
                 messages.forEach { message ->
-                    insertMessage(
+                    saveMessage(
                         taskId = taskId,
                         message = message,
                     )

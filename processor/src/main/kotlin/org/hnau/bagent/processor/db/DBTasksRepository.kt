@@ -13,7 +13,6 @@ import org.hnau.bagent.processor.task.TaskRepositoryImpl
 import org.hnau.commons.kotlin.KeyValue
 import java.sql.Connection
 import java.sql.ResultSet
-import kotlin.time.Instant
 
 suspend fun DBAccessor.getTasks(
     scope: CoroutineScope,
@@ -64,7 +63,7 @@ private fun Connection.readTaskRecords(): List<TaskRecord> = prepareStatement(
                 buildList(resultSet = resultSet) {
                     TaskRecord(
                         id = TaskId.stringMapper.direct(getString(TasksDBConstants.TaskIdColumn)),
-                        isArchived = getInt(TasksDBConstants.IsArchivedColumn) != 0,
+                        isArchived = DatabaseMappers.isArchived.direct(getInt(TasksDBConstants.IsArchivedColumn)),
                         lastMessage = readLastMessage(),
                     )
                 }
@@ -77,8 +76,8 @@ private fun ResultSet.readLastMessage(): TaskMessage? {
         return null
     }
     return TaskMessage(
-        timestamp = Instant.fromEpochMilliseconds(timestamp),
-        kind = JsonDB.decodeFromString(
+        timestamp = DatabaseMappers.timestamp.direct(timestamp),
+        kind = DatabaseMappers.messageKind.direct(
             checkNotNull(getString(MessagesDBConstants.MessageColumn)),
         ),
     )

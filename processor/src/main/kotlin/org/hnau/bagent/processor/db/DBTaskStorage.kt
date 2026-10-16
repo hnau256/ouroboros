@@ -4,7 +4,6 @@ import org.hnau.bagent.processor.db.utils.DBAccessor
 import org.hnau.bagent.processor.message.TaskMessage
 import org.hnau.bagent.processor.task.TaskId
 import org.hnau.bagent.processor.task.TaskStorage
-import org.hnau.commons.kotlin.foldBoolean
 import java.sql.Connection
 import java.sql.PreparedStatement
 
@@ -33,9 +32,9 @@ internal class DBTaskStorage(
                     """.trimIndent()
                 )
                 .apply {
-                    setString(1, message.content())
+                    setString(1, DatabaseMappers.messageKind.reverse(message.kind))
                     setString(2, TaskId.stringMapper.reverse(taskId))
-                    setLong(3, message.timestamp.toEpochMilliseconds())
+                    setLong(3, DatabaseMappers.timestamp.reverse(message.timestamp))
                 }
                 .use(PreparedStatement::executeUpdate)
         }
@@ -52,13 +51,7 @@ internal class DBTaskStorage(
                     """.trimIndent()
                 )
                 .apply {
-                    setInt(
-                        1,
-                        isArchived.foldBoolean(
-                            ifTrue = { 1 },
-                            ifFalse = { 0 },
-                        ),
-                    )
+                    setInt(1, DatabaseMappers.isArchived.reverse(isArchived))
                     setString(2, TaskId.stringMapper.reverse(taskId))
                 }
                 .use(PreparedStatement::executeUpdate)
@@ -82,10 +75,8 @@ private fun Connection.insertMessage(
     )
         .apply {
             setString(1, TaskId.stringMapper.reverse(taskId))
-            setLong(2, message.timestamp.toEpochMilliseconds())
-            setString(3, message.content())
+            setLong(2, DatabaseMappers.timestamp.reverse(message.timestamp))
+            setString(3, DatabaseMappers.messageKind.reverse(message.kind))
         }
         .use(PreparedStatement::executeUpdate)
 }
-
-private fun TaskMessage.content(): String = JsonDB.encodeToString(kind)

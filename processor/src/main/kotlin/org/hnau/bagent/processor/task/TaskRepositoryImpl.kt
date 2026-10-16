@@ -10,12 +10,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import org.hnau.bagent.processor.message.RequestRole
 import org.hnau.bagent.processor.message.TaskMessage
+import org.hnau.bagent.processor.message.TaskMessage.ResponsePart
 import org.hnau.bagent.processor.message.TaskMessage.ResponsePart.ToolRequestRecord
 import org.hnau.bagent.processor.message.TaskMessage.ResponsePart.ToolRequestRecord.State
 import org.hnau.bagent.processor.message.TextPart
 import org.hnau.bagent.processor.message.fold
 import org.hnau.bagent.processor.message.foldRaw
-import org.hnau.bagent.processor.message.toResponsePart
 import org.hnau.bagent.processor.plugin.tool.ToolCall
 import org.hnau.bagent.processor.plugin.tool.ToolResponse
 import org.hnau.commons.kotlin.KeyValue
@@ -32,9 +32,11 @@ internal class TaskRepositoryImpl(
     initial: TaskRecord,
 ) : TaskRepository {
 
-    private val record = MutableStateFlow(initial)
+    private val record: MutableStateFlow<TaskRecord> = MutableStateFlow(initial)
 
-    val state: StateFlow<TaskState> = record.mapState(scope) { it.toTaskState() }
+    val state: StateFlow<TaskState> = record.mapState(scope) { taskRecord ->
+        taskRecord.toTaskState()
+    }
 
 
     private suspend fun addMessage(
@@ -55,12 +57,6 @@ internal class TaskRepositoryImpl(
                 ),
                 kind = kind,
             )
-        )
-    }
-
-    private suspend fun addAssistantMessage(parts: NonEmptyList<TaskMessage.ResponsePart>) {
-        addMessage(
-            kind = TaskMessage.Kind.Assistant(parts = parts),
         )
     }
 
@@ -171,7 +167,12 @@ internal class TaskRepositoryImpl(
                 requests
                     .mapNotNull { record ->
                         record.state.fold(
-                            ifAwaitingDecision = { KeyValue(record.request.id, record.request.call) },
+                            ifAwaitingDecision = {
+                                KeyValue(
+                                    record.request.id,
+                                    record.request.call
+                                )
+                            },
                             ifAwaitingExecution = { null },
                             ifCompleted = { null },
                         )
@@ -182,8 +183,8 @@ internal class TaskRepositoryImpl(
                             archive = archive,
                             reason = TaskState.WaitingForUser.Reason.ToolCallApproving(
                                 toolsToApprove = awaitingDecision,
-                                approveToolCalls = { ids -> approveToolCalls(ids) },
-                                denyToolCalls = { idReasons -> denyToolCalls(idReasons) },
+                                approveToolCalls = ::approveToolCalls,
+                                denyToolCalls = ::denyToolCalls,
                             ),
                         )
                     }
@@ -193,7 +194,12 @@ internal class TaskRepositoryImpl(
                     .mapNotNull { record ->
                         record.state.fold(
                             ifAwaitingDecision = { null },
-                            ifAwaitingExecution = { KeyValue(record.request.id, record.request.call) },
+                            ifAwaitingExecution = {
+                                KeyValue(
+                                    record.request.id,
+                                    record.request.call
+                                )
+                            },
                             ifCompleted = { null },
                         )
                     }
@@ -201,7 +207,7 @@ internal class TaskRepositoryImpl(
                     ?.let { awaitingExecution ->
                         return@fold TaskState.WaitingForTools(
                             toolsToExecute = awaitingExecution,
-                            addToolsResults = { results -> addToolsResults(results) },
+                            addToolsResults = ::addToolsResults,
                         )
                     }
 
@@ -228,8 +234,15 @@ internal class TaskRepositoryImpl(
 
     private fun waitingForLLM(): TaskState = TaskState.WaitingForLLM(
         addLLMAnswer = { parts ->
-            addAssistantMessage(
-                parts.map { it.toResponsePart() }
+            addMessage(
+                kind = TaskMessage.Kind.Assistant(
+                    parts = parts.map { answerPart ->
+                        answerPart.fold(
+                            ifText = ResponsePart::Text,
+                            ifToolCallPart = ToolRequestRecord::createInitial,
+                        )
+                    },
+                ),
             )
         },
     )

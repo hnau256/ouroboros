@@ -19,9 +19,7 @@ suspend fun DBAccessor.getTasks(
     scope: CoroutineScope,
 ): StateFlow<List<KeyValue<TaskId, TaskInfo>>> {
     val accessor = this
-    val records = withConnection { connection ->
-        connection.readTaskRecords()
-    }
+    val records = withConnection(Connection::readTaskRecords)
     return MutableStateFlow(
         records.map { record ->
             val repository = TaskRepositoryImpl(

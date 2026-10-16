@@ -4,12 +4,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
-import org.hnau.bagent.processor.db.getTasks
+import org.hnau.bagent.processor.db.DBTasksRepository
 import org.hnau.bagent.processor.db.utils.DBAccessor
 import org.hnau.bagent.processor.db.utils.DBAdapter
 import org.hnau.bagent.processor.db.utils.sqlite
 import org.hnau.bagent.processor.task.TaskId
 import org.hnau.bagent.processor.task.TaskInfo
+import org.hnau.bagent.processor.task.TasksRepository
 import org.hnau.bagent.processor.task.foldRaw
 import org.hnau.bagent.processor.task.handleTasksStates
 import org.hnau.bagent.processor.task.processTaskStateWaitingForLLM
@@ -23,12 +24,14 @@ fun main(): Unit = runBlocking {
         DBAdapter.sqlite(File("db.sqlite")) //TODO
     )
 
-    val tasks: StateFlow<List<KeyValue<TaskId, TaskInfo>>> =
-        dbAccessor.getTasks(this)
+    val tasksRepository: TasksRepository = DBTasksRepository.create(
+        scope = this,
+        dbAccessor = dbAccessor,
+    )
 
     processTasksStates(
         scope = this,
-        tasks = tasks,
+        tasks = tasksRepository.tasks,
     )
 
     awaitCancellation()

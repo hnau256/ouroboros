@@ -11,31 +11,24 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import org.hnau.bagent.processor.plugin.tool.ToolResponse
 import org.hnau.bagent.processor.plugin.tool.fold
-import org.hnau.bagent.processor.task.Timestamp
 import org.hnau.commons.gen.fold.annotations.Fold
 
-data class TaskMessage(
-    val timestamp: Timestamp,
-    val kind: Kind,
-) {
+@Fold
+@Serializable
+sealed interface TaskMessage {
 
-    @Fold
     @Serializable
-    sealed interface Kind {
+    @SerialName("request")
+    data class Request(
+        val parts: NonEmptyList<TextPart>,
+        val role: RequestRole,
+    ) : TaskMessage
 
-        @Serializable
-        @SerialName("request")
-        data class Request(
-            val parts: NonEmptyList<TextPart>,
-            val role: RequestRole,
-        ) : Kind
-
-        @Serializable
-        @SerialName("assistant")
-        data class Assistant(
-            val parts: NonEmptyList<ResponsePart>,
-        ) : Kind
-    }
+    @Serializable
+    @SerialName("assistant")
+    data class Assistant(
+        val parts: NonEmptyList<ResponsePart>,
+    ) : TaskMessage
 
     @Fold
     @Serializable

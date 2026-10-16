@@ -36,24 +36,22 @@ class TaskRepository internal constructor(
     }
 
 
-    private suspend fun addMessage(
-        kind: TaskMessage.Kind,
-    ) {
+    private suspend fun addMessage(message: TaskMessage) {
 
         val timestamp = maxOf(
             Timestamp.now(),
-            record.value.lastMessage.timestamp.next,
+            record.value.lastMessage.key.next,
         )
 
         addMessage(
-            TaskMessage(
-                timestamp = timestamp,
-                kind = kind,
+            KeyValue(
+                key = timestamp,
+                value = message,
             )
         )
     }
 
-    private suspend fun addMessage(message: TaskMessage) {
+    private suspend fun addMessage(message: KeyValue<Timestamp, TaskMessage>) {
         storage.saveMessage(message)
         record.update { it.copy(lastMessage = message) }
     }
@@ -119,12 +117,12 @@ class TaskRepository internal constructor(
         transform: (ToolRequestRecord) -> ToolRequestRecord,
     ) {
         val current = record.value.lastMessage
-        val parts = current.kind.fold(
+        val parts = current.value.fold(
             ifRequest = { _, _ -> null },
             ifAssistant = { it },
         ) ?: return
         val updated = current.copy(
-            kind = TaskMessage.Kind.Assistant(
+            value = TaskMessage.Assistant(
                 parts = parts.map { part ->
                     part.foldRaw(
                         ifText = { it },
@@ -145,7 +143,7 @@ class TaskRepository internal constructor(
             return TaskState.Archived(unarchive = unarchive)
         }
 
-        return lastMessage.kind.fold(
+        return lastMessage.value.fold(
             ifRequest = { _, _ -> waitingForLLM() },
             ifAssistant = { parts ->
 
@@ -213,7 +211,7 @@ class TaskRepository internal constructor(
         reason = TaskState.WaitingForUser.Reason.Answer(
             addUserAnswer = { message ->
                 addMessage(
-                    kind = TaskMessage.Kind.Request(
+                    TaskMessage.Request(
                         parts = nonEmptyListOf(TextPart(message)),
                         role = RequestRole.User,
                     ),
@@ -225,7 +223,7 @@ class TaskRepository internal constructor(
     private fun waitingForLLM(): TaskState = TaskState.WaitingForLLM(
         addLLMAnswer = { parts ->
             addMessage(
-                kind = TaskMessage.Kind.Assistant(
+                TaskMessage.Assistant(
                     parts = parts.map { answerPart ->
                         answerPart.fold(
                             ifText = ResponsePart::Text,

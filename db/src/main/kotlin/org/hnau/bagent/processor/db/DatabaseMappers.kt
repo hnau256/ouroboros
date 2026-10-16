@@ -13,6 +13,6 @@ internal object DatabaseMappers {
         reverse = { it.foldBoolean(ifTrue = { 1 }, ifFalse = { 0 }) },
     )
 
-    val messageKind: Mapper<String, TaskMessage.Kind> =
-        JsonDB.toMapper(TaskMessage.Kind.serializer())
+    val message: Mapper<String, TaskMessage> =
+        JsonDB.toMapper(TaskMessage.serializer())
 }

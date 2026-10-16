@@ -10,7 +10,7 @@ interface TasksStorage {
 
     suspend fun createTask(
         taskId: TaskId,
-        messages: NonEmptyList<TaskMessage>,
+        messages: NonEmptyList<KeyValue<Timestamp, TaskMessage>>,
     )
 
     fun getTaskStorage(taskId: TaskId): TaskStorage

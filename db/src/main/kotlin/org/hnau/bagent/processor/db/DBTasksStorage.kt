@@ -23,7 +23,7 @@ class DBTasksStorage(
 
     override suspend fun createTask(
         taskId: TaskId,
-        messages: NonEmptyList<TaskMessage>,
+        messages: NonEmptyList<KeyValue<Timestamp, TaskMessage>>,
     ) {
         dbAccessor.withConnection { connection ->
             connection.inTransaction {
@@ -67,12 +67,12 @@ private fun Connection.readTaskRecords(): List<KeyValue<TaskId, TaskRecord>> = p
                         key = getString(TasksDBConstants.TaskIdColumn).let(TaskId.stringMapper.direct),
                         value = TaskRecord(
                             isArchived = getInt(TasksDBConstants.IsArchivedColumn).let(DatabaseMappers.isArchived.direct),
-                            lastMessage = TaskMessage(
-                                timestamp = getLong(MessagesDBConstants.TimestampColumn)
+                            lastMessage = KeyValue(
+                                key = getLong(MessagesDBConstants.TimestampColumn)
                                     .let(Timestamp.longMapper.direct),
-                                kind = getString(MessagesDBConstants.MessageColumn)
+                                value = getString(MessagesDBConstants.MessageColumn)
                                     .let(::checkNotNull)
-                                    .let(DatabaseMappers.messageKind.direct),
+                                    .let(DatabaseMappers.message.direct),
                             ),
                         ),
                     )

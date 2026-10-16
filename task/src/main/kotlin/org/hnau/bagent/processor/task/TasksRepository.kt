@@ -20,20 +20,20 @@ class TasksRepository private constructor(
     val tasks: StateFlow<List<KeyValue<TaskId, TaskInfo>>> = tasksFlow
 
     suspend fun createNewTask(
-        initialMessages: NonEmptyList<TaskMessage.Kind.Request>,
+        initialMessages: NonEmptyList<TaskMessage.Request>,
     ) {
         val taskId = TaskId.new()
         val messages = initialMessages.tail.fold(
             initial = nonEmptyListOf(
-                TaskMessage(
-                    timestamp = Timestamp.now(),
-                    kind = initialMessages.head,
+                KeyValue(
+                    key = Timestamp.now(),
+                    value = initialMessages.head,
                 ),
             ),
-        ) { messages, kind ->
-            messages + TaskMessage(
-                timestamp = messages.last().timestamp.next,
-                kind = kind,
+        ) { messages, message ->
+            messages + KeyValue(
+                key = messages.last().key.next,
+                value = message,
             )
         }
         storage.createTask(

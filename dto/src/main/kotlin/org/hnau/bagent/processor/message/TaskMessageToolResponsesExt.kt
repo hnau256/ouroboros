@@ -13,7 +13,7 @@ fun ToolRequestRecord.toToolResponse(): KeyValue<ToolCall.Id, ToolResponse>? = s
     ifCompleted = { KeyValue(request.id, it.result) },
 )
 
-fun TaskMessage.Kind.Assistant.toolResponses(): NonEmptyList<KeyValue<ToolCall.Id, ToolResponse>>? =
+fun TaskMessage.Assistant.toolResponses(): NonEmptyList<KeyValue<ToolCall.Id, ToolResponse>>? =
     parts
         .filterIsInstance<ToolRequestRecord>()
         .map { it.toToolResponse() ?: return null }

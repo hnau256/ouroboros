@@ -1,7 +1,11 @@
 CREATE TABLE tasks (
     task_id     TEXT NOT NULL PRIMARY KEY,
+    user_id     TEXT NOT NULL,
     is_archived INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE INDEX tasks_user_id_index
+    ON tasks (user_id);
 
 CREATE TABLE messages (
     task_id   TEXT NOT NULL,

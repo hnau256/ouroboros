@@ -10,16 +10,18 @@ import org.hnau.bagent.processor.task.TaskRecord
 import org.hnau.bagent.processor.task.TaskStorage
 import org.hnau.bagent.processor.task.TasksStorage
 import org.hnau.bagent.processor.task.Timestamp
+import org.hnau.bagent.processor.task.UserId
 import org.hnau.commons.kotlin.KeyValue
 import java.sql.Connection
 import java.sql.PreparedStatement
 
 class DBTasksStorage(
     private val dbAccessor: DBAccessor,
+    private val userId: UserId,
 ) : TasksStorage {
 
     override suspend fun getTaskRecords(): List<KeyValue<TaskId, TaskRecord>> =
-        dbAccessor.withConnection(Connection::readTaskRecords)
+        dbAccessor.withConnection { connection -> connection.readTaskRecords(userId) }
 
     override suspend fun createTask(
         taskId: TaskId,
@@ -27,7 +29,7 @@ class DBTasksStorage(
     ) {
         dbAccessor.withConnection { connection ->
             connection.inTransaction {
-                insertTask(taskId)
+                insertTask(userId = userId, taskId = taskId)
                 messages.forEach { message ->
                     saveMessage(
                         taskId = taskId,
@@ -44,7 +46,7 @@ class DBTasksStorage(
     )
 }
 
-private fun Connection.readTaskRecords(): List<KeyValue<TaskId, TaskRecord>> = prepareStatement(
+private fun Connection.readTaskRecords(userId: UserId): List<KeyValue<TaskId, TaskRecord>> = prepareStatement(
     """
     SELECT t.${TasksDBConstants.TaskIdColumn}, t.${TasksDBConstants.IsArchivedColumn},
            m.${MessagesDBConstants.TimestampColumn}, m.${MessagesDBConstants.MessageColumn}
@@ -56,8 +58,12 @@ private fun Connection.readTaskRecords(): List<KeyValue<TaskId, TaskRecord>> = p
          FROM ${MessagesDBConstants.MessagesTable} m2
          WHERE m2.${MessagesDBConstants.TaskIdColumn} = t.${TasksDBConstants.TaskIdColumn}
      )
+    WHERE t.${TasksDBConstants.UserIdColumn} = ?
     """.trimIndent()
 )
+    .apply {
+        setString(1, userId.let(UserId.stringMapper.reverse))
+    }
     .use { statement ->
         statement
             .executeQuery()
@@ -80,19 +86,24 @@ private fun Connection.readTaskRecords(): List<KeyValue<TaskId, TaskRecord>> = p
             }
     }
 
-private fun Connection.insertTask(taskId: TaskId) {
+private fun Connection.insertTask(
+    userId: UserId,
+    taskId: TaskId,
+) {
     prepareStatement(
         """
         INSERT INTO ${TasksDBConstants.TasksTable} (
             ${TasksDBConstants.TaskIdColumn},
+            ${TasksDBConstants.UserIdColumn},
             ${TasksDBConstants.IsArchivedColumn}
         )
-        VALUES (?, ?)
+        VALUES (?, ?, ?)
         """.trimIndent()
     )
         .apply {
             setString(1, taskId.let(TaskId.stringMapper.reverse))
-            setInt(2, DatabaseMappers.isArchived.reverse(false))
+            setString(2, userId.let(UserId.stringMapper.reverse))
+            setInt(3, DatabaseMappers.isArchived.reverse(false))
         }
         .use(PreparedStatement::executeUpdate)
 }

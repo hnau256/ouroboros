@@ -4,6 +4,7 @@ import org.hnau.bagent.processor.db.utils.DBAccessor
 import org.hnau.bagent.processor.message.TaskMessage
 import org.hnau.bagent.processor.task.TaskId
 import org.hnau.bagent.processor.task.TaskStorage
+import org.hnau.bagent.processor.task.Timestamp
 import java.sql.Connection
 import java.sql.PreparedStatement
 
@@ -34,7 +35,7 @@ internal class DBTaskStorage(
                 .apply {
                     setString(1, message.kind.let(DatabaseMappers.messageKind.reverse))
                     setString(2, taskId.let(TaskId.stringMapper.reverse))
-                    setLong(3, message.timestamp.let(DatabaseMappers.timestamp.reverse))
+                    setLong(3, message.timestamp.let(Timestamp.longMapper.reverse))
                 }
                 .use(PreparedStatement::executeUpdate)
         }
@@ -75,7 +76,7 @@ private fun Connection.insertMessage(
     )
         .apply {
             setString(1, taskId.let(TaskId.stringMapper.reverse))
-            setLong(2, message.timestamp.let(DatabaseMappers.timestamp.reverse))
+            setLong(2, message.timestamp.let(Timestamp.longMapper.reverse))
             setString(3, message.kind.let(DatabaseMappers.messageKind.reverse))
         }
         .use(PreparedStatement::executeUpdate)

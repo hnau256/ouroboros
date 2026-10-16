@@ -10,6 +10,7 @@ import org.hnau.bagent.processor.task.TaskId
 import org.hnau.bagent.processor.task.TaskInfo
 import org.hnau.bagent.processor.task.TaskRecord
 import org.hnau.bagent.processor.task.TaskRepositoryImpl
+import org.hnau.bagent.processor.task.Timestamp
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.ifNull
 import java.sql.Connection
@@ -68,7 +69,7 @@ private fun Connection.readTaskRecords(): List<TaskRecord> = prepareStatement(
                                 timestamp = getLong(MessagesDBConstants.TimestampColumn)
                                     .takeUnless { wasNull() }
                                     .ifNull { return@run null }
-                                    .let(DatabaseMappers.timestamp.direct),
+                                    .let(Timestamp.longMapper.direct),
                                 kind = getString(MessagesDBConstants.MessageColumn)
                                     .let(::checkNotNull)
                                     .let(DatabaseMappers.messageKind.direct),

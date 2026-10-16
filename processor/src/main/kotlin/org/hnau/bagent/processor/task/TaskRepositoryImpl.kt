@@ -22,9 +22,6 @@ import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.foldNullable
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Instant
 
 internal class TaskRepositoryImpl(
     private val storage: TaskStorage,
@@ -43,18 +40,18 @@ internal class TaskRepositoryImpl(
         kind: TaskMessage.Kind,
     ) {
 
-        val previous = record
+        val now = Timestamp.now()
+        val timestamp = record
             .value
             .lastMessage
             ?.timestamp
-            ?: Instant.DISTANT_PAST
+            ?.next
+            ?.let { maxOf(now, it) }
+            ?: now
 
         addMessage(
             TaskMessage(
-                timestamp = maxOf(
-                    Clock.System.now(),
-                    previous + 1.milliseconds,
-                ),
+                timestamp = timestamp,
                 kind = kind,
             )
         )

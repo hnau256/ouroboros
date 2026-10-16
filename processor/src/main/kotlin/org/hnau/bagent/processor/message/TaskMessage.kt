@@ -11,11 +11,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import org.hnau.bagent.processor.plugin.tool.ToolResponse
 import org.hnau.bagent.processor.plugin.tool.fold
+import org.hnau.bagent.processor.task.Timestamp
 import org.hnau.commons.gen.fold.annotations.Fold
-import kotlin.time.Instant
 
 data class TaskMessage(
-    val timestamp: Instant,
+    val timestamp: Timestamp,
     val kind: Kind,
 ) {
 

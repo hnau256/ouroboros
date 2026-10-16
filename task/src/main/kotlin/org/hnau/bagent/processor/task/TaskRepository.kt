@@ -23,11 +23,11 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.foldNullable
 
-internal class TaskRepositoryImpl(
+class TaskRepository internal constructor(
     private val storage: TaskStorage,
     scope: CoroutineScope,
     initial: TaskRecord,
-) : TaskRepository {
+) {
 
     private val record: MutableStateFlow<TaskRecord> = MutableStateFlow(initial)
 

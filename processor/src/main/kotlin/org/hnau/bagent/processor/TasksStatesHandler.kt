@@ -1,13 +1,15 @@
-package org.hnau.bagent.processor.task
+package org.hnau.bagent.processor
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import org.hnau.bagent.processor.task.TaskId
+import org.hnau.bagent.processor.task.TaskInfo
+import org.hnau.bagent.processor.task.TaskRepository
+import org.hnau.bagent.processor.task.TaskState
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
-
-
 
 inline fun <R> StateFlow<List<KeyValue<TaskId, TaskInfo>>>.handleTasksStates(
     scope: CoroutineScope,
@@ -18,7 +20,6 @@ inline fun <R> StateFlow<List<KeyValue<TaskId, TaskInfo>>>.handleTasksStates(
             tasks.map { idWithTask ->
                 idWithTask.map { info ->
                     info.state.state to info.repository
-
                 }
             }
         }

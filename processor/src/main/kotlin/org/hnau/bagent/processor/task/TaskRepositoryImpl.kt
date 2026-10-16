@@ -21,6 +21,8 @@ import org.hnau.bagent.processor.plugin.tool.ToolSafeness
 import org.hnau.bagent.processor.plugin.tool.fold
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
+import org.hnau.commons.kotlin.foldBoolean
+import org.hnau.commons.kotlin.foldNullable
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
@@ -77,11 +79,10 @@ internal class TaskRepositoryImpl(
         updateLastToolRequests { request ->
             request.state.fold(
                 ifAwaitingDecision = {
-                    if (request.id in ids) {
-                        request.copy(state = State.AwaitingExecution)
-                    } else {
-                        request
-                    }
+                    (request.id in ids).foldBoolean(
+                        ifTrue = { request.copy(state = State.AwaitingExecution) },
+                        ifFalse = { request },
+                    )
                 },
                 ifAwaitingExecution = { request },
                 ifCompleted = { request },
@@ -94,16 +95,19 @@ internal class TaskRepositoryImpl(
         updateLastToolRequests { request ->
             request.state.fold(
                 ifAwaitingDecision = {
-                    val reason = reasons[request.id]
-                    if (reason != null) {
-                        request.copy(
-                            state = State.Completed(
-                                ToolResponse(output = reason, isError = true),
-                            ),
-                        )
-                    } else {
-                        request
-                    }
+                    reasons[request.id].foldNullable(
+                        ifNull = { request },
+                        ifNotNull = { reason ->
+                            request.copy(
+                                state = State.Completed(
+                                    ToolResponse(
+                                        output = reason,
+                                        isError = true,
+                                    ),
+                                ),
+                            )
+                        },
+                    )
                 },
                 ifAwaitingExecution = { request },
                 ifCompleted = { request },

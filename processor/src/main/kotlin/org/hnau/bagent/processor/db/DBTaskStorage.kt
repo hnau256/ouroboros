@@ -5,6 +5,7 @@ import org.hnau.bagent.processor.task.TaskStorage
 import org.hnau.bagent.processor.task.TaskId
 import org.hnau.bagent.processor.message.TaskMessage
 import org.hnau.bagent.processor.db.utils.DBAccessor
+import org.hnau.commons.kotlin.foldBoolean
 import java.sql.Connection
 import java.sql.PreparedStatement
 
@@ -52,7 +53,13 @@ internal class DBTaskStorage(
                     """.trimIndent()
                 )
                 .apply {
-                    setInt(1, if (isArchived) 1 else 0)
+                    setInt(
+                        1,
+                        isArchived.foldBoolean(
+                            ifTrue = { 1 },
+                            ifFalse = { 0 },
+                        ),
+                    )
                     setString(2, TaskId.stringMapper.reverse(taskId))
                 }
                 .use(PreparedStatement::executeUpdate)

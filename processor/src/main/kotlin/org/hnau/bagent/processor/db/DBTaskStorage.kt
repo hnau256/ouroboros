@@ -60,7 +60,7 @@ internal class DBTaskStorage(
     }
 }
 
-private fun Connection.insertMessage(
+internal fun Connection.insertMessage(
     taskId: TaskId,
     message: TaskMessage,
 ) {

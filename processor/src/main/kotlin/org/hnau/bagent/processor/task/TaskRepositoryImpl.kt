@@ -40,14 +40,10 @@ internal class TaskRepositoryImpl(
         kind: TaskMessage.Kind,
     ) {
 
-        val now = Timestamp.now()
-        val timestamp = record
-            .value
-            .lastMessage
-            ?.timestamp
-            ?.next
-            ?.let { maxOf(now, it) }
-            ?: now
+        val timestamp = maxOf(
+            Timestamp.now(),
+            record.value.lastMessage.timestamp.next,
+        )
 
         addMessage(
             TaskMessage(
@@ -122,7 +118,7 @@ internal class TaskRepositoryImpl(
     private suspend fun updateLastToolRequests(
         transform: (ToolRequestRecord) -> ToolRequestRecord,
     ) {
-        val current = record.value.lastMessage ?: return
+        val current = record.value.lastMessage
         val parts = current.kind.fold(
             ifRequest = { _, _ -> null },
             ifAssistant = { it },
@@ -149,10 +145,7 @@ internal class TaskRepositoryImpl(
             return TaskState.Archived(unarchive = unarchive)
         }
 
-        val message = lastMessage
-            ?: return waitingForUserAnswer(archive)
-
-        return message.kind.fold(
+        return lastMessage.kind.fold(
             ifRequest = { _, _ -> waitingForLLM() },
             ifAssistant = { parts ->
 

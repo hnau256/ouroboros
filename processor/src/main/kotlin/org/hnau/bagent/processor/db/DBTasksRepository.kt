@@ -1,11 +1,14 @@
 package org.hnau.bagent.processor.db
 
 import arrow.core.NonEmptyList
+import arrow.core.nonEmptyListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import org.hnau.bagent.processor.db.utils.DBAccessor
 import org.hnau.bagent.processor.db.utils.buildList
+import org.hnau.bagent.processor.db.utils.inTransaction
 import org.hnau.bagent.processor.message.TaskMessage
 import org.hnau.bagent.processor.task.TaskId
 import org.hnau.bagent.processor.task.TaskInfo
@@ -14,97 +17,162 @@ import org.hnau.bagent.processor.task.TaskRepositoryImpl
 import org.hnau.bagent.processor.task.TasksRepository
 import org.hnau.bagent.processor.task.Timestamp
 import org.hnau.commons.kotlin.KeyValue
-import org.hnau.commons.kotlin.ifNull
 import java.sql.Connection
+import java.sql.PreparedStatement
 
-class DBTasksRepository(
+class DBTasksRepository private constructor(
+    private val dbAccessor: DBAccessor,
+    private val scope: CoroutineScope,
     initialTasks: List<KeyValue<TaskId, TaskInfo>>,
 ) : TasksRepository {
 
-    override val tasks: StateFlow<List<KeyValue<TaskId, TaskInfo>>> =
-        MutableStateFlow(initialTasks)
+    override val tasks: StateFlow<List<KeyValue<TaskId, TaskInfo>>>
+        field = MutableStateFlow(initialTasks)
 
     override suspend fun createNewTask(
         initialMessages: NonEmptyList<TaskMessage.Kind.Request>,
     ) {
-        TODO("Not yet implemented")
+        val taskId = TaskId.new()
+        val messages = initialMessages.tail.fold(
+            initial = nonEmptyListOf(
+                TaskMessage(
+                    timestamp = Timestamp.now(),
+                    kind = initialMessages.head,
+                ),
+            ),
+        ) { messages, kind ->
+            messages + TaskMessage(
+                timestamp = messages.last().timestamp.next,
+                kind = kind,
+            )
+        }
+        dbAccessor.createTask(
+            taskId = taskId,
+            messages = messages,
+        )
+        tasks.update { tasks ->
+            tasks + KeyValue(
+                key = taskId,
+                value = createTaskInfo(
+                    dbAccessor = dbAccessor,
+                    scope = scope,
+                    record = TaskRecord(
+                        id = taskId,
+                        isArchived = false,
+                        lastMessage = messages.last(),
+                    ),
+                ),
+            )
+        }
     }
 
     companion object {
 
         suspend fun create(
-            scope: CoroutineScope,
             dbAccessor: DBAccessor,
-        ): DBTasksRepository {
-
-            val initialTasks: List<KeyValue<TaskId, TaskInfo>> = dbAccessor
-                .withConnection(::readTaskRecords)
+            scope: CoroutineScope,
+        ): DBTasksRepository = DBTasksRepository(
+            dbAccessor = dbAccessor,
+            scope = scope,
+            initialTasks = dbAccessor
+                .withConnection(Connection::readTaskRecords)
                 .map { record ->
-                    val repository = TaskRepositoryImpl(
-                        storage = DBTaskStorage(
-                            db = dbAccessor,
-                            taskId = record.id,
-                        ),
-                        scope = scope,
-                        initial = record,
-                    )
                     KeyValue(
                         key = record.id,
-                        value = TaskInfo(
-                            state = repository.state,
-                            repository = repository,
+                        value = createTaskInfo(
+                            dbAccessor = dbAccessor,
+                            scope = scope,
+                            record = record,
                         ),
                     )
-                }
+                },
+        )
 
-            return DBTasksRepository(
-                initialTasks = initialTasks,
+        private fun createTaskInfo(
+            dbAccessor: DBAccessor,
+            scope: CoroutineScope,
+            record: TaskRecord,
+        ): TaskInfo {
+            val repository = TaskRepositoryImpl(
+                storage = DBTaskStorage(
+                    db = dbAccessor,
+                    taskId = record.id,
+                ),
+                scope = scope,
+                initial = record,
+            )
+            return TaskInfo(
+                state = repository.state,
+                repository = repository,
             )
         }
-
-        private fun readTaskRecords(
-            connection: Connection,
-        ): List<TaskRecord> = connection
-            .prepareStatement(
-                """
-                SELECT t.${TasksDBConstants.TaskIdColumn}, t.${TasksDBConstants.IsArchivedColumn},
-                       m.${MessagesDBConstants.TimestampColumn}, m.${MessagesDBConstants.MessageColumn}
-                FROM ${TasksDBConstants.TasksTable} t
-                LEFT JOIN ${MessagesDBConstants.MessagesTable} m
-                  ON m.${MessagesDBConstants.TaskIdColumn} = t.${TasksDBConstants.TaskIdColumn}
-                 AND m.${MessagesDBConstants.TimestampColumn} = (
-                     SELECT MAX(m2.${MessagesDBConstants.TimestampColumn})
-                     FROM ${MessagesDBConstants.MessagesTable} m2
-                     WHERE m2.${MessagesDBConstants.TaskIdColumn} = t.${TasksDBConstants.TaskIdColumn}
-                 )
-                """.trimIndent()
-            )
-            .use { statement ->
-                statement
-                    .executeQuery()
-                    .use { resultSet ->
-                        buildList(resultSet = resultSet) {
-                            TaskRecord(
-                                id = getString(TasksDBConstants.TaskIdColumn).let(TaskId.stringMapper.direct),
-                                isArchived = getInt(TasksDBConstants.IsArchivedColumn).let(
-                                    DatabaseMappers.isArchived.direct
-                                ),
-                                lastMessage = run {
-                                    TaskMessage(
-                                        timestamp = getLong(MessagesDBConstants.TimestampColumn)
-                                            .takeUnless { wasNull() }
-                                            .ifNull { return@run null }
-                                            .let(Timestamp.longMapper.direct),
-                                        kind = getString(MessagesDBConstants.MessageColumn)
-                                            .let(::checkNotNull)
-                                            .let(DatabaseMappers.messageKind.direct),
-                                    )
-                                },
-                            )
-                        }
-                    }
-            }
-
     }
 }
 
+private fun Connection.readTaskRecords(): List<TaskRecord> = prepareStatement(
+    """
+    SELECT t.${TasksDBConstants.TaskIdColumn}, t.${TasksDBConstants.IsArchivedColumn},
+           m.${MessagesDBConstants.TimestampColumn}, m.${MessagesDBConstants.MessageColumn}
+    FROM ${TasksDBConstants.TasksTable} t
+    LEFT JOIN ${MessagesDBConstants.MessagesTable} m
+      ON m.${MessagesDBConstants.TaskIdColumn} = t.${TasksDBConstants.TaskIdColumn}
+     AND m.${MessagesDBConstants.TimestampColumn} = (
+         SELECT MAX(m2.${MessagesDBConstants.TimestampColumn})
+         FROM ${MessagesDBConstants.MessagesTable} m2
+         WHERE m2.${MessagesDBConstants.TaskIdColumn} = t.${TasksDBConstants.TaskIdColumn}
+     )
+    """.trimIndent()
+)
+    .use { statement ->
+        statement
+            .executeQuery()
+            .use { resultSet ->
+                buildList(resultSet = resultSet) {
+                    TaskRecord(
+                        id = getString(TasksDBConstants.TaskIdColumn).let(TaskId.stringMapper.direct),
+                        isArchived = getInt(TasksDBConstants.IsArchivedColumn).let(DatabaseMappers.isArchived.direct),
+                        lastMessage = TaskMessage(
+                            timestamp = getLong(MessagesDBConstants.TimestampColumn)
+                                .let(Timestamp.longMapper.direct),
+                            kind = getString(MessagesDBConstants.MessageColumn)
+                                .let(::checkNotNull)
+                                .let(DatabaseMappers.messageKind.direct),
+                        ),
+                    )
+                }
+            }
+    }
+
+internal suspend fun DBAccessor.createTask(
+    taskId: TaskId,
+    messages: NonEmptyList<TaskMessage>,
+) {
+    withConnection { connection ->
+        connection.inTransaction {
+            insertTask(taskId)
+            messages.forEach { message ->
+                insertMessage(
+                    taskId = taskId,
+                    message = message,
+                )
+            }
+        }
+    }
+}
+
+private fun Connection.insertTask(taskId: TaskId) {
+    prepareStatement(
+        """
+        INSERT INTO ${TasksDBConstants.TasksTable} (
+            ${TasksDBConstants.TaskIdColumn},
+            ${TasksDBConstants.IsArchivedColumn}
+        )
+        VALUES (?, ?)
+        """.trimIndent()
+    )
+        .apply {
+            setString(1, taskId.let(TaskId.stringMapper.reverse))
+            setInt(2, DatabaseMappers.isArchived.reverse(false))
+        }
+        .use(PreparedStatement::executeUpdate)
+}

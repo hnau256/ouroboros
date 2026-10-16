@@ -9,8 +9,8 @@ import arrow.core.serialization.NonEmptyListSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import org.hnau.bagent.processor.plugin.tool.ToolCall
 import org.hnau.bagent.processor.plugin.tool.ToolResponse
+import org.hnau.bagent.processor.plugin.tool.fold
 import org.hnau.commons.gen.fold.annotations.Fold
 import kotlin.time.Instant
 
@@ -49,9 +49,8 @@ data class TaskMessage(
 
         @Serializable
         @SerialName("tool_request")
-        data class ToolRequest(
-            val id: ToolCall.Id,
-            val call: ToolCall,
+        data class ToolRequestRecord private constructor(
+            val request: ToolRequest,
             val state: State,
         ) : ResponsePart {
 
@@ -72,6 +71,17 @@ data class TaskMessage(
                 data class Completed(
                     val result: ToolResponse,
                 ) : State
+            }
+
+            companion object {
+
+                fun createInitial(request: ToolRequest): ToolRequestRecord = ToolRequestRecord(
+                    request = request,
+                    state = request.call.tool.safeness.fold(
+                        ifSafe = { State.AwaitingExecution },
+                        ifUnsafe = { State.AwaitingDecision },
+                    ),
+                )
             }
         }
     }

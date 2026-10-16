@@ -10,15 +10,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import org.hnau.bagent.processor.message.RequestRole
 import org.hnau.bagent.processor.message.TaskMessage
-import org.hnau.bagent.processor.message.TaskMessage.ResponsePart.ToolRequest
-import org.hnau.bagent.processor.message.TaskMessage.ResponsePart.ToolRequest.State
+import org.hnau.bagent.processor.message.TaskMessage.ResponsePart.ToolRequestRecord
+import org.hnau.bagent.processor.message.TaskMessage.ResponsePart.ToolRequestRecord.State
 import org.hnau.bagent.processor.message.TextPart
 import org.hnau.bagent.processor.message.fold
 import org.hnau.bagent.processor.message.foldRaw
+import org.hnau.bagent.processor.message.toResponsePart
 import org.hnau.bagent.processor.plugin.tool.ToolCall
 import org.hnau.bagent.processor.plugin.tool.ToolResponse
-import org.hnau.bagent.processor.plugin.tool.ToolSafeness
-import org.hnau.bagent.processor.plugin.tool.fold
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.foldBoolean
@@ -76,29 +75,29 @@ internal class TaskRepositoryImpl(
     }
 
     private suspend fun approveToolCalls(ids: NonEmptySet<ToolCall.Id>) {
-        updateLastToolRequests { request ->
-            request.state.fold(
+        updateLastToolRequests { record ->
+            record.state.fold(
                 ifAwaitingDecision = {
-                    (request.id in ids).foldBoolean(
-                        ifTrue = { request.copy(state = State.AwaitingExecution) },
-                        ifFalse = { request },
+                    (record.request.id in ids).foldBoolean(
+                        ifTrue = { record.copy(state = State.AwaitingExecution) },
+                        ifFalse = { record },
                     )
                 },
-                ifAwaitingExecution = { request },
-                ifCompleted = { request },
+                ifAwaitingExecution = { record },
+                ifCompleted = { record },
             )
         }
     }
 
     private suspend fun denyToolCalls(idReasons: NonEmptySet<KeyValue<ToolCall.Id, String>>) {
         val reasons = idReasons.associate { it.key to it.value }
-        updateLastToolRequests { request ->
-            request.state.fold(
+        updateLastToolRequests { record ->
+            record.state.fold(
                 ifAwaitingDecision = {
-                    reasons[request.id].foldNullable(
-                        ifNull = { request },
+                    reasons[record.request.id].foldNullable(
+                        ifNull = { record },
                         ifNotNull = { reason ->
-                            request.copy(
+                            record.copy(
                                 state = State.Completed(
                                     ToolResponse(
                                         output = reason,
@@ -109,26 +108,26 @@ internal class TaskRepositoryImpl(
                         },
                     )
                 },
-                ifAwaitingExecution = { request },
-                ifCompleted = { request },
+                ifAwaitingExecution = { record },
+                ifCompleted = { record },
             )
         }
     }
 
     private suspend fun addToolsResults(results: NonEmptyList<KeyValue<ToolCall.Id, ToolResponse>>) {
         val resultsById = results.associate { it.key to it.value }
-        updateLastToolRequests { request ->
-            val result = resultsById[request.id] ?: return@updateLastToolRequests request
-            request.state.fold(
-                ifAwaitingDecision = { request },
-                ifAwaitingExecution = { request.copy(state = State.Completed(result)) },
-                ifCompleted = { request },
+        updateLastToolRequests { record ->
+            val result = resultsById[record.request.id] ?: return@updateLastToolRequests record
+            record.state.fold(
+                ifAwaitingDecision = { record },
+                ifAwaitingExecution = { record.copy(state = State.Completed(result)) },
+                ifCompleted = { record },
             )
         }
     }
 
     private suspend fun updateLastToolRequests(
-        transform: (ToolRequest) -> ToolRequest,
+        transform: (ToolRequestRecord) -> ToolRequestRecord,
     ) {
         val current = record.value.lastMessage ?: return
         val parts = current.kind.fold(
@@ -140,7 +139,7 @@ internal class TaskRepositoryImpl(
                 parts = parts.map { part ->
                     part.foldRaw(
                         ifText = { it },
-                        ifToolRequest = { transform(it) },
+                        ifToolRequestRecord = { transform(it) },
                     )
                 }
             )
@@ -165,14 +164,14 @@ internal class TaskRepositoryImpl(
             ifAssistant = { parts ->
 
                 val requests = parts
-                    .filterIsInstance<ToolRequest>()
+                    .filterIsInstance<ToolRequestRecord>()
                     .toNonEmptyListOrNull()
                     ?: return@fold waitingForUserAnswer(archive)
 
                 requests
-                    .mapNotNull { request ->
-                        request.state.fold(
-                            ifAwaitingDecision = { KeyValue(request.id, request.call) },
+                    .mapNotNull { record ->
+                        record.state.fold(
+                            ifAwaitingDecision = { KeyValue(record.request.id, record.request.call) },
                             ifAwaitingExecution = { null },
                             ifCompleted = { null },
                         )
@@ -181,7 +180,7 @@ internal class TaskRepositoryImpl(
                     ?.let { awaitingDecision ->
                         return@fold TaskState.WaitingForUser(
                             archive = archive,
-                            reason = UserWaitingReason.ToolCallApproving(
+                            reason = TaskState.WaitingForUser.Reason.ToolCallApproving(
                                 toolsToApprove = awaitingDecision,
                                 approveToolCalls = { ids -> approveToolCalls(ids) },
                                 denyToolCalls = { idReasons -> denyToolCalls(idReasons) },
@@ -191,10 +190,10 @@ internal class TaskRepositoryImpl(
 
 
                 requests
-                    .mapNotNull { request ->
-                        request.state.fold(
+                    .mapNotNull { record ->
+                        record.state.fold(
                             ifAwaitingDecision = { null },
-                            ifAwaitingExecution = { KeyValue(request.id, request.call) },
+                            ifAwaitingExecution = { KeyValue(record.request.id, record.request.call) },
                             ifCompleted = { null },
                         )
                     }
@@ -215,7 +214,7 @@ internal class TaskRepositoryImpl(
         archive: suspend () -> Unit,
     ): TaskState = TaskState.WaitingForUser(
         archive = archive,
-        reason = UserWaitingReason.Answer(
+        reason = TaskState.WaitingForUser.Reason.Answer(
             addUserAnswer = { message ->
                 addMessage(
                     kind = TaskMessage.Kind.Request(
@@ -228,22 +227,10 @@ internal class TaskRepositoryImpl(
     )
 
     private fun waitingForLLM(): TaskState = TaskState.WaitingForLLM(
-        addLLMAnswer = { answer ->
-            addAssistantMessage(nonEmptyListOf(TaskMessage.ResponsePart.Text(answer)))
-        },
-        requestTools = { calls ->
+        addLLMAnswer = { parts ->
             addAssistantMessage(
-                calls.map { call -> call.toToolRequest() }
+                parts.map { it.toResponsePart() }
             )
         },
-    )
-
-    private fun KeyValue<ToolCall.Id, ToolCall>.toToolRequest(): ToolRequest = ToolRequest(
-        id = key,
-        call = value,
-        state = value.tool.safeness.fold(
-            ifSafe = { State.AwaitingExecution },
-            ifUnsafe = { State.AwaitingDecision },
-        ),
     )
 }

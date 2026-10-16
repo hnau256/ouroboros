@@ -11,6 +11,7 @@ import org.hnau.bagent.processor.task.TaskInfo
 import org.hnau.bagent.processor.task.TaskRecord
 import org.hnau.bagent.processor.task.TaskRepositoryImpl
 import org.hnau.commons.kotlin.KeyValue
+import org.hnau.commons.kotlin.ifNull
 import java.sql.Connection
 import java.sql.ResultSet
 
@@ -62,23 +63,20 @@ private fun Connection.readTaskRecords(): List<TaskRecord> = prepareStatement(
             .use { resultSet ->
                 buildList(resultSet = resultSet) {
                     TaskRecord(
-                        id = TaskId.stringMapper.direct(getString(TasksDBConstants.TaskIdColumn)),
-                        isArchived = DatabaseMappers.isArchived.direct(getInt(TasksDBConstants.IsArchivedColumn)),
-                        lastMessage = readLastMessage(),
+                        id = getString(TasksDBConstants.TaskIdColumn).let(TaskId.stringMapper.direct),
+                        isArchived = getInt(TasksDBConstants.IsArchivedColumn).let(DatabaseMappers.isArchived.direct),
+                        lastMessage = run {
+                            TaskMessage(
+                                timestamp = getLong(MessagesDBConstants.TimestampColumn)
+                                    .takeUnless { wasNull() }
+                                    .ifNull { return@run null }
+                                    .let(DatabaseMappers.timestamp.direct),
+                                kind = getString(MessagesDBConstants.MessageColumn)
+                                    .let(::checkNotNull)
+                                    .let(DatabaseMappers.messageKind.direct),
+                            )
+                        },
                     )
                 }
             }
     }
-
-private fun ResultSet.readLastMessage(): TaskMessage? {
-    val timestamp = getLong(MessagesDBConstants.TimestampColumn)
-    if (wasNull()) {
-        return null
-    }
-    return TaskMessage(
-        timestamp = DatabaseMappers.timestamp.direct(timestamp),
-        kind = DatabaseMappers.messageKind.direct(
-            checkNotNull(getString(MessagesDBConstants.MessageColumn)),
-        ),
-    )
-}

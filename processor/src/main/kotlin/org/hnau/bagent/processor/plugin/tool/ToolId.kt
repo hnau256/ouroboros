@@ -25,15 +25,15 @@ data class ToolId(
         val stringMapper: Mapper<String, ToolId> = Mapper.stringToStringsBySeparator('_') + Mapper(
             direct = { elements ->
                 ToolId(
-                    safeness = ToolSafeness.stringMapper.direct(elements[0]),
-                    pluginId = PluginId.stringMapper.direct(elements[1]),
+                    safeness = elements[0].let(ToolSafeness.stringMapper.direct),
+                    pluginId = elements[1].let(PluginId.stringMapper.direct),
                     inPluginId = elements[2]
                 )
             },
             reverse = { toolId ->
                 listOf(
-                    ToolSafeness.stringMapper.reverse(toolId.safeness),
-                    PluginId.stringMapper.reverse(toolId.pluginId),
+                    toolId.safeness.let(ToolSafeness.stringMapper.reverse),
+                    toolId.pluginId.let(PluginId.stringMapper.reverse),
                     toolId.inPluginId
                 )
             }

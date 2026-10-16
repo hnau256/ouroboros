@@ -18,8 +18,8 @@ value class TaskId(
         val stringMapper: Mapper<String, TaskId> =
             Mapper.stringToUuid + uuidMapper
 
-        fun new(): TaskId = uuidMapper.direct(
-            Uuid.random(),
-        )
+        fun new(): TaskId = Uuid
+            .random()
+            .let(uuidMapper.direct)
     }
 }

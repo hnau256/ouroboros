@@ -32,9 +32,9 @@ internal class DBTaskStorage(
                     """.trimIndent()
                 )
                 .apply {
-                    setString(1, DatabaseMappers.messageKind.reverse(message.kind))
-                    setString(2, TaskId.stringMapper.reverse(taskId))
-                    setLong(3, DatabaseMappers.timestamp.reverse(message.timestamp))
+                    setString(1, message.kind.let(DatabaseMappers.messageKind.reverse))
+                    setString(2, taskId.let(TaskId.stringMapper.reverse))
+                    setLong(3, message.timestamp.let(DatabaseMappers.timestamp.reverse))
                 }
                 .use(PreparedStatement::executeUpdate)
         }
@@ -51,8 +51,8 @@ internal class DBTaskStorage(
                     """.trimIndent()
                 )
                 .apply {
-                    setInt(1, DatabaseMappers.isArchived.reverse(isArchived))
-                    setString(2, TaskId.stringMapper.reverse(taskId))
+                    setInt(1, isArchived.let(DatabaseMappers.isArchived.reverse))
+                    setString(2, taskId.let(TaskId.stringMapper.reverse))
                 }
                 .use(PreparedStatement::executeUpdate)
         }
@@ -74,9 +74,9 @@ private fun Connection.insertMessage(
         """.trimIndent()
     )
         .apply {
-            setString(1, TaskId.stringMapper.reverse(taskId))
-            setLong(2, DatabaseMappers.timestamp.reverse(message.timestamp))
-            setString(3, DatabaseMappers.messageKind.reverse(message.kind))
+            setString(1, taskId.let(TaskId.stringMapper.reverse))
+            setLong(2, message.timestamp.let(DatabaseMappers.timestamp.reverse))
+            setString(3, message.kind.let(DatabaseMappers.messageKind.reverse))
         }
         .use(PreparedStatement::executeUpdate)
 }

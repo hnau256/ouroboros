@@ -4,8 +4,8 @@ import kotlinx.serialization.Serializable
 import org.hnau.commons.kotlin.mapper.Mapper
 
 @Serializable
-data class ToolCall<S : ToolSafeness>(
-    val tool: ToolId<S>,
+data class ToolCall(
+    val tool: ToolId,
     val arguments: Map<String, JsonContent>,
 ) {
 

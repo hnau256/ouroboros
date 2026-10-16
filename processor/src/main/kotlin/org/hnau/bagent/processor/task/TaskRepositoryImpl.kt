@@ -11,8 +11,7 @@ import kotlinx.coroutines.flow.update
 import org.hnau.bagent.processor.message.RequestRole
 import org.hnau.bagent.processor.message.TaskMessage
 import org.hnau.bagent.processor.message.TaskMessage.ResponsePart.ToolRequest
-import org.hnau.bagent.processor.message.TaskMessage.SafeToolRequestState
-import org.hnau.bagent.processor.message.TaskMessage.UnsafeToolRequestState
+import org.hnau.bagent.processor.message.TaskMessage.ResponsePart.ToolRequest.State
 import org.hnau.bagent.processor.message.TextPart
 import org.hnau.bagent.processor.message.fold
 import org.hnau.bagent.processor.message.foldRaw
@@ -76,23 +75,16 @@ internal class TaskRepositoryImpl(
 
     private suspend fun approveToolCalls(ids: NonEmptySet<ToolCall.Id>) {
         updateLastToolRequests { request ->
-            request.kind.foldRaw(
-                ifSafe = { request },
-                ifUnsafe = { kind ->
-                    kind.state.fold(
-                        ifAwaitingDecision = {
-                            if (request.id in ids) {
-                                request.copy(
-                                    kind = kind.copy(state = UnsafeToolRequestState.AwaitingExecution),
-                                )
-                            } else {
-                                request
-                            }
-                        },
-                        ifAwaitingExecution = { request },
-                        ifCompleted = { request },
-                    )
+            request.state.fold(
+                ifAwaitingDecision = {
+                    if (request.id in ids) {
+                        request.copy(state = State.AwaitingExecution)
+                    } else {
+                        request
+                    }
                 },
+                ifAwaitingExecution = { request },
+                ifCompleted = { request },
             )
         }
     }
@@ -100,28 +92,21 @@ internal class TaskRepositoryImpl(
     private suspend fun denyToolCalls(idReasons: NonEmptySet<KeyValue<ToolCall.Id, String>>) {
         val reasons = idReasons.associate { it.key to it.value }
         updateLastToolRequests { request ->
-            request.kind.foldRaw(
-                ifSafe = { request },
-                ifUnsafe = { kind ->
-                    kind.state.fold(
-                        ifAwaitingDecision = {
-                            val reason = reasons[request.id]
-                            if (reason != null) {
-                                request.copy(
-                                    kind = kind.copy(
-                                        state = UnsafeToolRequestState.Completed(
-                                            ToolResponse(output = reason, isError = true),
-                                        ),
-                                    ),
-                                )
-                            } else {
-                                request
-                            }
-                        },
-                        ifAwaitingExecution = { request },
-                        ifCompleted = { request },
-                    )
+            request.state.fold(
+                ifAwaitingDecision = {
+                    val reason = reasons[request.id]
+                    if (reason != null) {
+                        request.copy(
+                            state = State.Completed(
+                                ToolResponse(output = reason, isError = true),
+                            ),
+                        )
+                    } else {
+                        request
+                    }
                 },
+                ifAwaitingExecution = { request },
+                ifCompleted = { request },
             )
         }
     }
@@ -130,28 +115,10 @@ internal class TaskRepositoryImpl(
         val resultsById = results.associate { it.key to it.value }
         updateLastToolRequests { request ->
             val result = resultsById[request.id] ?: return@updateLastToolRequests request
-            request.kind.foldRaw(
-                ifSafe = { kind ->
-                    kind.state.fold(
-                        ifAwaitingExecution = {
-                            request.copy(
-                                kind = kind.copy(state = SafeToolRequestState.Executed(result)),
-                            )
-                        },
-                        ifExecuted = { request },
-                    )
-                },
-                ifUnsafe = { kind ->
-                    kind.state.fold(
-                        ifAwaitingDecision = { request },
-                        ifAwaitingExecution = {
-                            request.copy(
-                                kind = kind.copy(state = UnsafeToolRequestState.Completed(result)),
-                            )
-                        },
-                        ifCompleted = { request },
-                    )
-                },
+            request.state.fold(
+                ifAwaitingDecision = { request },
+                ifAwaitingExecution = { request.copy(state = State.Completed(result)) },
+                ifCompleted = { request },
             )
         }
     }
@@ -192,59 +159,50 @@ internal class TaskRepositoryImpl(
         return message.kind.fold(
             ifRequest = { _, _ -> waitingForLLM() },
             ifAssistant = { parts ->
-                val requests = parts.filterIsInstance<ToolRequest>()
-                val awaitingDecision = requests
+
+                val requests = parts
+                    .filterIsInstance<ToolRequest>()
+                    .toNonEmptyListOrNull()
+                    ?: return@fold waitingForUserAnswer(archive)
+
+                requests
                     .mapNotNull { request ->
-                        request.kind.foldRaw(
-                            ifSafe = { null },
-                            ifUnsafe = { kind ->
-                                kind.state.fold(
-                                    ifAwaitingDecision = { KeyValue(request.id, kind.call) },
-                                    ifAwaitingExecution = { null },
-                                    ifCompleted = { null },
-                                )
-                            },
+                        request.state.fold(
+                            ifAwaitingDecision = { KeyValue(request.id, request.call) },
+                            ifAwaitingExecution = { null },
+                            ifCompleted = { null },
                         )
                     }
                     .toNonEmptyListOrNull()
-                val awaitingExecution = requests
+                    ?.let { awaitingDecision ->
+                        return@fold TaskState.WaitingForUser(
+                            archive = archive,
+                            reason = UserWaitingReason.ToolCallApproving(
+                                toolsToApprove = awaitingDecision,
+                                approveToolCalls = { ids -> approveToolCalls(ids) },
+                                denyToolCalls = { idReasons -> denyToolCalls(idReasons) },
+                            ),
+                        )
+                    }
+
+
+                requests
                     .mapNotNull { request ->
-                        request.kind.foldRaw(
-                            ifSafe = { kind ->
-                                kind.state.fold(
-                                    ifAwaitingExecution = { KeyValue(request.id, kind.call) },
-                                    ifExecuted = { null },
-                                )
-                            },
-                            ifUnsafe = { kind ->
-                                kind.state.fold(
-                                    ifAwaitingDecision = { null },
-                                    ifAwaitingExecution = { KeyValue(request.id, kind.call) },
-                                    ifCompleted = { null },
-                                )
-                            },
+                        request.state.fold(
+                            ifAwaitingDecision = { null },
+                            ifAwaitingExecution = { KeyValue(request.id, request.call) },
+                            ifCompleted = { null },
                         )
                     }
                     .toNonEmptyListOrNull()
-                when {
-                    requests.isEmpty() -> waitingForUserAnswer(archive)
+                    ?.let { awaitingExecution ->
+                        return@fold TaskState.WaitingForTools(
+                            toolsToExecute = awaitingExecution,
+                            addToolsResults = { results -> addToolsResults(results) },
+                        )
+                    }
 
-                    awaitingDecision != null -> TaskState.WaitingForUser(
-                        archive = archive,
-                        reason = UserWaitingReason.ToolCallApproving(
-                            toolsToApprove = awaitingDecision,
-                            approveToolCalls = { ids -> approveToolCalls(ids) },
-                            denyToolCalls = { idReasons -> denyToolCalls(idReasons) },
-                        ),
-                    )
-
-                    awaitingExecution != null -> TaskState.WaitingForTools(
-                        toolsToExecute = awaitingExecution,
-                        addToolsResults = { results -> addToolsResults(results) },
-                    )
-
-                    else -> waitingForLLM()
-                }
+                waitingForLLM()
             },
         )
     }
@@ -276,22 +234,12 @@ internal class TaskRepositoryImpl(
         },
     )
 
-    @Suppress("UNCHECKED_CAST")
-    private fun KeyValue<ToolCall.Id, ToolCall<*>>.toToolRequest(): ToolRequest = ToolRequest(
+    private fun KeyValue<ToolCall.Id, ToolCall>.toToolRequest(): ToolRequest = ToolRequest(
         id = key,
-        kind = value.tool.safeness.fold(
-            ifSafe = {
-                ToolRequest.Kind.Safe(
-                    call = value as ToolCall<ToolSafeness.Safe>,
-                    state = SafeToolRequestState.AwaitingExecution,
-                )
-            },
-            ifUnsafe = {
-                ToolRequest.Kind.Unsafe(
-                    call = value as ToolCall<ToolSafeness.Unsafe>,
-                    state = UnsafeToolRequestState.AwaitingDecision,
-                )
-            },
+        call = value,
+        state = value.tool.safeness.fold(
+            ifSafe = { State.AwaitingExecution },
+            ifUnsafe = { State.AwaitingDecision },
         ),
     )
 }

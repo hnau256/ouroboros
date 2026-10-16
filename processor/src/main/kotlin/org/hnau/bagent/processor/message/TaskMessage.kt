@@ -11,7 +11,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import org.hnau.bagent.processor.plugin.tool.ToolCall
 import org.hnau.bagent.processor.plugin.tool.ToolResponse
-import org.hnau.bagent.processor.plugin.tool.ToolSafeness
 import org.hnau.commons.gen.fold.annotations.Fold
 import kotlin.time.Instant
 
@@ -52,61 +51,28 @@ data class TaskMessage(
         @SerialName("tool_request")
         data class ToolRequest(
             val id: ToolCall.Id,
-            val kind: Kind,
+            val call: ToolCall,
+            val state: State,
         ) : ResponsePart {
 
             @Fold
             @Serializable
-            sealed interface Kind {
+            sealed interface State {
 
                 @Serializable
-                @SerialName("safe")
-                data class Safe(
-                    val call: ToolCall<ToolSafeness.Safe>,
-                    val state: SafeToolRequestState,
-                ) : Kind
+                @SerialName("awaiting_decision")
+                data object AwaitingDecision : State
 
                 @Serializable
-                @SerialName("unsafe")
-                data class Unsafe(
-                    val call: ToolCall<ToolSafeness.Unsafe>,
-                    val state: UnsafeToolRequestState,
-                ) : Kind
+                @SerialName("awaiting_execution")
+                data object AwaitingExecution : State
+
+                @Serializable
+                @SerialName("completed")
+                data class Completed(
+                    val result: ToolResponse,
+                ) : State
             }
         }
-    }
-
-    @Fold
-    @Serializable
-    sealed interface SafeToolRequestState {
-
-        @Serializable
-        @SerialName("awaiting_execution")
-        data object AwaitingExecution : SafeToolRequestState
-
-        @Serializable
-        @SerialName("executed")
-        data class Executed(
-            val result: ToolResponse,
-        ) : SafeToolRequestState
-    }
-
-    @Fold
-    @Serializable
-    sealed interface UnsafeToolRequestState {
-
-        @Serializable
-        @SerialName("awaiting_decision")
-        data object AwaitingDecision : UnsafeToolRequestState
-
-        @Serializable
-        @SerialName("awaiting_execution")
-        data object AwaitingExecution : UnsafeToolRequestState
-
-        @Serializable
-        @SerialName("completed")
-        data class Completed(
-            val result: ToolResponse,
-        ) : UnsafeToolRequestState
     }
 }

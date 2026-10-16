@@ -1,9 +1,7 @@
 package org.hnau.bagent.processor.plugin
 
-import kotlinx.serialization.Serializable
 import org.hnau.commons.kotlin.mapper.Mapper
 
-@Serializable
 @JvmInline
 value class PluginId(
     val id: String,

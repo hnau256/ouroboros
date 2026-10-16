@@ -12,11 +12,11 @@ sealed interface TaskState {
 
     data class WaitingForLLM(
         val addLLMAnswer: suspend (Message) -> Unit,
-        val requestTools: suspend (NonEmptyList<KeyValue<ToolCall.Id, ToolCall<*>>>) -> Unit,
+        val requestTools: suspend (NonEmptyList<KeyValue<ToolCall.Id, ToolCall>>) -> Unit,
     ) : TaskState
 
     data class WaitingForTools(
-        val toolsToExecute: NonEmptyList<KeyValue<ToolCall.Id, ToolCall<*>>>,
+        val toolsToExecute: NonEmptyList<KeyValue<ToolCall.Id, ToolCall>>,
         val addToolsResults: suspend (NonEmptyList<KeyValue<ToolCall.Id, ToolResponse>>) -> Unit,
     ) : TaskState
 

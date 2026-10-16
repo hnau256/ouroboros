@@ -1,35 +1,23 @@
 package org.hnau.bagent.processor.plugin.tool
 
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.serializer
+import org.hnau.commons.gen.enumvalues.annotations.EnumValues
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.kotlin.mapper.Mapper
-import org.hnau.commons.kotlin.serialization.MappingKSerializer
+import org.hnau.commons.kotlin.mapper.toEnum
 
-@Fold
-sealed interface ToolSafeness {
+@Fold(
+    nonEmptyEntries = true,
+)
+@EnumValues
+enum class ToolSafeness {
 
-    @Serializable(with = Safe.Serializer::class)
-    data object Safe : ToolSafeness {
+    Safe,
+    Unsafe;
 
-        object Serializer : MappingKSerializer<String, Safe>(
-            base = String.serializer(),
-            mapper = Mapper(
-                direct = { Safe },
-                reverse = { "safe" },
-            ),
-        )
-    }
+    companion object {
 
-    @Serializable(with = Unsafe.Serializer::class)
-    data object Unsafe : ToolSafeness {
-
-        object Serializer : MappingKSerializer<String, Unsafe>(
-            base = String.serializer(),
-            mapper = Mapper(
-                direct = { Unsafe },
-                reverse = { "unsafe" },
-            ),
+        val stringMapper: Mapper<String, ToolSafeness> = Mapper.toEnum<String, ToolSafeness>(
+            extractValue = { name.lowercase() },
         )
     }
 }

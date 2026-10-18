@@ -6,9 +6,9 @@ import org.hnau.bagent.processor.message.TaskMessage
 import org.hnau.bagent.processor.task.TaskId
 import org.hnau.commons.kotlin.KeyValue
 
-interface TasksRepository {
+interface TasksStorage {
 
-    val tasks: StateFlow<List<KeyValue<TaskId, TaskRepository>>>
+    val tasks: StateFlow<List<KeyValue<TaskId, TaskStorage>>>
 
     suspend fun createNewTask(
         initialMessages: NonEmptyList<TaskMessage.Request>

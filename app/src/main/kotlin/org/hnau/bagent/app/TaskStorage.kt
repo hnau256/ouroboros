@@ -5,7 +5,7 @@ import org.hnau.bagent.processor.message.TaskMessage
 import org.hnau.bagent.processor.task.TaskRecord
 import org.hnau.bagent.processor.task.Timestamp
 
-interface TaskRepository {
+interface TaskStorage {
 
     val record: StateFlow<TaskRecord>
 

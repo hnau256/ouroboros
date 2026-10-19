@@ -35,7 +35,10 @@ internal fun TaskRecord.toTaskState(
         message: TaskMessage,
     ) {
         taskMediator.saveMessage(
-            timestamp = Timestamp.now(),
+            timestamp = maxOf(
+                Timestamp.now(),
+                lastMessage.key.next,
+            ),
             message = message,
         )
     }

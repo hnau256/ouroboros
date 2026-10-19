@@ -9,15 +9,15 @@ import org.hnau.bagent.dto.message.TaskMessage
 import org.hnau.bagent.dto.task.TaskId
 import org.hnau.bagent.dto.task.TaskRecord
 import org.hnau.bagent.dto.task.Timestamp
+import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.commons.kotlin.foldBoolean
 import java.sql.PreparedStatement
 
 class TaskStorage(
     val dbAccessor: DBAccessor,
     val taskId: TaskId,
     initialRecord: TaskRecord,
-): TaskMediator {
+) : TaskMediator {
 
     private val accessMutex = Mutex()
 
@@ -50,15 +50,14 @@ class TaskStorage(
                     .use(PreparedStatement::executeUpdate)
             }
             record.update { record ->
-                (record.lastMessage.key == timestamp).foldBoolean(
-                    ifTrue = {
-                        record.copy(
-                            lastMessage = record.lastMessage.copy(
-                                value = message
-                            )
-                        )
-                    },
-                    ifFalse = { record }
+                if (record.lastMessage.key < timestamp) {
+                    return@update record
+                }
+                record.copy(
+                    lastMessage = KeyValue(
+                        key = timestamp,
+                        value = message,
+                    )
                 )
             }
         }

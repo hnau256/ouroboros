@@ -3,7 +3,6 @@ package org.hnau.bagent.app
 import arrow.core.NonEmptyList
 import arrow.core.nonEmptyListOf
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -12,7 +11,6 @@ import org.hnau.bagent.db.TaskStorage
 import org.hnau.bagent.db.UserStorage
 import org.hnau.bagent.db.UsersStorage
 import org.hnau.bagent.db.utils.DBAccessor
-import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.dto.message.Message
 import org.hnau.bagent.dto.task.TaskState
 import org.hnau.bagent.i18n.Strings
@@ -36,7 +34,7 @@ fun main(): Unit = runBlocking {
         dbAccessor = dbAccessor,
     )
 
-    val tasks = usersStorage
+    usersStorage
         .users
         .mapListReusable(
             scope = this,
@@ -52,7 +50,7 @@ fun main(): Unit = runBlocking {
                     scope.observeTask(
                         llmProcessor = llmProcessor,
                         task = task,
-                        llmConnectionConfig = user.llmConnectionConfig,
+                        user = user,
                         strings = strings,
                     )
                 }
@@ -62,7 +60,7 @@ fun main(): Unit = runBlocking {
 internal fun CoroutineScope.observeTask(
     llmProcessor: LLMProcessor,
     task: TaskStorage,
-    llmConnectionConfig: StateFlow<LLMConnectionConfig?>,
+    user: UserStorage,
     strings: Strings,
 ) {
     val state = task
@@ -77,7 +75,7 @@ internal fun CoroutineScope.observeTask(
             handleTaskState(
                 llmProcessor = llmProcessor,
                 task = task,
-                llmConnectionConfig = llmConnectionConfig,
+                user = user,
                 strings = strings,
                 state = taskState,
             )
@@ -88,18 +86,20 @@ internal fun CoroutineScope.observeTask(
 private suspend fun handleTaskState(
     llmProcessor: LLMProcessor,
     task: TaskStorage,
-    llmConnectionConfig: StateFlow<LLMConnectionConfig?>,
+    user: UserStorage,
     strings: Strings,
     state: TaskState,
 ) {
     when (state) {
-        is TaskState.LLM -> llmConnectionConfig.collectLatest { config ->
-            state.addLLMAnswer(
-                config
-                    ?.let { llmProcessor.answer(config = it, history = task.readMessages()) }
-                    ?: noConfigAnswer(strings = strings)
-            )
-        }
+        is TaskState.LLM -> user
+            .llmConnectionConfig
+            .collectLatest { config ->
+                state.addLLMAnswer(
+                    config
+                        ?.let { llmProcessor.answer(config = it, history = task.readMessages()) }
+                        ?: noConfigAnswer(strings = strings)
+                )
+            }
 
         is TaskState.Tools -> TODO()
         is TaskState.User -> Unit

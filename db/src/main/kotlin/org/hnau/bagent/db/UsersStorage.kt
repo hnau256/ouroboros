@@ -9,7 +9,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.db.utils.buildList
+import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.dto.user.UserId
+import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import java.sql.Connection
 import java.sql.PreparedStatement
@@ -33,11 +35,13 @@ class UsersStorage(
                     userId = userId,
                 )
             }
+            val userStorage = UserStorage.create(
+                dbAccessor = dbAccessor,
+                userId = userId,
+                llmConnectionConfig = null,
+            )
             users.update { users ->
-                users + UserStorage.create(
-                    dbAccessor = dbAccessor,
-                    userId = userId,
-                )
+                users + userStorage
             }
         }
         return userId
@@ -50,15 +54,16 @@ class UsersStorage(
         ): UsersStorage = UsersStorage(
             dbAccessor = dbAccessor,
             initialUsers = dbAccessor.withConnection { connection ->
-                connection.readUserIds()
-            }.let { userIds ->
+                connection.readUsers()
+            }.let { users ->
                 coroutineScope {
-                    userIds
-                        .map { userId ->
+                    users
+                        .map { (userId, llmConnectionConfig) ->
                             async {
                                 UserStorage.create(
                                     dbAccessor = dbAccessor,
                                     userId = userId,
+                                    llmConnectionConfig = llmConnectionConfig,
                                 )
                             }
                         }
@@ -84,21 +89,27 @@ class UsersStorage(
                 .use(PreparedStatement::executeUpdate)
         }
 
-        private fun Connection.readUserIds(): List<UserId> = prepareStatement(
-            """
-            SELECT ${UsersDBConstants.UserIdColumn}
-            FROM ${UsersDBConstants.UsersTable}
-            """.trimIndent()
-        )
-            .use { statement ->
-                statement
-                    .executeQuery()
-                    .use { resultSet ->
-                        buildList(resultSet = resultSet) {
-                            getString(UsersDBConstants.UserIdColumn)
-                                .let(UserId.stringMapper.direct)
+        private fun Connection.readUsers(): List<KeyValue<UserId, LLMConnectionConfig?>> =
+            prepareStatement(
+                """
+                SELECT ${UsersDBConstants.UserIdColumn},
+                       ${UsersDBConstants.LLMConnectionConfigColumn}
+                FROM ${UsersDBConstants.UsersTable}
+                """.trimIndent()
+            )
+                .use { statement ->
+                    statement
+                        .executeQuery()
+                        .use { resultSet ->
+                            buildList(resultSet = resultSet) {
+                                KeyValue(
+                                    key = getString(UsersDBConstants.UserIdColumn)
+                                        .let(UserId.stringMapper.direct),
+                                    value = getString(UsersDBConstants.LLMConnectionConfigColumn)
+                                        ?.let(DatabaseMappers.llmConnectionConfig.direct),
+                                )
+                            }
                         }
-                    }
-            }
+                }
     }
 }

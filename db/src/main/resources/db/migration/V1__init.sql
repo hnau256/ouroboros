@@ -1,5 +1,6 @@
 CREATE TABLE users (
-    user_id TEXT NOT NULL PRIMARY KEY
+    user_id               TEXT NOT NULL PRIMARY KEY,
+    llm_connection_config TEXT
 );
 
 CREATE TABLE tasks (

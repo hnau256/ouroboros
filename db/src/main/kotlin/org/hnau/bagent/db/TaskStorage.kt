@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.hnau.bagent.db.utils.DBAccessor
+import org.hnau.bagent.db.utils.buildList
 import org.hnau.bagent.dto.message.TaskMessage
 import org.hnau.bagent.dto.task.TaskId
 import org.hnau.bagent.dto.task.TaskRecord
@@ -48,6 +49,13 @@ class TaskStorage(
             )
         }
     }
+
+    suspend fun readMessages(): List<KeyValue<Timestamp, TaskMessage>> =
+        accessMutex.withLock {
+            dbAccessor.withConnection { connection ->
+                connection.readMessages(taskId = taskId)
+            }
+        }
 
     private suspend fun writeLastMessage(
         build: (KeyValue<Timestamp, TaskMessage>) -> KeyValue<Timestamp, TaskMessage>,
@@ -96,6 +104,35 @@ class TaskStorage(
         }
     }
 }
+
+internal fun Connection.readMessages(
+    taskId: TaskId,
+): List<KeyValue<Timestamp, TaskMessage>> = prepareStatement(
+    """
+    SELECT ${MessagesDBConstants.TimestampColumn},
+           ${MessagesDBConstants.MessageColumn}
+    FROM ${MessagesDBConstants.MessagesTable}
+    WHERE ${MessagesDBConstants.TaskIdColumn} = ?
+    ORDER BY ${MessagesDBConstants.TimestampColumn}
+    """.trimIndent()
+)
+    .apply {
+        setString(1, taskId.let(TaskId.stringMapper.reverse))
+    }
+    .use { statement ->
+        statement
+            .executeQuery()
+            .use { resultSet ->
+                buildList(resultSet = resultSet) {
+                    KeyValue(
+                        key = getLong(MessagesDBConstants.TimestampColumn)
+                            .let(Timestamp.longMapper.direct),
+                        value = getString(MessagesDBConstants.MessageColumn)
+                            .let(DatabaseMappers.message.direct),
+                    )
+                }
+            }
+    }
 
 internal fun Connection.saveMessage(
     taskId: TaskId,

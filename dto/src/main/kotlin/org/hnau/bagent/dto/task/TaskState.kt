@@ -1,10 +1,9 @@
 package org.hnau.bagent.dto.task
 
 import arrow.core.NonEmptyList
-import org.hnau.bagent.dto.message.LLMAnswerPart
 import org.hnau.bagent.dto.message.Message
+import org.hnau.bagent.dto.message.ToolRequest
 import org.hnau.bagent.dto.plugin.tool.ToolCall
-import org.hnau.bagent.dto.plugin.tool.ToolId
 import org.hnau.bagent.dto.plugin.tool.ToolResponse
 import org.hnau.commons.gen.fold.annotations.Fold
 
@@ -12,8 +11,22 @@ import org.hnau.commons.gen.fold.annotations.Fold
 sealed interface TaskState {
 
     data class LLM(
-        val addLLMAnswer: suspend (NonEmptyList<LLMAnswerPart>) -> Unit,
-    ) : TaskState
+        val addLLMAnswer: suspend (NonEmptyList<Part>) -> Unit,
+    ) : TaskState {
+
+        @Fold
+        sealed interface Part {
+
+            data class Text(
+                val message: Message,
+            ) : Part
+
+            data class ToolCallPart(
+                val request: ToolRequest,
+            ) : Part
+        }
+        
+    }
 
     data class Tools(
         val tools: NonEmptyList<Tool>,

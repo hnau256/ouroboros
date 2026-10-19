@@ -20,61 +20,64 @@ sealed interface TaskMessage {
     @Serializable
     @SerialName("request")
     data class Request(
-        val parts: NonEmptyList<TextPart>,
+        val parts: NonEmptyList<Message>,
         val role: RequestRole,
     ) : TaskMessage
 
     @Serializable
     @SerialName("assistant")
     data class Assistant(
-        val parts: NonEmptyList<ResponsePart>,
-    ) : TaskMessage
+        val parts: NonEmptyList<Part>,
+    ) : TaskMessage {
 
-    @Fold
-    @Serializable
-    sealed interface ResponsePart {
-
+        @Fold
         @Serializable
-        @SerialName("text")
-        data class Text(
-            val message: Message,
-        ) : ResponsePart
+        sealed interface Part {
 
-        @Serializable
-        @SerialName("tool_request")
-        data class ToolRequestRecord private constructor(
-            val request: ToolRequest,
-            val state: State,
-        ) : ResponsePart {
-
-            @Fold
             @Serializable
-            sealed interface State {
+            @SerialName("text")
+            data class Text(
+                val message: Message,
+            ) : Part
 
+            @Serializable
+            @SerialName("tool_request")
+            data class Tool private constructor(
+                val request: ToolRequest,
+                val state: State,
+            ) : Part {
+
+                @Fold
                 @Serializable
-                @SerialName("awaiting_decision")
-                data object AwaitingDecision : State
+                sealed interface State {
 
-                @Serializable
-                @SerialName("awaiting_execution")
-                data object AwaitingExecution : State
+                    @Serializable
+                    @SerialName("awaiting_decision")
+                    data object AwaitingDecision : State
 
-                @Serializable
-                @SerialName("completed")
-                data class Completed(
-                    val result: ToolResponse,
-                ) : State
-            }
+                    @Serializable
+                    @SerialName("awaiting_execution")
+                    data object AwaitingExecution : State
 
-            companion object {
+                    @Serializable
+                    @SerialName("completed")
+                    data class Completed(
+                        val result: ToolResponse,
+                    ) : State
+                }
 
-                fun createInitial(request: ToolRequest): ToolRequestRecord = ToolRequestRecord(
-                    request = request,
-                    state = request.call.tool.safeness.fold(
-                        ifSafe = { State.AwaitingExecution },
-                        ifUnsafe = { State.AwaitingDecision },
-                    ),
-                )
+                companion object {
+
+                    fun createInitial(
+                        request: ToolRequest,
+                    ): Tool = Tool(
+                        request = request,
+                        state = request.call.tool.safeness.fold(
+                            ifSafe = { State.AwaitingExecution },
+                            ifUnsafe = { State.AwaitingDecision },
+                        ),
+                    )
+                }
             }
         }
     }

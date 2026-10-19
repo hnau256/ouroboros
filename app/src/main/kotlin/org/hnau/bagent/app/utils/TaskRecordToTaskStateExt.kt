@@ -5,13 +5,13 @@ import arrow.core.toNonEmptyListOrNull
 import org.hnau.bagent.db.TaskMediator
 import org.hnau.bagent.dto.message.RequestRole
 import org.hnau.bagent.dto.message.TaskMessage
-import org.hnau.bagent.dto.message.TextPart
 import org.hnau.bagent.dto.message.fold
 import org.hnau.bagent.dto.message.foldRaw
 import org.hnau.bagent.dto.plugin.tool.ToolResponse
 import org.hnau.bagent.dto.task.TaskRecord
 import org.hnau.bagent.dto.task.TaskState
 import org.hnau.bagent.dto.task.Timestamp
+import org.hnau.bagent.dto.task.fold
 import org.hnau.commons.kotlin.foldNullable
 
 internal fun TaskRecord.toTaskState(
@@ -46,8 +46,8 @@ internal fun TaskRecord.toTaskState(
                 TaskMessage.Assistant(
                     parts = parts.map { part ->
                         part.fold(
-                            ifText = TaskMessage.ResponsePart::Text,
-                            ifToolCallPart = TaskMessage.ResponsePart.ToolRequestRecord::createInitial
+                            ifText = TaskMessage.Assistant.Part::Text,
+                            ifToolCallPart = TaskMessage.Assistant.Part.Tool::createInitial
                         )
                     }
                 )
@@ -63,7 +63,7 @@ internal fun TaskRecord.toTaskState(
                 .mapNotNull {
                     it.foldRaw(
                         ifText = { null },
-                        ifToolRequestRecord = { toolRequest -> toolRequest },
+                        ifTool = { tool -> tool },
                     )
                 }
                 .toNonEmptyListOrNull()
@@ -71,9 +71,7 @@ internal fun TaskRecord.toTaskState(
                     addMessage = { message ->
                         addMessage(
                             TaskMessage.Request(
-                                parts = nonEmptyListOf(
-                                    TextPart(message),
-                                ),
+                                parts = nonEmptyListOf(message),
                                 role = RequestRole.User,
                             )
                         )
@@ -93,10 +91,10 @@ internal fun TaskRecord.toTaskState(
                     currentPart
                         .foldRaw(
                             ifText = { null },
-                            ifToolRequestRecord = { toolRequestRecord ->
+                            ifTool = { toolRequestRecord ->
 
                                 suspend fun setToolRequestState(
-                                    state: TaskMessage.ResponsePart.ToolRequestRecord.State,
+                                    state: TaskMessage.Assistant.Part.Tool.State,
                                 ) {
                                     updateAssistantMessage {
                                         copy(
@@ -124,7 +122,7 @@ internal fun TaskRecord.toTaskState(
                                             TaskState.Tools.Tool.State.Executing(
                                                 setResponse = { result ->
                                                     setToolRequestState(
-                                                        TaskMessage.ResponsePart.ToolRequestRecord.State.Completed(
+                                                        TaskMessage.Assistant.Part.Tool.State.Completed(
                                                             result = result,
                                                         )
                                                     )
@@ -135,12 +133,12 @@ internal fun TaskRecord.toTaskState(
                                             TaskState.Tools.Tool.State.WaitingForApprove(
                                                 approve = {
                                                     setToolRequestState(
-                                                        TaskMessage.ResponsePart.ToolRequestRecord.State.AwaitingExecution
+                                                        TaskMessage.Assistant.Part.Tool.State.AwaitingExecution
                                                     )
                                                 },
                                                 decline = { reason ->
                                                     setToolRequestState(
-                                                        TaskMessage.ResponsePart.ToolRequestRecord.State.Completed(
+                                                        TaskMessage.Assistant.Part.Tool.State.Completed(
                                                             result = ToolResponse(
                                                                 output = reason,
                                                                 isError = true,

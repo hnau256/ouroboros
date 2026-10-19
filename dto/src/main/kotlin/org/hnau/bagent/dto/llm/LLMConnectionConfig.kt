@@ -14,4 +14,11 @@ sealed interface LLMConnectionConfig {
         val apiKey: ApiKey,
         val model: String,
     ) : LLMConnectionConfig
+
+    @Serializable
+    @SerialName("ollama")
+    data class Ollama(
+        val url: String? = null,
+        val model: String,
+    ) : LLMConnectionConfig
 }

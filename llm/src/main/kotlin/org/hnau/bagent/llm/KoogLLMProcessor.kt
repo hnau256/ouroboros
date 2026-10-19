@@ -4,6 +4,8 @@ import ai.koog.prompt.Prompt
 import ai.koog.prompt.executor.clients.LLMClient
 import ai.koog.prompt.executor.clients.deepseek.DeepSeekLLMClient
 import ai.koog.prompt.executor.clients.deepseek.DeepSeekModels
+import ai.koog.prompt.executor.ollama.client.OllamaClient
+import ai.koog.prompt.executor.ollama.client.toLLModel
 import ai.koog.prompt.llm.DeepSeekLLMProvider
 import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.MessagePart
@@ -99,7 +101,7 @@ internal fun MessagePart.toLLMPart(): TaskState.LLM.Part = when (this) {
     is MessagePart.Reasoning -> error("Reasoning is not supported: $this")
 }
 
-private fun LLMConnectionConfig.createClientWithModel(): KeyValue<LLMClient, LLModel> =
+private suspend fun LLMConnectionConfig.createClientWithModel(): KeyValue<LLMClient, LLModel> =
     when (this) {
         is LLMConnectionConfig.DeepSeek -> KeyValue(
             key = DeepSeekLLMClient(
@@ -112,6 +114,19 @@ private fun LLMConnectionConfig.createClientWithModel(): KeyValue<LLMClient, LLM
                     id = model,
                 ),
         )
+
+        is LLMConnectionConfig.Ollama -> {
+            val baseUrl = url ?: OllamaClient.DEFAULT_BASE_URL
+            val client = OllamaClient(
+                baseUrl = baseUrl,
+            )
+            val modelCard = client.getModelOrNull(name = model)
+                ?: error("Model '$model' is not available in Ollama at $baseUrl")
+            KeyValue(
+                key = client,
+                value = modelCard.toLLModel(),
+            )
+        }
     }
 
 internal fun List<KeyValue<Timestamp, TaskMessage>>.toKoogMessages(): List<KoogMessage> =

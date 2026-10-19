@@ -6,4 +6,5 @@ dependencies {
     api(project(":dto"))
     implementation(libs.koog.agents)
     implementation(libs.koog.deepseek.client)
+    implementation(libs.koog.ollama.client)
 }

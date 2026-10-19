@@ -7,6 +7,7 @@ import org.hnau.commons.gen.loggable.annotations.Loggable
 import java.io.File
 import java.sql.Connection
 import java.sql.DriverManager
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTimedValue
 
 @Loggable
@@ -19,7 +20,22 @@ class DBAccessor private constructor(
     ): T = withContext(Dispatchers.IO) {
         DriverManager
             .getConnection(jdbcUrl)
-            .use { connection -> block(connection) }
+            .use { connection ->
+                connection.applyPragmas()
+                block(connection)
+            }
+    }
+
+    private suspend fun configure() {
+        withContext(Dispatchers.IO) {
+            DriverManager
+                .getConnection(jdbcUrl)
+                .use { connection ->
+                    connection.createStatement().use { statement ->
+                        statement.execute("PRAGMA journal_mode = WAL")
+                    }
+                }
+        }
     }
 
     private suspend fun migrate() {
@@ -45,14 +61,24 @@ class DBAccessor private constructor(
 
     companion object {
 
+        private val BusyTimeout = 5.seconds
+
         suspend fun create(
             databaseFile: File,
         ): DBAccessor {
             val accessor = DBAccessor(
                 jdbcUrl = "jdbc:sqlite:${databaseFile.path}",
             )
+            accessor.configure()
             accessor.migrate()
             return accessor
+        }
+
+        private fun Connection.applyPragmas() {
+            createStatement().use { statement ->
+                statement.execute("PRAGMA foreign_keys = ON")
+                statement.execute("PRAGMA busy_timeout = ${BusyTimeout.inWholeMilliseconds}")
+            }
         }
     }
 }

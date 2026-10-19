@@ -8,8 +8,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.hnau.bagent.db.utils.DBAccessor
+import org.hnau.bagent.db.utils.buildList
 import org.hnau.bagent.dto.user.UserId
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
+import java.sql.Connection
+import java.sql.PreparedStatement
+import kotlin.use
 
 class UsersStorage(
     private val dbAccessor: DBAccessor,
@@ -24,18 +28,16 @@ class UsersStorage(
     suspend fun createUser(): UserId {
         val userId = UserId.new()
         accessMutex.withLock {
-
-            val userStorage = UserStorage.create(
-                dbAccessor = dbAccessor,
-                userId = userId,
-            )
-
-            dbAccessor.withConnection {
-                //TODO save user to db
+            dbAccessor.withConnection { connection ->
+                connection.insertUser(
+                    userId = userId,
+                )
             }
-
             users.update { users ->
-                users + userStorage
+                users + UserStorage.create(
+                    dbAccessor = dbAccessor,
+                    userId = userId,
+                )
             }
         }
         return userId
@@ -47,22 +49,56 @@ class UsersStorage(
             dbAccessor: DBAccessor,
         ): UsersStorage = UsersStorage(
             dbAccessor = dbAccessor,
-            initialUsers = emptyList<UserId>() //TODO read users list from db
-                .let { userIds ->
-                    coroutineScope {
-                        userIds
-                            .map { userId ->
-                                async {
-                                    UserStorage.create(
-                                        dbAccessor = dbAccessor,
-                                        userId = userId,
-                                    )
-                                }
+            initialUsers = dbAccessor.withConnection { connection ->
+                connection.readUserIds()
+            }.let { userIds ->
+                coroutineScope {
+                    userIds
+                        .map { userId ->
+                            async {
+                                UserStorage.create(
+                                    dbAccessor = dbAccessor,
+                                    userId = userId,
+                                )
                             }
-                            .awaitAll()
-                    }
+                        }
+                        .awaitAll()
                 }
-
+            },
         )
+
+        private fun Connection.insertUser(
+            userId: UserId,
+        ) {
+            prepareStatement(
+                """
+                INSERT INTO ${UsersDBConstants.UsersTable} (
+                    ${UsersDBConstants.UserIdColumn}
+                )
+                VALUES (?)
+                """.trimIndent()
+            )
+                .apply {
+                    setString(1, userId.let(UserId.stringMapper.reverse))
+                }
+                .use(PreparedStatement::executeUpdate)
+        }
+
+        private fun Connection.readUserIds(): List<UserId> = prepareStatement(
+            """
+            SELECT ${UsersDBConstants.UserIdColumn}
+            FROM ${UsersDBConstants.UsersTable}
+            """.trimIndent()
+        )
+            .use { statement ->
+                statement
+                    .executeQuery()
+                    .use { resultSet ->
+                        buildList(resultSet = resultSet) {
+                            getString(UsersDBConstants.UserIdColumn)
+                                .let(UserId.stringMapper.direct)
+                        }
+                    }
+            }
     }
 }

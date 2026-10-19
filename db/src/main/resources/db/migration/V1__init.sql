@@ -1,7 +1,13 @@
+CREATE TABLE users (
+    user_id TEXT NOT NULL PRIMARY KEY
+);
+
 CREATE TABLE tasks (
     task_id     TEXT NOT NULL PRIMARY KEY,
     user_id     TEXT NOT NULL,
-    is_archived INTEGER NOT NULL DEFAULT 0
+    is_archived INTEGER NOT NULL DEFAULT 0,
+    CONSTRAINT tasks_user_id_fk
+        FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
 );
 
 CREATE INDEX tasks_user_id_index

@@ -9,7 +9,6 @@ import org.hnau.bagent.db.UserStorage
 import org.hnau.bagent.db.UsersStorage
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.task.TaskState
-import org.hnau.bagent.llm.KoogLLMProcessor
 import org.hnau.bagent.llm.LLMProcessor
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
@@ -21,7 +20,7 @@ fun main(): Unit = runBlocking {
         databaseFile = File("db.sqlite") //TODO
     )
 
-    val llmProcessor = KoogLLMProcessor()
+    val llmProcessor = LLMProcessor()
 
     val usersStorage = UsersStorage.create(
         dbAccessor = dbAccessor,

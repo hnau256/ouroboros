@@ -55,7 +55,8 @@ class TasksStorage(
                     )
 
                     initialMessages.forEach { (timestamp, message) ->
-                        taskStorage.saveMessage(
+                        saveMessage(
+                            taskId = taskId,
                             timestamp = timestamp,
                             message = message,
                         )

@@ -11,6 +11,7 @@ import org.hnau.bagent.dto.task.TaskRecord
 import org.hnau.bagent.dto.task.Timestamp
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
+import java.sql.Connection
 import java.sql.PreparedStatement
 
 class TaskStorage(
@@ -30,27 +31,14 @@ class TaskStorage(
     ) {
         accessMutex.withLock {
             dbAccessor.withConnection { connection ->
-                connection.prepareStatement(
-                    """
-                        INSERT INTO ${MessagesDBConstants.MessagesTable} (
-                            ${MessagesDBConstants.TaskIdColumn},
-                            ${MessagesDBConstants.TimestampColumn},
-                            ${MessagesDBConstants.MessageColumn}
-                        )
-                        VALUES (?, ?, ?)
-                        ON CONFLICT (${MessagesDBConstants.TaskIdColumn}, ${MessagesDBConstants.TimestampColumn})
-                            DO UPDATE SET ${MessagesDBConstants.MessageColumn} = excluded.${MessagesDBConstants.MessageColumn}
-                    """.trimIndent()
+                connection.saveMessage(
+                    taskId = taskId,
+                    timestamp = timestamp,
+                    message = message,
                 )
-                    .apply {
-                        setString(1, taskId.let(TaskId.stringMapper.reverse))
-                        setLong(2, timestamp.let(Timestamp.longMapper.reverse))
-                        setString(3, message.let(DatabaseMappers.message.reverse))
-                    }
-                    .use(PreparedStatement::executeUpdate)
             }
             record.update { record ->
-                if (record.lastMessage.key < timestamp) {
+                if (record.lastMessage.key > timestamp) {
                     return@update record
                 }
                 record.copy(
@@ -89,4 +77,29 @@ class TaskStorage(
             }
         }
     }
+}
+
+internal fun Connection.saveMessage(
+    taskId: TaskId,
+    timestamp: Timestamp,
+    message: TaskMessage,
+) {
+    prepareStatement(
+        """
+            INSERT INTO ${MessagesDBConstants.MessagesTable} (
+                ${MessagesDBConstants.TaskIdColumn},
+                ${MessagesDBConstants.TimestampColumn},
+                ${MessagesDBConstants.MessageColumn}
+            )
+            VALUES (?, ?, ?)
+            ON CONFLICT (${MessagesDBConstants.TaskIdColumn}, ${MessagesDBConstants.TimestampColumn})
+                DO UPDATE SET ${MessagesDBConstants.MessageColumn} = excluded.${MessagesDBConstants.MessageColumn}
+        """.trimIndent()
+    )
+        .apply {
+            setString(1, taskId.let(TaskId.stringMapper.reverse))
+            setLong(2, timestamp.let(Timestamp.longMapper.reverse))
+            setString(3, message.let(DatabaseMappers.message.reverse))
+        }
+        .use(PreparedStatement::executeUpdate)
 }

@@ -5,5 +5,6 @@ plugins {
 dependencies {
     implementation(project(":dto"))
     implementation(project(":db"))
+    implementation(project(":i18n"))
     implementation(project(":llm"))
 }

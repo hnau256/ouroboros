@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     api(project(":dto"))
+    api(project(":i18n"))
     implementation(libs.koog.agents)
     implementation(libs.koog.deepseek.client)
     implementation(libs.koog.ollama.client)

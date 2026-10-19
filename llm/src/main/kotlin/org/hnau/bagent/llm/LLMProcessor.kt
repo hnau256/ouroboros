@@ -10,13 +10,13 @@ import org.hnau.bagent.dto.message.Message
 import org.hnau.bagent.dto.message.TaskMessage
 import org.hnau.bagent.dto.task.TaskState
 import org.hnau.bagent.dto.task.Timestamp
+import org.hnau.bagent.i18n.Strings
 import org.hnau.commons.kotlin.KeyValue
 import kotlin.uuid.Uuid
 
-private const val ErrorPrefix = "Ошибка при обращении к LLM: "
-private const val EmptyAnswerMessage = "LLM вернул пустой ответ"
-
-class LLMProcessor {
+class LLMProcessor(
+    private val strings: Strings,
+) {
 
     suspend fun answer(
         config: LLMConnectionConfig,
@@ -27,7 +27,7 @@ class LLMProcessor {
             client
                 .execute(
                     prompt = Prompt(
-                        messages = history.toKoogMessages(),
+                        messages = history.toKoogMessages(strings = strings),
                         id = Uuid.random().toString(),
                     ),
                     model = model,
@@ -35,12 +35,12 @@ class LLMProcessor {
                 .parts
                 .map(MessagePart::toLLMPart)
                 .toNonEmptyListOrNull()
-                ?: answerText(EmptyAnswerMessage)
+                ?: answerText(strings.llmEmptyAnswer)
         } finally {
             client.close()
         }
     }.getOrElse { error ->
-        answerText("$ErrorPrefix${error.message}")
+        answerText(strings.llmRequestFailed(error.message))
     }
 }
 

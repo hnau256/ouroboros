@@ -15,6 +15,7 @@ import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.dto.message.Message
 import org.hnau.bagent.dto.task.TaskState
+import org.hnau.bagent.i18n.Strings
 import org.hnau.bagent.llm.LLMProcessor
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
@@ -26,13 +27,16 @@ fun main(): Unit = runBlocking {
         databaseFile = File("db.sqlite") //TODO
     )
 
-    val llmProcessor = LLMProcessor()
+    val strings = Strings()
+    val llmProcessor = LLMProcessor(
+        strings = strings,
+    )
 
     val usersStorage = UsersStorage.create(
         dbAccessor = dbAccessor,
     )
 
-    usersStorage
+    val tasks = usersStorage
         .users
         .mapListReusable(
             scope = this,
@@ -49,6 +53,7 @@ fun main(): Unit = runBlocking {
                         llmProcessor = llmProcessor,
                         task = task,
                         llmConnectionConfig = user.llmConnectionConfig,
+                        strings = strings,
                     )
                 }
         }
@@ -58,6 +63,7 @@ internal fun CoroutineScope.observeTask(
     llmProcessor: LLMProcessor,
     task: TaskStorage,
     llmConnectionConfig: StateFlow<LLMConnectionConfig?>,
+    strings: Strings,
 ) {
     val state = task
         .record
@@ -72,6 +78,7 @@ internal fun CoroutineScope.observeTask(
                 llmProcessor = llmProcessor,
                 task = task,
                 llmConnectionConfig = llmConnectionConfig,
+                strings = strings,
                 state = taskState,
             )
         }
@@ -82,6 +89,7 @@ private suspend fun handleTaskState(
     llmProcessor: LLMProcessor,
     task: TaskStorage,
     llmConnectionConfig: StateFlow<LLMConnectionConfig?>,
+    strings: Strings,
     state: TaskState,
 ) {
     when (state) {
@@ -89,7 +97,7 @@ private suspend fun handleTaskState(
             state.addLLMAnswer(
                 config
                     ?.let { llmProcessor.answer(config = it, history = task.readMessages()) }
-                    ?: noConfigAnswer()
+                    ?: noConfigAnswer(strings = strings)
             )
         }
 
@@ -99,10 +107,10 @@ private suspend fun handleTaskState(
     }
 }
 
-private const val NoConfigMessage = "LLM не настроен: отсутствует конфигурация подключения"
-
-private fun noConfigAnswer(): NonEmptyList<TaskState.LLM.Part> = nonEmptyListOf(
+private fun noConfigAnswer(
+    strings: Strings,
+): NonEmptyList<TaskState.LLM.Part> = nonEmptyListOf(
     TaskState.LLM.Part.Text(
-        message = Message(NoConfigMessage),
+        message = Message(strings.llmNotConfigured),
     )
 )

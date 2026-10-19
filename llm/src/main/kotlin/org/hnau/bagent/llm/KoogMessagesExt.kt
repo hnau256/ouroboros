@@ -12,22 +12,31 @@ import org.hnau.bagent.dto.message.foldRaw
 import org.hnau.bagent.dto.plugin.tool.JsonContent
 import org.hnau.bagent.dto.plugin.tool.ToolId
 import org.hnau.bagent.dto.task.Timestamp
+import org.hnau.bagent.i18n.Strings
 import org.hnau.commons.kotlin.KeyValue
 import ai.koog.prompt.message.Message as KoogMessage
 import kotlin.time.Instant
 
-private const val ToolNotExecutedMessage = "ошибка выполнения инструмента"
-
-internal fun List<KeyValue<Timestamp, TaskMessage>>.toKoogMessages(): List<KoogMessage> =
-    flatMap { (timestamp, message) ->
-        message.toKoogMessages(timestamp = timestamp)
-    }
+internal fun List<KeyValue<Timestamp, TaskMessage>>.toKoogMessages(
+    strings: Strings,
+): List<KoogMessage> = flatMap { (timestamp, message) ->
+    message.toKoogMessages(
+        timestamp = timestamp,
+        strings = strings,
+    )
+}
 
 private fun TaskMessage.toKoogMessages(
     timestamp: Timestamp,
+    strings: Strings,
 ): List<KoogMessage> = foldRaw(
     ifRequest = { request -> request.toKoogMessages(timestamp = timestamp) },
-    ifAssistant = { assistant -> assistant.toKoogMessages(timestamp = timestamp) },
+    ifAssistant = { assistant ->
+        assistant.toKoogMessages(
+            timestamp = timestamp,
+            strings = strings,
+        )
+    },
 )
 
 private fun TaskMessage.Request.toKoogMessages(
@@ -45,6 +54,7 @@ private fun TaskMessage.Request.toKoogMessages(
 
 private fun TaskMessage.Assistant.toKoogMessages(
     timestamp: Timestamp,
+    strings: Strings,
 ): List<KoogMessage> {
     val instant = timestamp.instant
 
@@ -91,8 +101,8 @@ private fun TaskMessage.Assistant.toKoogMessages(
         KoogMessage.User(
             parts = tools.map { tool ->
                 val (output, isError) = tool.state.fold(
-                    ifAwaitingDecision = { ToolNotExecutedMessage to true },
-                    ifAwaitingExecution = { ToolNotExecutedMessage to true },
+                    ifAwaitingDecision = { strings.toolsNotExecuted to true },
+                    ifAwaitingExecution = { strings.toolsNotExecuted to true },
                     ifCompleted = { result -> result.output to result.isError },
                 )
                 MessagePart.Tool.Result(

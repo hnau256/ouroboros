@@ -25,27 +25,45 @@ class TaskStorage(
     val record: StateFlow<TaskRecord>
         field = initialRecord.toMutableStateFlowAsInitial()
 
-    override suspend fun saveMessage(
-        timestamp: Timestamp,
+    override suspend fun addNewMessage(
         message: TaskMessage,
     ) {
+        writeLastMessage { lastMessage ->
+            KeyValue(
+                key = maxOf(
+                    Timestamp.now(),
+                    lastMessage.key.next,
+                ),
+                value = message,
+            )
+        }
+    }
+
+    override suspend fun updateLastMessage(
+        update: TaskMessage.() -> TaskMessage,
+    ) {
+        writeLastMessage { lastMessage ->
+            lastMessage.copy(
+                value = lastMessage.value.run(update),
+            )
+        }
+    }
+
+    private suspend fun writeLastMessage(
+        build: (KeyValue<Timestamp, TaskMessage>) -> KeyValue<Timestamp, TaskMessage>,
+    ) {
         accessMutex.withLock {
+            val newLastMessage = build(record.value.lastMessage)
             dbAccessor.withConnection { connection ->
                 connection.saveMessage(
                     taskId = taskId,
-                    timestamp = timestamp,
-                    message = message,
+                    timestamp = newLastMessage.key,
+                    message = newLastMessage.value,
                 )
             }
             record.update { record ->
-                if (record.lastMessage.key > timestamp) {
-                    return@update record
-                }
                 record.copy(
-                    lastMessage = KeyValue(
-                        key = timestamp,
-                        value = message,
-                    )
+                    lastMessage = newLastMessage,
                 )
             }
         }

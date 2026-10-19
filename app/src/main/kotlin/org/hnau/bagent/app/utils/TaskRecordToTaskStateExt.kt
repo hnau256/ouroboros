@@ -10,7 +10,6 @@ import org.hnau.bagent.dto.message.foldRaw
 import org.hnau.bagent.dto.plugin.tool.ToolResponse
 import org.hnau.bagent.dto.task.TaskRecord
 import org.hnau.bagent.dto.task.TaskState
-import org.hnau.bagent.dto.task.Timestamp
 import org.hnau.bagent.dto.task.fold
 import org.hnau.commons.kotlin.foldNullable
 
@@ -22,30 +21,9 @@ internal fun TaskRecord.toTaskState(
         return TaskState.Archived
     }
 
-    suspend fun updateMessage(
-        update: TaskMessage.() -> TaskMessage,
-    ) {
-        taskMediator.saveMessage(
-            timestamp = lastMessage.key,
-            message = lastMessage.value.run(update),
-        )
-    }
-
-    suspend fun addMessage(
-        message: TaskMessage,
-    ) {
-        taskMediator.saveMessage(
-            timestamp = maxOf(
-                Timestamp.now(),
-                lastMessage.key.next,
-            ),
-            message = message,
-        )
-    }
-
     fun createLLMState(): TaskState.LLM = TaskState.LLM(
         addLLMAnswer = { parts ->
-            addMessage(
+            taskMediator.addNewMessage(
                 TaskMessage.Assistant(
                     parts = parts.map { part ->
                         part.fold(
@@ -72,7 +50,7 @@ internal fun TaskRecord.toTaskState(
                 .toNonEmptyListOrNull()
                 ?: return@foldRaw TaskState.User(
                     addMessage = { message ->
-                        addMessage(
+                        taskMediator.addNewMessage(
                             TaskMessage.Request(
                                 parts = nonEmptyListOf(message),
                                 role = RequestRole.User,
@@ -84,8 +62,11 @@ internal fun TaskRecord.toTaskState(
             suspend fun updateAssistantMessage(
                 update: TaskMessage.Assistant.() -> TaskMessage.Assistant,
             ) {
-                updateMessage {
-                    assistantMessage.run(update)
+                taskMediator.updateLastMessage {
+                    foldRaw(
+                        ifAssistant = { assistant -> assistant.run(update) },
+                        ifRequest = { request -> request },
+                    )
                 }
             }
 
@@ -101,7 +82,7 @@ internal fun TaskRecord.toTaskState(
                                 ) {
                                     updateAssistantMessage {
                                         copy(
-                                            parts = assistantMessage.parts.map { part ->
+                                            parts = parts.map { part ->
                                                 part
                                                     .takeIf { it === currentPart }
                                                     .foldNullable(

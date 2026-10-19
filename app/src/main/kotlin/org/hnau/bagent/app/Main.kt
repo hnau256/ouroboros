@@ -1,5 +1,7 @@
 package org.hnau.bagent.app
 
+import arrow.core.NonEmptyList
+import arrow.core.nonEmptyListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -11,6 +13,7 @@ import org.hnau.bagent.db.UserStorage
 import org.hnau.bagent.db.UsersStorage
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
+import org.hnau.bagent.dto.message.Message
 import org.hnau.bagent.dto.task.TaskState
 import org.hnau.bagent.llm.LLMProcessor
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
@@ -84,10 +87,9 @@ private suspend fun handleTaskState(
     when (state) {
         is TaskState.LLM -> llmConnectionConfig.collectLatest { config ->
             state.addLLMAnswer(
-                llmProcessor.answer(
-                    config = config,
-                    history = task.readMessages(),
-                )
+                config
+                    ?.let { llmProcessor.answer(config = it, history = task.readMessages()) }
+                    ?: noConfigAnswer()
             )
         }
 
@@ -96,3 +98,11 @@ private suspend fun handleTaskState(
         TaskState.Archived -> Unit
     }
 }
+
+private const val NoConfigMessage = "LLM не настроен: отсутствует конфигурация подключения"
+
+private fun noConfigAnswer(): NonEmptyList<TaskState.LLM.Part> = nonEmptyListOf(
+    TaskState.LLM.Part.Text(
+        message = Message(NoConfigMessage),
+    )
+)

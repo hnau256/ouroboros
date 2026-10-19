@@ -13,40 +13,34 @@ import org.hnau.bagent.dto.task.Timestamp
 import org.hnau.commons.kotlin.KeyValue
 import kotlin.uuid.Uuid
 
-private const val NoConfigMessage = "LLM не настроен: отсутствует конфигурация подключения"
 private const val ErrorPrefix = "Ошибка при обращении к LLM: "
 private const val EmptyAnswerMessage = "LLM вернул пустой ответ"
 
 class LLMProcessor {
 
     suspend fun answer(
-        config: LLMConnectionConfig?,
+        config: LLMConnectionConfig,
         history: List<KeyValue<Timestamp, TaskMessage>>,
-    ): NonEmptyList<TaskState.LLM.Part> {
-        if (config == null) {
-            return answerText(NoConfigMessage)
+    ): NonEmptyList<TaskState.LLM.Part> = runCatching {
+        val (client, model) = config.createClientWithModel()
+        try {
+            client
+                .execute(
+                    prompt = Prompt(
+                        messages = history.toKoogMessages(),
+                        id = Uuid.random().toString(),
+                    ),
+                    model = model,
+                )
+                .parts
+                .map(MessagePart::toLLMPart)
+                .toNonEmptyListOrNull()
+                ?: answerText(EmptyAnswerMessage)
+        } finally {
+            client.close()
         }
-        return runCatching {
-            val (client, model) = config.createClientWithModel()
-            try {
-                client
-                    .execute(
-                        prompt = Prompt(
-                            messages = history.toKoogMessages(),
-                            id = Uuid.random().toString(),
-                        ),
-                        model = model,
-                    )
-                    .parts
-                    .map(MessagePart::toLLMPart)
-                    .toNonEmptyListOrNull()
-                    ?: answerText(EmptyAnswerMessage)
-            } finally {
-                client.close()
-            }
-        }.getOrElse { error ->
-            answerText("$ErrorPrefix${error.message}")
-        }
+    }.getOrElse { error ->
+        answerText("$ErrorPrefix${error.message}")
     }
 }
 

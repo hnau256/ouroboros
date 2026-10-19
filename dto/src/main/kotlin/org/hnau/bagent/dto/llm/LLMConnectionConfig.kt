@@ -12,7 +12,7 @@ sealed interface LLMConnectionConfig {
     @SerialName("deepseek")
     data class DeepSeek(
         val apiKey: ApiKey,
-        val model: String,
+        val model: String? = null,
     ) : LLMConnectionConfig
 
     @Serializable

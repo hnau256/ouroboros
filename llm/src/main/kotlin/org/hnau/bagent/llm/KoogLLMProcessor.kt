@@ -101,18 +101,24 @@ internal fun MessagePart.toLLMPart(): TaskState.LLM.Part = when (this) {
     is MessagePart.Reasoning -> error("Reasoning is not supported: $this")
 }
 
+private fun resolveDeepSeekModel(
+    id: String,
+): LLModel = DeepSeekModels.models
+    .firstOrNull { it.id == id }
+    ?: LLModel(
+        provider = DeepSeekLLMProvider,
+        id = id,
+    )
+
 private suspend fun LLMConnectionConfig.createClientWithModel(): KeyValue<LLMClient, LLModel> =
     when (this) {
         is LLMConnectionConfig.DeepSeek -> KeyValue(
             key = DeepSeekLLMClient(
                 apiKey = apiKey.value,
             ),
-            value = DeepSeekModels.models
-                .firstOrNull { it.id == model }
-                ?: LLModel(
-                    provider = DeepSeekLLMProvider,
-                    id = model,
-                ),
+            value = model
+                ?.let(::resolveDeepSeekModel)
+                ?: DeepSeekModels.DeepSeekV4Flash,
         )
 
         is LLMConnectionConfig.Ollama -> {

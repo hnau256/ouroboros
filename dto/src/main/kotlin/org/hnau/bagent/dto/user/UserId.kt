@@ -1,0 +1,25 @@
+package org.hnau.bagent.dto.user
+
+import org.hnau.commons.kotlin.mapper.Mapper
+import org.hnau.commons.kotlin.mapper.plus
+import org.hnau.commons.kotlin.mapper.stringToUuid
+import kotlin.uuid.Uuid
+
+@JvmInline
+value class UserId(
+    val id: Uuid,
+) {
+
+    companion object {
+
+        val uuidMapper: Mapper<Uuid, UserId> =
+            Mapper(::UserId, UserId::id)
+
+        val stringMapper: Mapper<String, UserId> =
+            Mapper.stringToUuid + uuidMapper
+
+        fun new(): UserId = Uuid
+            .random()
+            .let(uuidMapper.direct)
+    }
+}

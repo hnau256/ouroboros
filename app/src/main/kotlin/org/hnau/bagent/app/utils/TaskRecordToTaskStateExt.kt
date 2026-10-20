@@ -28,14 +28,7 @@ internal fun TaskRecord.toTaskState(
                     parts = parts.map { part ->
                         part.fold(
                             ifText = TaskMessage.Assistant.Part::Text,
-                            ifReasoning = { content, summary, encrypted, id ->
-                                TaskMessage.Assistant.Part.Reasoning(
-                                    content = content,
-                                    summary = summary,
-                                    encrypted = encrypted,
-                                    id = id,
-                                )
-                            },
+                            ifReasoning = TaskMessage.Assistant.Part::Reasoning,
                             ifToolCallPart = TaskMessage.Assistant.Part.Tool::createInitial,
                         )
                     }

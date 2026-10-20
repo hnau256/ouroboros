@@ -71,7 +71,7 @@ private fun TaskMessage.Assistant.toKoogMessages(
     val reasonings = parts.mapNotNull { part ->
         part.foldRaw(
             ifText = { null },
-            ifReasoning = { it },
+            ifReasoning = { it.reasoning },
             ifTool = { null },
         )
     }

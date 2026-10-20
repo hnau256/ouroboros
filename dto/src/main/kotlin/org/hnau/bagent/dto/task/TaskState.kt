@@ -2,6 +2,7 @@ package org.hnau.bagent.dto.task
 
 import arrow.core.NonEmptyList
 import org.hnau.bagent.dto.message.Message
+import org.hnau.bagent.dto.message.ReasoningInfo
 import org.hnau.bagent.dto.message.ToolRequest
 import org.hnau.bagent.dto.plugin.tool.ToolCall
 import org.hnau.bagent.dto.plugin.tool.ToolResponse
@@ -22,10 +23,7 @@ sealed interface TaskState {
             ) : Part
 
             data class Reasoning(
-                val content: List<String>,
-                val summary: List<String>,
-                val encrypted: String?,
-                val id: String?,
+                val reasoning: ReasoningInfo,
             ) : Part
 
             data class ToolCallPart(

@@ -43,10 +43,7 @@ sealed interface TaskMessage {
             @Serializable
             @SerialName("reasoning")
             data class Reasoning(
-                val content: List<String>,
-                val summary: List<String>,
-                val encrypted: String?,
-                val id: String?,
+                val reasoning: ReasoningInfo,
             ) : Part
 
             @Serializable

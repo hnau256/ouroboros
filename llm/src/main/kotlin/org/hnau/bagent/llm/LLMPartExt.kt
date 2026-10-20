@@ -3,6 +3,7 @@ package org.hnau.bagent.llm
 import ai.koog.prompt.message.MessagePart
 import kotlinx.serialization.json.JsonObject
 import org.hnau.bagent.dto.message.Message
+import org.hnau.bagent.dto.message.ReasoningInfo
 import org.hnau.bagent.dto.message.ToolRequest
 import org.hnau.bagent.dto.plugin.tool.JsonContent
 import org.hnau.bagent.dto.plugin.tool.ToolCall
@@ -27,10 +28,12 @@ internal fun MessagePart.toLLMPart(): TaskState.LLM.Part = when (this) {
     )
 
     is MessagePart.Reasoning -> TaskState.LLM.Part.Reasoning(
-        content = content.orEmpty(),
-        summary = summary.orEmpty(),
-        encrypted = encrypted,
-        id = id,
+        reasoning = ReasoningInfo(
+            content = content,
+            summary = summary.orEmpty(),
+            encrypted = encrypted,
+            id = id,
+        ),
     )
 
     is MessagePart.Tool.Result -> error("Unexpected tool result in assistant response: $this")

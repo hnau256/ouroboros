@@ -11,16 +11,28 @@ import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.db.utils.buildList
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.dto.user.UserId
+import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import java.sql.Connection
 import java.sql.PreparedStatement
-import kotlin.use
 
 class UsersStorage(
-    private val dbAccessor: DBAccessor,
+    private val dependencies: Dependencies,
     initialUsers: List<UserStorage>,
 ) {
+
+    @Pipe
+    interface Dependencies {
+
+        val dbAccessor: DBAccessor
+
+        fun user(
+            userId: UserId,
+        ): UserStorage.Dependencies
+
+        companion object
+    }
 
     private val accessMutex = Mutex()
 
@@ -30,14 +42,17 @@ class UsersStorage(
     suspend fun createUser(): UserId {
         val userId = UserId.new()
         accessMutex.withLock {
-            dbAccessor.withConnection { connection ->
-                connection.insertUser(
-                    userId = userId,
-                )
-            }
+            dependencies
+                .dbAccessor
+                .withConnection { connection ->
+                    connection.insertUser(
+                        userId = userId,
+                    )
+                }
             val userStorage = UserStorage.create(
-                dbAccessor = dbAccessor,
-                userId = userId,
+                dependencies = dependencies.user(
+                    userId = userId,
+                ),
                 llmConnectionConfig = null,
             )
             users.update { users ->
@@ -50,26 +65,28 @@ class UsersStorage(
     companion object {
 
         suspend fun create(
-            dbAccessor: DBAccessor,
+            dependencies: Dependencies,
         ): UsersStorage = UsersStorage(
-            dbAccessor = dbAccessor,
-            initialUsers = dbAccessor.withConnection { connection ->
-                connection.readUsers()
-            }.let { users ->
-                coroutineScope {
-                    users
-                        .map { (userId, llmConnectionConfig) ->
-                            async {
-                                UserStorage.create(
-                                    dbAccessor = dbAccessor,
-                                    userId = userId,
-                                    llmConnectionConfig = llmConnectionConfig,
-                                )
+            dependencies = dependencies,
+            initialUsers = dependencies
+                .dbAccessor
+                .withConnection { connection -> connection.readUsers() }
+                .let { users ->
+                    coroutineScope {
+                        users
+                            .map { (userId, llmConnectionConfig) ->
+                                async {
+                                    UserStorage.create(
+                                        dependencies = dependencies.user(
+                                            userId = userId,
+                                        ),
+                                        llmConnectionConfig = llmConnectionConfig,
+                                    )
+                                }
                             }
-                        }
-                        .awaitAll()
-                }
-            },
+                            .awaitAll()
+                    }
+                },
         )
 
         private fun Connection.insertUser(

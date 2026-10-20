@@ -13,17 +13,28 @@ import org.hnau.bagent.dto.task.TaskId
 import org.hnau.bagent.dto.task.TaskRecord
 import org.hnau.bagent.dto.task.Timestamp
 import org.hnau.bagent.dto.user.UserId
+import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import java.sql.Connection
 import java.sql.PreparedStatement
-import kotlin.use
 
 class TasksStorage(
-    private val dbAccessor: DBAccessor,
-    private val userId: UserId,
+    private val dependencies: Dependencies,
     initialTasks: List<TaskStorage>,
 ) {
+
+    @Pipe
+    interface Dependencies {
+
+        val dbAccessor: DBAccessor
+
+        val userId: UserId
+
+        fun task(
+            taskId: TaskId,
+        ): TaskStorage.Dependencies
+    }
 
     private val accessMutex = Mutex()
 
@@ -37,8 +48,9 @@ class TasksStorage(
         val taskId: TaskId = TaskId.new()
 
         val taskStorage = TaskStorage(
-            dbAccessor = dbAccessor,
-            taskId = taskId,
+            dependencies = dependencies.task(
+                taskId = taskId,
+            ),
             initialRecord = TaskRecord(
                 isArchived = false,
                 lastMessage = initialMessages.maxBy(KeyValue<Timestamp, *>::key)
@@ -46,27 +58,29 @@ class TasksStorage(
         )
 
         accessMutex.withLock {
-            dbAccessor.withConnection { connection ->
+            dependencies
+                .dbAccessor
+                .withConnection { connection ->
 
-                connection.inTransaction {
+                    connection.inTransaction {
 
-                    insertTask(
-                        taskId = taskId,
-                    )
-
-                    initialMessages.forEach { (timestamp, message) ->
-                        saveMessage(
+                        insertTask(
                             taskId = taskId,
-                            timestamp = timestamp,
-                            message = message,
                         )
+
+                        initialMessages.forEach { (timestamp, message) ->
+                            saveMessage(
+                                taskId = taskId,
+                                timestamp = timestamp,
+                                message = message,
+                            )
+                        }
+                    }
+
+                    tasks.update { tasks ->
+                        tasks + taskStorage
                     }
                 }
-
-                tasks.update { tasks ->
-                    tasks + taskStorage
-                }
-            }
         }
         return taskId
     }
@@ -86,7 +100,7 @@ class TasksStorage(
         )
             .apply {
                 setString(1, taskId.let(TaskId.stringMapper.reverse))
-                setString(2, userId.let(UserId.stringMapper.reverse))
+                setString(2, dependencies.userId.let(UserId.stringMapper.reverse))
                 setInt(3, DatabaseMappers.isArchived.reverse(false))
             }
             .use(PreparedStatement::executeUpdate)
@@ -95,23 +109,24 @@ class TasksStorage(
     companion object {
 
         suspend fun create(
-            dbAccessor: DBAccessor,
-            userId: UserId,
+            dependencies: Dependencies,
         ): TasksStorage = TasksStorage(
-            dbAccessor = dbAccessor,
-            userId = userId,
-            initialTasks = dbAccessor.withConnection { connection ->
-                connection
-                    .readTaskRecords(userId)
-                    .map { (taskId, initialTaskRecord) ->
-                        TaskStorage(
-                            dbAccessor = dbAccessor,
-                            initialRecord = initialTaskRecord,
-                            taskId = taskId,
-                        )
-                    }
+            dependencies = dependencies,
+            initialTasks = dependencies
+                .dbAccessor
+                .withConnection { connection ->
+                    connection
+                        .readTaskRecords(dependencies.userId)
+                        .map { (taskId, initialTaskRecord) ->
+                            TaskStorage(
+                                initialRecord = initialTaskRecord,
+                                dependencies = dependencies.task(
+                                    taskId = taskId,
+                                )
+                            )
+                        }
 
-            },
+                },
         )
 
         private fun Connection.readTaskRecords(

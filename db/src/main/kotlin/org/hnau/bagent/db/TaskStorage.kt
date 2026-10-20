@@ -10,16 +10,28 @@ import org.hnau.bagent.dto.message.TaskMessage
 import org.hnau.bagent.dto.task.TaskId
 import org.hnau.bagent.dto.task.TaskRecord
 import org.hnau.bagent.dto.task.Timestamp
+import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import java.sql.Connection
 import java.sql.PreparedStatement
 
 class TaskStorage(
-    val dbAccessor: DBAccessor,
-    val taskId: TaskId,
+    private val dependencies: Dependencies,
     initialRecord: TaskRecord,
 ) : TaskMediator {
+
+
+    @Pipe
+    interface Dependencies {
+
+        val dbAccessor: DBAccessor
+
+        val taskId: TaskId
+    }
+
+    val taskId: TaskId
+        get() = dependencies.taskId
 
     private val accessMutex = Mutex()
 
@@ -52,8 +64,10 @@ class TaskStorage(
 
     suspend fun readMessages(): List<KeyValue<Timestamp, TaskMessage>> =
         accessMutex.withLock {
-            dbAccessor.withConnection { connection ->
-                connection.readMessages(taskId = taskId)
+            dependencies.dbAccessor.withConnection { connection ->
+                connection.readMessages(
+                    taskId = dependencies.taskId,
+                )
             }
         }
 
@@ -62,13 +76,15 @@ class TaskStorage(
     ) {
         accessMutex.withLock {
             val newLastMessage = build(record.value.lastMessage)
-            dbAccessor.withConnection { connection ->
-                connection.saveMessage(
-                    taskId = taskId,
-                    timestamp = newLastMessage.key,
-                    message = newLastMessage.value,
-                )
-            }
+            dependencies
+                .dbAccessor
+                .withConnection { connection ->
+                    connection.saveMessage(
+                        taskId = dependencies.taskId,
+                        timestamp = newLastMessage.key,
+                        message = newLastMessage.value,
+                    )
+                }
             record.update { record ->
                 record.copy(
                     lastMessage = newLastMessage,
@@ -81,21 +97,23 @@ class TaskStorage(
         isArchived: Boolean,
     ) {
         accessMutex.withLock {
-            dbAccessor.withConnection { connection ->
-                connection
-                    .prepareStatement(
-                        """
+            dependencies
+                .dbAccessor
+                .withConnection { connection ->
+                    connection
+                        .prepareStatement(
+                            """
                     UPDATE ${TasksDBConstants.TasksTable}
                         SET ${TasksDBConstants.IsArchivedColumn} = ?
                     WHERE ${TasksDBConstants.TaskIdColumn} = ?
                     """.trimIndent()
-                    )
-                    .apply {
-                        setInt(1, isArchived.let(DatabaseMappers.isArchived.reverse))
-                        setString(2, taskId.let(TaskId.stringMapper.reverse))
-                    }
-                    .use(PreparedStatement::executeUpdate)
-            }
+                        )
+                        .apply {
+                            setInt(1, isArchived.let(DatabaseMappers.isArchived.reverse))
+                            setString(2, dependencies.taskId.let(TaskId.stringMapper.reverse))
+                        }
+                        .use(PreparedStatement::executeUpdate)
+                }
             record.update { record ->
                 record.copy(
                     isArchived = isArchived,

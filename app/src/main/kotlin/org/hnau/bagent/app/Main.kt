@@ -10,6 +10,7 @@ import org.hnau.bagent.app.utils.toTaskState
 import org.hnau.bagent.db.TaskStorage
 import org.hnau.bagent.db.UserStorage
 import org.hnau.bagent.db.UsersStorage
+import org.hnau.bagent.db.impl
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.message.Message
 import org.hnau.bagent.dto.task.TaskState
@@ -32,7 +33,9 @@ fun main(): Unit = runBlocking {
     )
 
     val usersStorage = UsersStorage.create(
-        dbAccessor = dbAccessor,
+        dependencies = UsersStorage.Dependencies.impl(
+            dbAccessor = dbAccessor,
+        )
     )
 
     usersStorage

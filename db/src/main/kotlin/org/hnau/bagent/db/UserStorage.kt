@@ -5,17 +5,29 @@ import kotlinx.coroutines.flow.update
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.dto.user.UserId
+import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import java.sql.Connection
 import java.sql.PreparedStatement
-import kotlin.use
 
 class UserStorage(
-    private val dbAccessor: DBAccessor,
-    val userId: UserId,
+    private val dependencies: Dependencies,
     initialLLMConnectionConfig: LLMConnectionConfig?,
     val tasks: TasksStorage,
 ) {
+
+    @Pipe
+    interface Dependencies {
+
+        val userId: UserId
+
+        val dbAccessor: DBAccessor
+
+        fun tasks(): TasksStorage.Dependencies
+    }
+
+    val userId: UserId
+        get() = dependencies.userId
 
     val llmConnectionConfig: StateFlow<LLMConnectionConfig?>
         field = initialLLMConnectionConfig.toMutableStateFlowAsInitial()
@@ -23,9 +35,9 @@ class UserStorage(
     suspend fun setLLMConnectionConfig(
         config: LLMConnectionConfig?,
     ) {
-        dbAccessor.withConnection { connection ->
+        dependencies.dbAccessor.withConnection { connection ->
             connection.saveLLMConnectionConfig(
-                userId = userId,
+                userId = dependencies.userId,
                 config = config,
             )
         }
@@ -35,16 +47,13 @@ class UserStorage(
     companion object {
 
         suspend fun create(
-            dbAccessor: DBAccessor,
-            userId: UserId,
+            dependencies: Dependencies,
             llmConnectionConfig: LLMConnectionConfig?,
         ): UserStorage = UserStorage(
-            dbAccessor = dbAccessor,
-            userId = userId,
+            dependencies = dependencies,
             initialLLMConnectionConfig = llmConnectionConfig,
             tasks = TasksStorage.create(
-                dbAccessor = dbAccessor,
-                userId = userId,
+                dependencies = dependencies.tasks(),
             ),
         )
     }

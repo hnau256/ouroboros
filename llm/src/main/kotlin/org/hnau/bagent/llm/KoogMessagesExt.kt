@@ -58,23 +58,29 @@ private fun TaskMessage.Assistant.toKoogMessages(
 ): List<KoogMessage> {
     val instant = timestamp.instant
 
-    val text = parts
-        .mapNotNull { part ->
+    val assistantMessage = KoogMessage.Assistant(
+        parts = parts.map { part ->
             part.foldRaw(
-                ifText = { it.message.text },
-                ifReasoning = { null },
-                ifTool = { null },
+                ifText = { MessagePart.Text(text = it.message.text) },
+                ifReasoning = { reasoning ->
+                    MessagePart.Reasoning(
+                        content = reasoning.reasoning.content,
+                        summary = reasoning.reasoning.summary,
+                        encrypted = reasoning.reasoning.encrypted,
+                        id = reasoning.reasoning.id,
+                    )
+                },
+                ifTool = { tool ->
+                    MessagePart.Tool.Call(
+                        id = tool.request.id.id,
+                        tool = tool.request.call.tool.let(ToolId.stringMapper.reverse),
+                        args = tool.request.call.arguments.toJsonObject(),
+                    )
+                },
             )
-        }
-        .joinToString(separator = "\n")
-
-    val reasonings = parts.mapNotNull { part ->
-        part.foldRaw(
-            ifText = { null },
-            ifReasoning = { it.reasoning },
-            ifTool = { null },
-        )
-    }
+        },
+        metaInfo = ResponseMetaInfo(timestamp = instant),
+    )
 
     val tools = parts.mapNotNull { part ->
         part.foldRaw(
@@ -83,34 +89,6 @@ private fun TaskMessage.Assistant.toKoogMessages(
             ifTool = { it },
         )
     }
-
-    val assistantMessage = KoogMessage.Assistant(
-        parts = buildList {
-            reasonings.forEach { reasoning ->
-                add(
-                    MessagePart.Reasoning(
-                        content = reasoning.content,
-                        summary = reasoning.summary,
-                        encrypted = reasoning.encrypted,
-                        id = reasoning.id,
-                    )
-                )
-            }
-            if (text.isNotEmpty()) {
-                add(MessagePart.Text(text = text))
-            }
-            tools.forEach { tool ->
-                add(
-                    MessagePart.Tool.Call(
-                        id = tool.request.id.id,
-                        tool = tool.request.call.tool.let(ToolId.stringMapper.reverse),
-                        args = tool.request.call.arguments.toJsonObject(),
-                    )
-                )
-            }
-        },
-        metaInfo = ResponseMetaInfo(timestamp = instant),
-    )
 
     if (tools.isEmpty()) {
         return listOf(assistantMessage)

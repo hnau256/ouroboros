@@ -11,12 +11,21 @@ import org.hnau.bagent.dto.message.TaskMessage
 import org.hnau.bagent.dto.task.TaskState
 import org.hnau.bagent.dto.task.Timestamp
 import org.hnau.bagent.i18n.Strings
+import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import kotlin.uuid.Uuid
 
 class LLMProcessor(
-    private val strings: Strings,
+    private val dependencies: Dependencies,
 ) {
+
+    @Pipe
+    interface Dependencies {
+
+        val strings: Strings
+
+        companion object
+    }
 
     suspend fun answer(
         config: LLMConnectionConfig,
@@ -27,7 +36,9 @@ class LLMProcessor(
             client
                 .execute(
                     prompt = Prompt(
-                        messages = history.toKoogMessages(strings = strings),
+                        messages = history.toKoogMessages(
+                            strings = dependencies.strings,
+                        ),
                         id = Uuid.random().toString(),
                     ),
                     model = model,
@@ -35,12 +46,16 @@ class LLMProcessor(
                 .parts
                 .map(MessagePart::toLLMPart)
                 .toNonEmptyListOrNull()
-                ?: answerText(strings.llmEmptyAnswer)
+                ?: answerText(
+                    text = dependencies.strings.llmEmptyAnswer,
+                )
         } finally {
             client.close()
         }
     }.getOrElse { error ->
-        answerText(strings.llmRequestFailed(error.message))
+        answerText(
+            text = dependencies.strings.llmRequestFailed(error.message),
+        )
     }
 }
 

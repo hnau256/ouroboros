@@ -16,6 +16,7 @@ import org.hnau.bagent.dto.message.Message
 import org.hnau.bagent.dto.task.TaskState
 import org.hnau.bagent.i18n.Strings
 import org.hnau.bagent.llm.LLMProcessor
+import org.hnau.bagent.llm.impl
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.foldNullable
@@ -29,7 +30,9 @@ fun main(): Unit = runBlocking {
 
     val strings = Strings()
     val llmProcessor = LLMProcessor(
-        strings = strings,
+        dependencies = LLMProcessor.Dependencies.impl(
+            strings = strings,
+        )
     )
 
     val usersStorage = UsersStorage.create(

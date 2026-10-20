@@ -62,20 +62,40 @@ private fun TaskMessage.Assistant.toKoogMessages(
         .mapNotNull { part ->
             part.foldRaw(
                 ifText = { it.message.text },
+                ifReasoning = { null },
                 ifTool = { null },
             )
         }
         .joinToString(separator = "\n")
 
+    val reasonings = parts.mapNotNull { part ->
+        part.foldRaw(
+            ifText = { null },
+            ifReasoning = { it },
+            ifTool = { null },
+        )
+    }
+
     val tools = parts.mapNotNull { part ->
         part.foldRaw(
             ifText = { null },
+            ifReasoning = { null },
             ifTool = { it },
         )
     }
 
     val assistantMessage = KoogMessage.Assistant(
         parts = buildList {
+            reasonings.forEach { reasoning ->
+                add(
+                    MessagePart.Reasoning(
+                        content = reasoning.content,
+                        summary = reasoning.summary,
+                        encrypted = reasoning.encrypted,
+                        id = reasoning.id,
+                    )
+                )
+            }
             if (text.isNotEmpty()) {
                 add(MessagePart.Text(text = text))
             }

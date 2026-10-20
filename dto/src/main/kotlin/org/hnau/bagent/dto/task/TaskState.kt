@@ -21,6 +21,13 @@ sealed interface TaskState {
                 val message: Message,
             ) : Part
 
+            data class Reasoning(
+                val content: List<String>,
+                val summary: List<String>,
+                val encrypted: String?,
+                val id: String?,
+            ) : Part
+
             data class ToolCallPart(
                 val request: ToolRequest,
             ) : Part

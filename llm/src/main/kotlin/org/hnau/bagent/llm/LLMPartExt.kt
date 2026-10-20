@@ -26,9 +26,15 @@ internal fun MessagePart.toLLMPart(): TaskState.LLM.Part = when (this) {
         )
     )
 
+    is MessagePart.Reasoning -> TaskState.LLM.Part.Reasoning(
+        content = content.orEmpty(),
+        summary = summary.orEmpty(),
+        encrypted = encrypted,
+        id = id,
+    )
+
     is MessagePart.Tool.Result -> error("Unexpected tool result in assistant response: $this")
     is MessagePart.Attachment -> error("Attachments are not supported: $this")
-    is MessagePart.Reasoning -> error("Reasoning is not supported: $this")
 }
 
 private fun JsonObject.toArguments(): Map<String, JsonContent> = mapValues { (_, element) ->

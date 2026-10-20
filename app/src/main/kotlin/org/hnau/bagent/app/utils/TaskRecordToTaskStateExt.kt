@@ -28,7 +28,15 @@ internal fun TaskRecord.toTaskState(
                     parts = parts.map { part ->
                         part.fold(
                             ifText = TaskMessage.Assistant.Part::Text,
-                            ifToolCallPart = TaskMessage.Assistant.Part.Tool::createInitial
+                            ifReasoning = { content, summary, encrypted, id ->
+                                TaskMessage.Assistant.Part.Reasoning(
+                                    content = content,
+                                    summary = summary,
+                                    encrypted = encrypted,
+                                    id = id,
+                                )
+                            },
+                            ifToolCallPart = TaskMessage.Assistant.Part.Tool::createInitial,
                         )
                     }
                 )
@@ -44,6 +52,7 @@ internal fun TaskRecord.toTaskState(
                 .mapNotNull {
                     it.foldRaw(
                         ifText = { null },
+                        ifReasoning = { null },
                         ifTool = { tool -> tool },
                     )
                 }
@@ -75,6 +84,7 @@ internal fun TaskRecord.toTaskState(
                     currentPart
                         .foldRaw(
                             ifText = { null },
+                            ifReasoning = { null },
                             ifTool = { toolRequestRecord ->
 
                                 suspend fun setToolRequestState(

@@ -41,6 +41,15 @@ sealed interface TaskMessage {
             ) : Part
 
             @Serializable
+            @SerialName("reasoning")
+            data class Reasoning(
+                val content: List<String>,
+                val summary: List<String>,
+                val encrypted: String?,
+                val id: String?,
+            ) : Part
+
+            @Serializable
             @SerialName("tool_request")
             data class Tool private constructor(
                 val request: ToolRequest,

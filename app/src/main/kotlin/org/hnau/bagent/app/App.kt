@@ -26,6 +26,8 @@ interface AppDependencies {
 
     val dbFile: File
 
+    val strings: Strings
+
     fun llmProcessor(): LLMProcessor.Dependencies
 
     fun usersStorage(
@@ -43,7 +45,7 @@ suspend fun App(
         databaseFile = dependencies.dbFile,
     )
 
-    val strings = Strings()
+    val strings = dependencies.strings
     val llmProcessor = LLMProcessor(
         dependencies = dependencies.llmProcessor()
     )

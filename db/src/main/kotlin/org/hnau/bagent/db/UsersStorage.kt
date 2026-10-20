@@ -30,8 +30,6 @@ class UsersStorage(
         fun user(
             userId: UserId,
         ): UserStorage.Dependencies
-
-        companion object
     }
 
     private val accessMutex = Mutex()

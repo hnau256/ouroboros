@@ -23,8 +23,6 @@ class LLMProcessor(
     interface Dependencies {
 
         val strings: Strings
-
-        companion object
     }
 
     suspend fun answer(

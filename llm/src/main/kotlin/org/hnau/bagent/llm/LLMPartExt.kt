@@ -30,7 +30,7 @@ internal fun MessagePart.toLLMPart(): TaskState.LLM.Part = when (this) {
     is MessagePart.Reasoning -> TaskState.LLM.Part.Reasoning(
         reasoning = ReasoningInfo(
             content = content,
-            summary = summary.orEmpty(),
+            summary = summary,
             encrypted = encrypted,
             id = id,
         ),

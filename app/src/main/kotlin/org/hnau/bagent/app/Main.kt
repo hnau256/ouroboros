@@ -17,6 +17,7 @@ import org.hnau.bagent.i18n.Strings
 import org.hnau.bagent.llm.LLMProcessor
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
+import org.hnau.commons.kotlin.foldNullable
 import java.io.File
 
 fun main(): Unit = runBlocking {
@@ -95,9 +96,19 @@ private suspend fun handleTaskState(
             .llmConnectionConfig
             .collectLatest { config ->
                 state.addLLMAnswer(
-                    config
-                        ?.let { llmProcessor.answer(config = it, history = task.readMessages()) }
-                        ?: noConfigAnswer(strings = strings)
+                    config.foldNullable(
+                        ifNull = {
+                            noConfigAnswer(
+                                strings = strings,
+                            )
+                        },
+                        ifNotNull = { config ->
+                            llmProcessor.answer(
+                                config = config,
+                                history = task.readMessages(),
+                            )
+                        }
+                    )
                 )
             }
 

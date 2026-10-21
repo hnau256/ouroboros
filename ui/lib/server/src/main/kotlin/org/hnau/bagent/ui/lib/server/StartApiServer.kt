@@ -8,7 +8,7 @@ import org.hnau.bagent.ui.lib.ApiHandle
 fun <H : ApiHandle<*>> startApiServer(
     port: Int,
     handleSerializer: KSerializer<H>,
-    respond: suspend (H) -> String,
+    respond: suspend (H) -> Any?,
 ): ApiServer = ApiServer(
     engine = embeddedServer(
         factory = CIO,

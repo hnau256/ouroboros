@@ -8,7 +8,7 @@ kotlin {
         commonMain {
             dependencies {
                 api(project(":ui:lib:common"))
-                implementation(libs.ktor.client.core)
+                api(libs.ktor.client.core)
                 implementation(hnau.kotlinx.serialization.json)
             }
         }

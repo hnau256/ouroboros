@@ -8,7 +8,6 @@ import io.ktor.http.ContentType
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.json.Json
 import org.hnau.bagent.ui.lib.ApiHandle
 import org.hnau.bagent.ui.lib.ApiJson
 import org.hnau.bagent.ui.lib.ApiRoute
@@ -18,7 +17,6 @@ class ApiClient(
     private val httpClient: HttpClient,
     baseUrl: String,
     private val handleSerializer: KSerializer<*>,
-    private val json: Json = ApiJson,
 ) {
 
     private val url: String = baseUrl.trimEnd('/') + ApiRoute
@@ -30,7 +28,7 @@ class ApiClient(
     suspend fun <R> call(
         handle: ApiHandle<R>,
     ): Result<R> = catching {
-        val body = json.encodeToString(
+        val body = ApiJson.encodeToString(
             serializer = encodeSerializer,
             value = handle,
         )
@@ -46,7 +44,7 @@ class ApiClient(
             }
             .body<String>()
 
-        json
+        ApiJson
             .decodeFromString(
                 deserializer = ResultSerializer(handle.responseSerializer),
                 string = responseText,

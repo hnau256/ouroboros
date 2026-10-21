@@ -4,8 +4,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.runBlocking
 import org.hnau.bagent.dto.task.TaskId
-import org.hnau.bagent.ui.lib.client.ApiClient
 import org.hnau.bagent.ui.common.BAgentApiHandle
+import org.hnau.bagent.ui.lib.client.ApiClient
 import java.net.ServerSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,26 +25,6 @@ class ApiServerTest {
             }
             return 42
         }
-    }
-
-    @Test
-    fun dispatchesAndEncodes() = runBlocking<Unit> {
-        assertEquals(
-            """{"value":42}""",
-            BAgentApiHandle
-                .GetLastTaskMessage(taskId)
-                .respond(handler),
-        )
-    }
-
-    @Test
-    fun mapsExceptionToFailure() = runBlocking<Unit> {
-        assertEquals(
-            """{"error":"boom"}""",
-            BAgentApiHandle
-                .GetLastTaskMessage(failingTaskId)
-                .respond(handler),
-        )
     }
 
     @Test

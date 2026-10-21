@@ -1,0 +1,16 @@
+plugins {
+    id(hnau.plugins.kotlin.serialization.get().pluginId)
+    id(hnau.plugins.hnau.kmp.get().pluginId)
+}
+
+kotlin {
+    sourceSets {
+        commonMain {
+            dependencies {
+                api(project(":ui:lib:common"))
+                api(project(":dto"))
+                implementation(hnau.kotlinx.serialization.json)
+            }
+        }
+    }
+}

@@ -2,6 +2,7 @@ package org.hnau.bagent.dto.task
 
 import org.hnau.commons.kotlin.mapper.Mapper
 import org.hnau.commons.kotlin.mapper.plus
+import kotlin.jvm.JvmInline
 import kotlin.time.Clock
 import kotlin.time.Instant
 

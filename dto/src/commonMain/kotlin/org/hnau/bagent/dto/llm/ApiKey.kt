@@ -1,6 +1,7 @@
 package org.hnau.bagent.dto.llm
 
 import kotlinx.serialization.Serializable
+import kotlin.jvm.JvmInline
 
 @Serializable
 @JvmInline

@@ -2,6 +2,7 @@ package org.hnau.bagent.dto.message
 
 import kotlinx.serialization.Serializable
 import org.hnau.commons.kotlin.mapper.Mapper
+import kotlin.jvm.JvmInline
 
 @Serializable
 @JvmInline

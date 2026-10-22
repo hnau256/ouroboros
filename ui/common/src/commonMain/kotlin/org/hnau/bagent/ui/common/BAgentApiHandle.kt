@@ -8,7 +8,7 @@ import org.hnau.bagent.dto.task.TaskId
 import org.hnau.bagent.ui.lib.ApiHandle
 import org.hnau.commons.gen.fold.annotations.Fold
 
-@Fold(dispatch = true)
+@Fold(dispatchTypeParameter = "O")
 @Serializable
 sealed interface BAgentApiHandle<O> : ApiHandle<O> {
 

@@ -7,31 +7,42 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.serializer
 import org.hnau.bagent.ui.lib.ApiHandle
 import org.hnau.bagent.ui.lib.ApiJson
 import org.hnau.bagent.ui.lib.ApiRoute
+import org.hnau.bagent.ui.lib.ApiTypeField
 import org.hnau.bagent.ui.lib.ResultSerializer
 
 class ApiClient(
-    private val httpClient: HttpClient,
+    @PublishedApi
+    internal val httpClient: HttpClient,
     baseUrl: String,
-    private val handleSerializer: KSerializer<*>,
 ) {
 
-    private val url: String = baseUrl.trimEnd('/') + ApiRoute
+    @PublishedApi
+    internal val url: String = baseUrl.trimEnd('/') + ApiRoute
 
-    @Suppress("UNCHECKED_CAST")
-    private val encodeSerializer: KSerializer<ApiHandle<*>> =
-        handleSerializer as KSerializer<ApiHandle<*>>
-
-    suspend fun <R> call(
-        handle: ApiHandle<R>,
+    suspend inline fun <R, reified H : ApiHandle<R>> call(
+        handle: H,
     ): Result<R> = catching {
-        val body = ApiJson.encodeToString(
-            serializer = encodeSerializer,
-            value = handle,
-        )
+        val handleSerializer = serializer<H>()
+        val fields = ApiJson
+            .encodeToJsonElement(
+                serializer = handleSerializer,
+                value = handle,
+            )
+            .jsonObject
+
+        val body = buildJsonObject {
+            put(ApiTypeField, handleSerializer.descriptor.serialName)
+            fields.forEach { (key, element) ->
+                put(key, element)
+            }
+        }.toString()
 
         val responseText = httpClient
             .post(url) {
@@ -53,7 +64,8 @@ class ApiClient(
     }
 }
 
-private inline fun <T> catching(
+@PublishedApi
+internal inline fun <T> catching(
     block: () -> T,
 ): Result<T> = try {
     Result.success(block())

@@ -38,7 +38,6 @@ class ApiServerTest {
         val client = ApiClient(
             httpClient = httpClient,
             baseUrl = "http://127.0.0.1:$port",
-            handleSerializer = BAgentApiHandle.serializer,
         )
 
         try {

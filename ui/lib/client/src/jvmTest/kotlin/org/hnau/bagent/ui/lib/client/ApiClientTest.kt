@@ -23,11 +23,12 @@ private sealed interface TestHandle<O> : ApiHandle<O> {
     @Serializable
     @SerialName("echo")
     data class Echo(
-        val value: Int,
+        val int: Int,
     ) : TestHandle<Int> {
 
         override val responseSerializer: KSerializer<Int>
             get() = Int.serializer()
+
     }
 
     companion object {
@@ -55,7 +56,6 @@ class ApiClientTest {
         return ApiClient(
             httpClient = HttpClient(engine),
             baseUrl = "http://localhost",
-            handleSerializer = TestHandle.serializer,
         )
     }
 
@@ -66,10 +66,10 @@ class ApiClientTest {
 
         assertEquals(
             /* expected = */ 7,
-            /* actual = */ client.call(TestHandle.Echo(value = 42)).getOrThrow(),
+            /* actual = */ client.call(TestHandle.Echo(int = 42)).getOrThrow(),
         )
         assertEquals(
-            """{"type":"echo","value":42}""",
+            """{"type":"echo","int":42}""",
             body,
         )
     }
@@ -80,7 +80,7 @@ class ApiClientTest {
 
         assertEquals(
             /* expected = */ "boom",
-            /* actual = */ client.call(TestHandle.Echo(value = 42)).exceptionOrNull()?.message,
+            /* actual = */ client.call(TestHandle.Echo(int = 42)).exceptionOrNull()?.message,
         )
     }
 
@@ -92,9 +92,8 @@ class ApiClientTest {
         val client = ApiClient(
             httpClient = HttpClient(engine),
             baseUrl = "http://localhost",
-            handleSerializer = TestHandle.serializer,
         )
 
-        assertTrue(client.call(TestHandle.Echo(value = 42)).isFailure)
+        assertTrue(client.call(TestHandle.Echo(int = 42)).isFailure)
     }
 }

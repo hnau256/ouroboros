@@ -1,11 +1,12 @@
 package org.hnau.bagent.ui.lib.server
 
-import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.KSerializer
+import arrow.core.NonEmptyList
 import kotlinx.serialization.json.Json
-import org.hnau.bagent.ui.lib.ApiHandle
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.hnau.bagent.ui.lib.ApiJson
-import org.hnau.bagent.ui.lib.ResultSerializer
+import org.hnau.bagent.ui.lib.ApiRequest
+import org.hnau.bagent.ui.lib.catchingResult
 
 internal fun interface ApiProcessor {
 
@@ -14,29 +15,43 @@ internal fun interface ApiProcessor {
     ): String
 }
 
-internal fun <H : ApiHandle<*>> apiProcessor(
-    handleSerializer: KSerializer<H>,
-    respond: suspend (H) -> Any?,
+internal fun apiProcessor(
+    handlers: NonEmptyList<ApiHandler<*>>,
     json: Json = ApiJson,
-): ApiProcessor = ApiProcessor { body ->
-    val handle = json.decodeFromString(
-        deserializer = handleSerializer,
-        string = body,
-    )
+    onError: (Throwable) -> Unit = {},
+): ApiProcessor {
+    val handlersBySerialName = handlers.associateBy(ApiHandler<*>::handleSerialName)
+    return ApiProcessor { body ->
+        val request = catchingResult {
+            json.decodeFromString(
+                deserializer = ApiRequest.serializer(),
+                string = body,
+            )
+        }.getOrElse { error ->
+            onError(error)
+            return@ApiProcessor errorResponse("Malformed request")
+        }
 
-    val result: Result<Any?> = try {
-        Result.success(respond(handle))
-    } catch (exception: CancellationException) {
-        throw exception
-    } catch (exception: Throwable) {
-        Result.failure(exception)
+        val handler = handlersBySerialName[request.type]
+        if (handler == null) {
+            onError(IllegalArgumentException("Unknown request type: ${request.type}"))
+            return@ApiProcessor errorResponse("Unknown request type")
+        }
+
+        catchingResult {
+            handler.process(
+                element = request.value,
+                json = json,
+            )
+        }.getOrElse { error ->
+            onError(error)
+            errorResponse("Internal error")
+        }
     }
-
-    @Suppress("UNCHECKED_CAST")
-    json.encodeToString(
-        serializer = ResultSerializer(
-            handle.responseSerializer as KSerializer<Any?>,
-        ),
-        value = result,
-    )
 }
+
+private fun errorResponse(
+    message: String,
+): String = buildJsonObject {
+    put("error", message)
+}.toString()

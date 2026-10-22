@@ -69,7 +69,7 @@ class ApiClientTest {
             /* actual = */ client.call(TestHandle.Echo(int = 42)).getOrThrow(),
         )
         assertEquals(
-            """{"type":"echo","int":42}""",
+            """{"type":"echo","value":{"int":42}}""",
             body,
         )
     }

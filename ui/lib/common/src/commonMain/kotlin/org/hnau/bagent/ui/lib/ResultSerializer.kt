@@ -45,7 +45,9 @@ class ResultSerializer<O>(
                     encodeStringElement(
                         descriptor = descriptor,
                         index = 1,
-                        value = error.message.orEmpty(),
+                        value = error.message
+                            ?: error::class.simpleName
+                            ?: "Unknown error",
                     )
                 },
             )

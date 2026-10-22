@@ -6,15 +6,12 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.content.TextContent
-import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.put
 import kotlinx.serialization.serializer
 import org.hnau.bagent.ui.lib.ApiHandle
 import org.hnau.bagent.ui.lib.ApiJson
+import org.hnau.bagent.ui.lib.ApiRequest
 import org.hnau.bagent.ui.lib.ApiRoute
-import org.hnau.bagent.ui.lib.ApiTypeField
+import org.hnau.bagent.ui.lib.catchingResult
 import org.hnau.bagent.ui.lib.ResultSerializer
 
 class ApiClient(
@@ -28,21 +25,18 @@ class ApiClient(
 
     suspend inline fun <R, reified H : ApiHandle<R>> call(
         handle: H,
-    ): Result<R> = catching {
+    ): Result<R> = catchingResult {
         val handleSerializer = serializer<H>()
-        val fields = ApiJson
-            .encodeToJsonElement(
-                serializer = handleSerializer,
-                value = handle,
-            )
-            .jsonObject
-
-        val body = buildJsonObject {
-            put(ApiTypeField, handleSerializer.descriptor.serialName)
-            fields.forEach { (key, element) ->
-                put(key, element)
-            }
-        }.toString()
+        val body = ApiJson.encodeToString(
+            serializer = ApiRequest.serializer(),
+            value = ApiRequest(
+                type = handleSerializer.descriptor.serialName,
+                value = ApiJson.encodeToJsonElement(
+                    serializer = handleSerializer,
+                    value = handle,
+                ),
+            ),
+        )
 
         val responseText = httpClient
             .post(url) {
@@ -62,15 +56,4 @@ class ApiClient(
             )
             .getOrThrow()
     }
-}
-
-@PublishedApi
-internal inline fun <T> catching(
-    block: () -> T,
-): Result<T> = try {
-    Result.success(block())
-} catch (exception: CancellationException) {
-    throw exception
-} catch (exception: Throwable) {
-    Result.failure(exception)
 }

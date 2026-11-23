@@ -19,11 +19,4 @@ sealed interface BAgentApiHandle<O> : ApiHandle<O> {
         override val responseSerializer: KSerializer<Int>
             get() = Int.serializer()
     }
-
-    companion object {
-
-        @Suppress("UNCHECKED_CAST")
-        val serializer: KSerializer<BAgentApiHandle<*>> =
-            serializer(typeSerial0 = Unit.serializer()) as KSerializer<BAgentApiHandle<*>>
-    }
 }

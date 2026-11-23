@@ -1,4 +1,4 @@
-package org.hnau.bagent.app.utils
+package org.hnau.bagent.app.utils.tasks
 
 import arrow.core.nonEmptyListOf
 import arrow.core.toNonEmptyListOrNull

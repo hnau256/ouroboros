@@ -1,15 +1,13 @@
 package org.hnau.bagent.app
 
-import io.ktor.server.cio.CIO
-import io.ktor.server.engine.embeddedServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
-import org.hnau.bagent.app.utils.HandleTasksDependencies
-import org.hnau.bagent.app.utils.handleTasks
+import org.hnau.bagent.app.utils.server.HandleUIServerDependencies
+import org.hnau.bagent.app.utils.server.handleUIServer
+import org.hnau.bagent.app.utils.tasks.HandleTasksDependencies
+import org.hnau.bagent.app.utils.tasks.handleTasks
 import org.hnau.bagent.db.UsersStorage
 import org.hnau.bagent.db.utils.DBAccessor
-import org.hnau.bagent.ui.common.UIConstants
-import org.hnau.bagent.ui.server.bAgentApiModule
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import java.io.File
 
@@ -26,6 +24,10 @@ interface AppDependencies {
         usersStorage: UsersStorage,
     ): HandleTasksDependencies
 
+    fun handleServer(
+        usersStorage: UsersStorage,
+    ): HandleUIServerDependencies
+
     companion object
 }
 
@@ -33,6 +35,7 @@ suspend fun App(
     scope: CoroutineScope,
     dependencies: AppDependencies,
 ): Nothing {
+
     val dbAccessor = DBAccessor.create(
         databaseFile = dependencies.dbFile,
     )
@@ -50,21 +53,13 @@ suspend fun App(
         ),
     )
 
-    val server = embeddedServer(
-        factory = CIO,
-        port = UIConstants.port,
-    ) {
-        bAgentApiModule(
+    handleUIServer(
+        scope = scope,
+        dependencies = dependencies.handleServer(
             usersStorage = usersStorage,
         )
-    }.apply {
-        start()
-    }
+    )
 
-    try {
-        awaitCancellation()
-    } finally {
-        server.stop()
-    }
+    awaitCancellation()
 }
 

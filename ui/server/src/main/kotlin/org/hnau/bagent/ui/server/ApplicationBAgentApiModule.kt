@@ -2,26 +2,35 @@ package org.hnau.bagent.ui.server
 
 import arrow.core.nonEmptyListOf
 import io.ktor.server.application.Application
-import org.hnau.bagent.db.UsersStorage
 import org.hnau.bagent.ui.common.BAgentApiHandle
 import org.hnau.bagent.ui.lib.server.ApiHandler
 import org.hnau.bagent.ui.lib.server.apiModule
+import org.hnau.bagent.ui.server.auth.Authenticator
+import org.hnau.commons.kotlin.foldNullable
 
 fun Application.bAgentApiModule(
-    usersStorage: UsersStorage,
+    authenticator: Authenticator,
 ) {
     apiModule(
         nonEmptyListOf(
             ApiHandler.create { authByLoginAndPassword: BAgentApiHandle.AuthByLoginAndPassword ->
-                BAgentApiHandle.AuthByLoginAndPassword.Response.UnknownCredentials as BAgentApiHandle.AuthByLoginAndPassword.Response
+                authenticator
+                    .authByLoginAndPassword(
+                        login = authByLoginAndPassword.login,
+                        password = authByLoginAndPassword.password,
+                    )
+                    .foldNullable(
+                        ifNull = { BAgentApiHandle.AuthByLoginAndPassword.Response.UnknownCredentials },
+                        ifNotNull = BAgentApiHandle.AuthByLoginAndPassword.Response::Success,
+                    )
             },
             ApiHandler.create { getLastTaskMessage: BAgentApiHandle.GetLastTaskMessage ->
                 getLastTaskMessage
                     .taskId
                     .handle(
-                        usersStorage = usersStorage,
-                    ) { userStorage, id -> 1 }
-            }
+                        authenticator = authenticator,
+                    ) { userStorage, taskId -> 1 }
+            },
         )
     )
 }

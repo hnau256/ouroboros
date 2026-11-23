@@ -10,8 +10,10 @@ import kotlin.jvm.JvmInline
 @Serializable
 @JvmInline
 value class Password private constructor(
-    val login: String,
+    val password: String,
 ) {
+
+    override fun toString(): String = "Password(***)"
 
     sealed interface ValidationError {
 

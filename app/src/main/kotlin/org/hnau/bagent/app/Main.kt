@@ -3,6 +3,7 @@ package org.hnau.bagent.app
 import kotlinx.coroutines.runBlocking
 import org.hnau.bagent.i18n.Strings
 import java.io.File
+import kotlin.time.Duration.Companion.days
 
 fun main(): Unit = runBlocking {
 
@@ -11,6 +12,7 @@ fun main(): Unit = runBlocking {
         dependencies = AppDependencies.impl(
             dbFile = File("db.sqlite"), //TODO
             strings = Strings(),
+            sessionLifetime = 30.days,
         )
     )
 }

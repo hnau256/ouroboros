@@ -37,6 +37,12 @@ class UsersStorage(
     val users: StateFlow<List<UserStorage>>
         field = initialUsers.toMutableStateFlowAsInitial()
 
+    fun findUser(
+        userId: UserId,
+    ): UserStorage? = users
+        .value
+        .find { it.userId == userId }
+
     suspend fun createUser(): UserId {
         val userId = UserId.new()
         accessMutex.withLock {

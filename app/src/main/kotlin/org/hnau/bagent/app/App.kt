@@ -25,6 +25,7 @@ interface AppDependencies {
     ): HandleTasksDependencies
 
     fun handleServer(
+        dbAccessor: DBAccessor,
         usersStorage: UsersStorage,
     ): HandleUIServerDependencies
 
@@ -56,6 +57,7 @@ suspend fun App(
     handleUIServer(
         scope = scope,
         dependencies = dependencies.handleServer(
+            dbAccessor = dbAccessor,
             usersStorage = usersStorage,
         )
     )

@@ -3,9 +3,12 @@ plugins {
 }
 
 dependencies {
-    api(project(":ui:lib:server"))
-    api(project(":ui:common"))
+    implementation(libs.ktor.server.core)
 
-    testImplementation(project(":ui:lib:client"))
-    testImplementation(libs.ktor.client.cio)
+    implementation(project(":ui:lib:common"))
+    implementation(project(":ui:lib:server"))
+    implementation(project(":ui:common"))
+
+    implementation(project(":dto"))
+    implementation(project(":db"))
 }

@@ -2,6 +2,8 @@ package org.hnau.bagent.app
 
 import arrow.core.NonEmptyList
 import arrow.core.nonEmptyListOf
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.embeddedServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collectLatest
@@ -15,6 +17,7 @@ import org.hnau.bagent.dto.message.Message
 import org.hnau.bagent.dto.task.TaskState
 import org.hnau.bagent.i18n.Strings
 import org.hnau.bagent.llm.LLMProcessor
+import org.hnau.bagent.ui.server.bAgentApiModule
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
@@ -78,7 +81,20 @@ suspend fun App(
                 }
         }
 
-    awaitCancellation()
+    val server = embeddedServer(
+        factory = CIO,
+    ).apply {
+        application.bAgentApiModule(
+            usersStorage = usersStorage,
+        )
+        start()
+    }
+
+    try {
+        awaitCancellation()
+    } finally {
+        server.stop()
+    }
 }
 
 private fun CoroutineScope.observeTask(

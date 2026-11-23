@@ -1,10 +1,8 @@
 package org.hnau.bagent.ui.lib.server
 
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.serializer
 import org.hnau.bagent.ui.lib.ApiHandle
 import org.hnau.bagent.ui.lib.ResultSerializer
@@ -36,11 +34,14 @@ class ApiHandler<H : ApiHandle<*>> @PublishedApi internal constructor(
             },
         )
     }
-}
 
-inline fun <reified H : ApiHandle<R>, R> apiHandler(
-    noinline block: suspend (H) -> R,
-): ApiHandler<H> = ApiHandler(
-    handleSerializer = serializer<H>(),
-    block = block,
-)
+    companion object {
+
+        inline fun <reified H : ApiHandle<R>, R> create(
+            noinline block: suspend (H) -> R,
+        ): ApiHandler<H> = ApiHandler(
+            handleSerializer = serializer<H>(),
+            block = block,
+        )
+    }
+}

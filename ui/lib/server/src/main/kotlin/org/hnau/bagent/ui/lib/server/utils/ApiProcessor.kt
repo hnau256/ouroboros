@@ -1,4 +1,4 @@
-package org.hnau.bagent.ui.lib.server
+package org.hnau.bagent.ui.lib.server.utils
 
 import arrow.core.NonEmptyList
 import kotlinx.serialization.json.Json
@@ -7,6 +7,7 @@ import kotlinx.serialization.json.put
 import org.hnau.bagent.ui.lib.ApiJson
 import org.hnau.bagent.ui.lib.ApiRequest
 import org.hnau.bagent.ui.lib.catchingResult
+import org.hnau.bagent.ui.lib.server.ApiHandler
 
 internal fun interface ApiProcessor {
 

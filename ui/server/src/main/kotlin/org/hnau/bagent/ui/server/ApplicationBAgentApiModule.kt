@@ -12,8 +12,15 @@ fun Application.bAgentApiModule(
 ) {
     apiModule(
         nonEmptyListOf(
-            ApiHandler.create { handle: BAgentApiHandle.GetLastTaskMessage ->
-                1
+            ApiHandler.create { authByLoginAndPassword: BAgentApiHandle.AuthByLoginAndPassword ->
+                BAgentApiHandle.AuthByLoginAndPassword.Response.UnknownCredentials as BAgentApiHandle.AuthByLoginAndPassword.Response
+            },
+            ApiHandler.create { getLastTaskMessage: BAgentApiHandle.GetLastTaskMessage ->
+                getLastTaskMessage
+                    .taskId
+                    .handle(
+                        usersStorage = usersStorage,
+                    ) { userStorage, id -> 1 }
             }
         )
     )

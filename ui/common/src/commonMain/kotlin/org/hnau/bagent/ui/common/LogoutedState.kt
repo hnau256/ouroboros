@@ -10,6 +10,7 @@ import org.hnau.remotestate.RemoteFunction
 @Serializable
 data class LogoutedState(
     val login: RemoteFunction<Credentials, Boolean>,
+    val tasks: TasksState,
 ) {
 
     @Fold

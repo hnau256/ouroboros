@@ -4,6 +4,7 @@ import arrow.core.NonEmptyList
 import arrow.core.nonEmptyListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.hnau.bagent.db.TaskStorage
 import org.hnau.bagent.db.UserStorage
@@ -107,7 +108,7 @@ private suspend fun handleTaskState(
                         ifNotNull = { config ->
                             llmProcessor.answer(
                                 config = config,
-                                history = task.readMessages(),
+                                history = task.readMessages().first(),
                             )
                         }
                     )

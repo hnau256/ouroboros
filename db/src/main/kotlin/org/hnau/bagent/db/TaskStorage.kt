@@ -1,10 +1,12 @@
 package org.hnau.bagent.db
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.hnau.bagent.db.utils.DBAccessor
+import org.hnau.bagent.db.utils.WhileSubscribedCache
 import org.hnau.bagent.db.utils.buildList
 import org.hnau.bagent.dto.message.TaskMessage
 import org.hnau.bagent.dto.task.TaskId
@@ -62,14 +64,19 @@ class TaskStorage(
         }
     }
 
-    suspend fun readMessages(): List<KeyValue<Timestamp, TaskMessage>> =
-        accessMutex.withLock {
+    private val messages: WhileSubscribedCache<List<KeyValue<Timestamp, TaskMessage>>> = WhileSubscribedCache(
+        mutex = accessMutex,
+        load = {
             dependencies.dbAccessor.withConnection { connection ->
                 connection.readMessages(
                     taskId = dependencies.taskId,
                 )
             }
-        }
+        },
+    )
+
+    fun readMessages(): Flow<List<KeyValue<Timestamp, TaskMessage>>> =
+        messages.flow
 
     private suspend fun writeLastMessage(
         build: (KeyValue<Timestamp, TaskMessage>) -> KeyValue<Timestamp, TaskMessage>,
@@ -89,6 +96,12 @@ class TaskStorage(
                 record.copy(
                     lastMessage = newLastMessage,
                 )
+            }
+            messages.updateIfLoadedLocked { messages ->
+                when (messages.lastOrNull()?.key) {
+                    newLastMessage.key -> messages.dropLast(1) + newLastMessage
+                    else -> messages + newLastMessage
+                }
             }
         }
     }

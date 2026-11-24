@@ -4,12 +4,13 @@ plugins {
 }
 
 dependencies {
-    implementation(libs.ktor.server.core)
+    implementation(hnau.ktor.server.core)
     implementation(libs.bcrypt)
 
     implementation(project(":ui:lib:common"))
     implementation(project(":ui:lib:server"))
     implementation(project(":ui:common"))
+    implementation(libs.remotestate.server)
 
     implementation(project(":dto"))
     implementation(project(":db"))

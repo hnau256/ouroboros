@@ -4,6 +4,6 @@ plugins {
 
 dependencies {
     implementation(project(":ui:lib:common"))
-    implementation(libs.ktor.server.core)
+    implementation(hnau.ktor.server.core)
     implementation(hnau.kotlinx.serialization.json)
 }

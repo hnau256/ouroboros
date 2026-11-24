@@ -10,6 +10,7 @@ kotlin {
             dependencies {
                 api(project(":ui:lib:common"))
                 api(project(":dto"))
+                api(libs.remotestate.common)
                 implementation(hnau.kotlinx.serialization.json)
             }
         }

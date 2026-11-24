@@ -8,14 +8,14 @@ kotlin {
         commonMain {
             dependencies {
                 api(project(":ui:lib:common"))
-                api(libs.ktor.client.core)
+                api(hnau.ktor.client.core)
                 implementation(hnau.kotlinx.serialization.json)
             }
         }
 
         jvmTest {
             dependencies {
-                implementation(libs.ktor.client.mock)
+                implementation(hnau.ktor.client.mock)
                 implementation(kotlin("test"))
             }
         }

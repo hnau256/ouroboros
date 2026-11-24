@@ -4,8 +4,8 @@ plugins {
 }
 
 dependencies {
-    implementation(libs.ktor.server.core)
-    implementation(libs.ktor.server.cio)
+    implementation(hnau.ktor.server.core)
+    implementation(hnau.ktor.server.cio)
 
     implementation(project(":dto"))
     implementation(project(":db"))

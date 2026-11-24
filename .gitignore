@@ -3,3 +3,4 @@
 .idea
 build
 db.sqlite
+ui/client/app/session_id

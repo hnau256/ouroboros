@@ -19,5 +19,9 @@ class LoggedModel(
 
     val state: LoggedState = LoggedState(
         logout = { logout() },
+        tasks = TasksModel(
+            scope = scope,
+            tasksStorage = dependencies.userStorage.tasks,
+        ).state,
     )
 }

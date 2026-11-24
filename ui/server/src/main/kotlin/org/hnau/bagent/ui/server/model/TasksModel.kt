@@ -1,0 +1,77 @@
+package org.hnau.bagent.ui.server.model
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import org.hnau.bagent.db.TaskStorage
+import org.hnau.bagent.db.TasksStorage
+import org.hnau.bagent.dto.task.TaskId
+import org.hnau.bagent.ui.common.ActiveTaskState
+import org.hnau.bagent.ui.common.TasksState
+import org.hnau.commons.kotlin.KeyValue
+import org.hnau.commons.kotlin.coroutines.flow.state.combineState
+import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
+import org.hnau.commons.kotlin.coroutines.flow.state.mapState
+import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
+import org.hnau.remotestate.toRemoteState
+
+class TasksModel(
+    scope: CoroutineScope,
+    tasksStorage: TasksStorage,
+) {
+
+    private val activeTaskId: MutableStateFlow<TaskId?> = MutableStateFlow(null)
+
+    private val activeTask: StateFlow<TaskStorage?> = combineState(
+        scope = scope,
+        first = activeTaskId,
+        second = tasksStorage.tasks,
+    ) { activeTaskIdOrNull, tasks ->
+        activeTaskIdOrNull?.let { activeTaskId ->
+            tasks.firstOrNull { task -> task.taskId == activeTaskId }
+        }
+    }
+
+    val state: TasksState = TasksState(
+        tasks = tasksStorage
+            .tasks
+            .mapListReusable(
+                scope = scope,
+                extractKey = TaskStorage::taskId,
+            ) { scope, task ->
+                KeyValue(
+                    key = task.taskId,
+                    value = TaskModel(
+                        scope = scope,
+                        task = task,
+                    ).state,
+                )
+            }
+            .mapState(scope) { tasks ->
+                tasks.associate { (taskId, taskState) -> taskId to taskState }
+            }
+            .toRemoteState(),
+        active = activeTask
+            .mapWithScope(scope) { scope, activeTaskOrNull ->
+                activeTaskOrNull?.let { task ->
+                    KeyValue(
+                        key = task.taskId,
+                        value = ActiveTaskState(
+                            messages = task
+                                .readMessages()
+                                .stateIn(
+                                    scope = scope,
+                                    started = SharingStarted.Eagerly,
+                                    initialValue = emptyList(),
+                                )
+                                .toRemoteState(),
+                        ),
+                    )
+                }
+            }
+            .toRemoteState(),
+        setActive = { taskId -> activeTaskId.value = taskId },
+    )
+}

@@ -21,7 +21,7 @@ import org.hnau.remotestate.RemoteState
 sealed interface TaskStateState {
 
     @Serializable
-    @SerialName("archived")
+    @SerialName("active")
     data class Active(
         val archive: RemoteFunction<Unit, Unit>,
         val state: RemoteState<State>,

@@ -6,4 +6,5 @@ import org.hnau.remotestate.RemoteFunction
 @Serializable
 data class LoggedState(
     val logout: RemoteFunction<Unit, Unit>,
+    val tasks: TasksState,
 )

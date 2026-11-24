@@ -42,6 +42,7 @@ sealed interface TaskState {
             val state: State,
         ) {
 
+            @Fold
             sealed interface State {
 
                 data class WaitingForApprove(

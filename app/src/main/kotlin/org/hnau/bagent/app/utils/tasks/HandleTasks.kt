@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import org.hnau.bagent.db.TaskStorage
 import org.hnau.bagent.db.UserStorage
 import org.hnau.bagent.db.UsersStorage
+import org.hnau.bagent.db.toTaskState
 import org.hnau.bagent.dto.message.Message
 import org.hnau.bagent.dto.task.TaskState
 import org.hnau.bagent.i18n.Strings

@@ -8,7 +8,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import org.hnau.bagent.db.TaskStorage
 import org.hnau.bagent.db.toTaskState
-import org.hnau.bagent.dto.task.TaskId
 import org.hnau.bagent.dto.task.TaskState
 import org.hnau.bagent.dto.task.foldRaw
 import org.hnau.bagent.ui.common.TaskStateState
@@ -27,7 +26,7 @@ class TaskModel(
 ) {
 
     val state: UITaskState = UITaskState(
-        title = task.taskId.let(TaskId.stringMapper.reverse),
+        title = task.record.value.title,
         state = task
             .record
             .mapState(scope) { record ->

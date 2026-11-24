@@ -11,6 +11,7 @@ import org.hnau.bagent.db.utils.inTransaction
 import org.hnau.bagent.dto.message.TaskMessage
 import org.hnau.bagent.dto.task.TaskId
 import org.hnau.bagent.dto.task.TaskRecord
+import org.hnau.bagent.dto.task.TaskTitle
 import org.hnau.bagent.dto.task.Timestamp
 import org.hnau.bagent.dto.user.UserId
 import org.hnau.commons.gen.pipe.annotations.Pipe
@@ -42,6 +43,7 @@ class TasksStorage(
         field = initialTasks.toMutableStateFlowAsInitial()
 
     suspend fun createTask(
+        title: TaskTitle,
         initialMessages: NonEmptyList<KeyValue<Timestamp, TaskMessage>>,
     ): TaskId {
 
@@ -52,6 +54,7 @@ class TasksStorage(
                 taskId = taskId,
             ),
             initialRecord = TaskRecord(
+                title = title,
                 isArchived = false,
                 lastMessage = initialMessages.maxBy(KeyValue<Timestamp, *>::key)
             )
@@ -66,6 +69,7 @@ class TasksStorage(
 
                         insertTask(
                             taskId = taskId,
+                            title = title,
                         )
 
                         initialMessages.forEach { (timestamp, message) ->
@@ -87,21 +91,24 @@ class TasksStorage(
 
     private fun Connection.insertTask(
         taskId: TaskId,
+        title: TaskTitle,
     ) {
         prepareStatement(
             """
         INSERT INTO ${TasksDBConstants.TasksTable} (
             ${TasksDBConstants.TaskIdColumn},
             ${TasksDBConstants.UserIdColumn},
+            ${TasksDBConstants.TitleColumn},
             ${TasksDBConstants.IsArchivedColumn}
         )
-        VALUES (?, ?, ?)
+        VALUES (?, ?, ?, ?)
         """.trimIndent()
         )
             .apply {
                 setString(1, taskId.let(TaskId.stringMapper.reverse))
                 setString(2, dependencies.userId.let(UserId.stringMapper.reverse))
-                setInt(3, DatabaseMappers.isArchived.reverse(false))
+                setString(3, title.let(TaskTitle.stringMapper.reverse))
+                setInt(4, DatabaseMappers.isArchived.reverse(false))
             }
             .use(PreparedStatement::executeUpdate)
     }
@@ -133,7 +140,7 @@ class TasksStorage(
             userId: UserId,
         ): List<KeyValue<TaskId, TaskRecord>> = prepareStatement(
             """
-                SELECT t.${TasksDBConstants.TaskIdColumn}, t.${TasksDBConstants.IsArchivedColumn},
+                SELECT t.${TasksDBConstants.TaskIdColumn}, t.${TasksDBConstants.TitleColumn}, t.${TasksDBConstants.IsArchivedColumn},
                        m.${MessagesDBConstants.TimestampColumn}, m.${MessagesDBConstants.MessageColumn}
                 FROM ${TasksDBConstants.TasksTable} t
                 LEFT JOIN ${MessagesDBConstants.MessagesTable} m
@@ -157,6 +164,7 @@ class TasksStorage(
                             KeyValue(
                                 key = getString(TasksDBConstants.TaskIdColumn).let(TaskId.stringMapper.direct),
                                 value = TaskRecord(
+                                    title = getString(TasksDBConstants.TitleColumn).let(TaskTitle.stringMapper.direct),
                                     isArchived = getInt(TasksDBConstants.IsArchivedColumn).let(
                                         DatabaseMappers.isArchived.direct
                                     ),

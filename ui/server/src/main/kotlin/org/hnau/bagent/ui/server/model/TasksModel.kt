@@ -1,5 +1,6 @@
 package org.hnau.bagent.ui.server.model
 
+import arrow.core.nonEmptyListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -7,8 +8,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import org.hnau.bagent.db.TaskStorage
 import org.hnau.bagent.db.TasksStorage
+import org.hnau.bagent.dto.message.RequestRole
+import org.hnau.bagent.dto.message.TaskMessage
 import org.hnau.bagent.dto.task.TaskId
+import org.hnau.bagent.dto.task.Timestamp
 import org.hnau.bagent.ui.common.ActiveTaskState
+import org.hnau.bagent.ui.common.NewTask
 import org.hnau.bagent.ui.common.TasksState
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.combineState
@@ -19,7 +24,7 @@ import org.hnau.remotestate.toRemoteState
 
 class TasksModel(
     scope: CoroutineScope,
-    tasksStorage: TasksStorage,
+    private val tasksStorage: TasksStorage,
 ) {
 
     private val activeTaskId: MutableStateFlow<TaskId?> = MutableStateFlow(null)
@@ -73,5 +78,25 @@ class TasksModel(
             }
             .toRemoteState(),
         setActive = { taskId -> activeTaskId.value = taskId },
+        createTask = ::createTask,
     )
+
+    private suspend fun createTask(
+        newTask: NewTask,
+    ): TaskId {
+        val taskId = tasksStorage.createTask(
+            title = newTask.title,
+            initialMessages = nonEmptyListOf(
+                KeyValue(
+                    key = Timestamp.now(),
+                    value = TaskMessage.Request(
+                        parts = nonEmptyListOf(newTask.message),
+                        role = RequestRole.User,
+                    ),
+                ),
+            ),
+        )
+        activeTaskId.value = taskId
+        return taskId
+    }
 }

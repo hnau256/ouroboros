@@ -11,4 +11,5 @@ data class TasksState(
     val tasks: RemoteState<Map<TaskId, TaskState>>,
     val active: RemoteState<KeyValue<TaskId, ActiveTaskState>?>,
     val setActive: RemoteFunction<TaskId?, Unit>,
+    val createTask: RemoteFunction<NewTask, TaskId>,
 )

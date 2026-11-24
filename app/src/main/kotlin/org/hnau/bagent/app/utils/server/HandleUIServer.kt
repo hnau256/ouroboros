@@ -7,22 +7,28 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import org.hnau.bagent.db.PasswordCredentialsStorage
 import org.hnau.bagent.db.SessionsStorage
-import org.hnau.bagent.ui.common.UIConstants
 import org.hnau.bagent.ui.server.auth.Authenticator
-import org.hnau.bagent.ui.server.bAgentApiModule
+import org.hnau.bagent.ui.server.bAgentModule
+import org.hnau.bagent.ui.server.model.RootModel
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
 @Pipe
 interface HandleUIServerDependencies {
+
+    val uiServerPort: Int
 
     fun sessionsStorage(): SessionsStorage.Dependencies
 
     fun passwordCredentialsStorage(): PasswordCredentialsStorage.Dependencies
 
     fun authenticator(
-        sessionsStorage: SessionsStorage,
         passwordCredentialsStorage: PasswordCredentialsStorage,
     ): Authenticator.Dependencies
+
+    fun root(
+        sessionsStorage: SessionsStorage,
+        authenticator: Authenticator,
+    ): RootModel.Dependencies
 }
 
 suspend fun handleUIServer(
@@ -30,23 +36,25 @@ suspend fun handleUIServer(
     dependencies: HandleUIServerDependencies,
 ) {
 
-    val authenticator = Authenticator(
-        dependencies = dependencies.authenticator(
-            sessionsStorage = SessionsStorage.create(
-                dependencies = dependencies.sessionsStorage(),
-            ),
-            passwordCredentialsStorage = PasswordCredentialsStorage(
-                dependencies = dependencies.passwordCredentialsStorage(),
+    val rootDependencies = dependencies.root(
+        sessionsStorage = SessionsStorage.create(
+            dependencies = dependencies.sessionsStorage(),
+        ),
+        authenticator = Authenticator(
+            dependencies = dependencies.authenticator(
+                passwordCredentialsStorage = PasswordCredentialsStorage(
+                    dependencies = dependencies.passwordCredentialsStorage(),
+                ),
             ),
         ),
     )
 
     val server = embeddedServer(
         factory = CIO,
-        port = UIConstants.port,
+        port = dependencies.uiServerPort,
     ) {
-        bAgentApiModule(
-            authenticator = authenticator,
+        bAgentModule(
+            dependencies = rootDependencies,
         )
     }
 

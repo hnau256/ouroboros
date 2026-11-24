@@ -13,6 +13,7 @@ fun main(): Unit = runBlocking {
             dbFile = File("db.sqlite"), //TODO
             strings = Strings(),
             sessionLifetime = 30.days,
+            uiServerPort = 42759,
         )
     )
 }

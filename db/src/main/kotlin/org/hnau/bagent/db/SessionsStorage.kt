@@ -45,6 +45,17 @@ class SessionsStorage private constructor(
         userIdsByTokenHash[tokenHash] = userId
     }
 
+    suspend fun delete(
+        tokenHash: SessionTokenHash,
+    ) {
+        dependencies.dbAccessor.withConnection { connection ->
+            connection.deleteSession(
+                tokenHash = tokenHash,
+            )
+        }
+        userIdsByTokenHash.remove(tokenHash)
+    }
+
     companion object {
 
         suspend fun create(
@@ -88,7 +99,7 @@ class SessionsStorage private constructor(
         ) {
             prepareStatement(
                 """
-                INSERT INTO ${AuthDBConstants.SessionsTable} (
+                INSERT OR REPLACE INTO ${AuthDBConstants.SessionsTable} (
                     ${AuthDBConstants.TokenHashColumn},
                     ${AuthDBConstants.UserIdColumn},
                     ${AuthDBConstants.CreatedAtColumn}
@@ -100,6 +111,21 @@ class SessionsStorage private constructor(
                     setString(1, tokenHash.let(SessionTokenHash.stringMapper.reverse))
                     setString(2, userId.let(UserId.stringMapper.reverse))
                     setLong(3, createdAt.let(DatabaseMappers.instant.reverse))
+                }
+                .use(PreparedStatement::executeUpdate)
+        }
+
+        private fun Connection.deleteSession(
+            tokenHash: SessionTokenHash,
+        ) {
+            prepareStatement(
+                """
+                DELETE FROM ${AuthDBConstants.SessionsTable}
+                WHERE ${AuthDBConstants.TokenHashColumn} = ?
+                """.trimIndent()
+            )
+                .apply {
+                    setString(1, tokenHash.let(SessionTokenHash.stringMapper.reverse))
                 }
                 .use(PreparedStatement::executeUpdate)
         }

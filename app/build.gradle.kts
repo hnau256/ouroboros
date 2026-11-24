@@ -14,3 +14,15 @@ dependencies {
     implementation(project(":ui:common"))
     implementation(project(":ui:server"))
 }
+
+dependencies {
+    testImplementation(kotlin("test-junit5"))
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(hnau.ktor.client.cio)
+    testImplementation(libs.remotestate.client)
+    testImplementation(libs.bcrypt)
+}
+
+tasks.test {
+    useJUnitPlatform()
+}

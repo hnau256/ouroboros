@@ -1,34 +1,38 @@
 package org.hnau.bagent.ui.common.auth
 
 import arrow.core.Either
-import arrow.core.left
-import arrow.core.right
+import arrow.core.raise.either
 import kotlinx.serialization.Serializable
-import org.hnau.commons.kotlin.foldNullable
+import org.hnau.commons.gen.fold.annotations.Fold
 import kotlin.jvm.JvmInline
 
 @Serializable
 @JvmInline
 value class Password private constructor(
-    val password: String,
+    val login: String,
 ) {
 
     override fun toString(): String = "Password(***)"
 
+    @Fold
     sealed interface ValidationError {
 
         data object Empty : ValidationError
+
     }
 
     companion object {
 
-        fun tryCreate(
+        fun createOrError(
             raw: String,
-        ): Either<ValidationError, Password> = raw
-            .takeIf(String::isNotEmpty)
-            .foldNullable(
-                ifNull = { ValidationError.Empty.left() },
-                ifNotNull = { it.let(::Password).right() }
+        ): Either<ValidationError, Password> = either {
+            val nonEmpty = raw
+                .takeIf(String::isNotEmpty)
+                ?: raise(ValidationError.Empty)
+
+            Password(
+                login = nonEmpty
             )
+        }
     }
 }

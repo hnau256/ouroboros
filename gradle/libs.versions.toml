@@ -1,10 +1,10 @@
 [versions]
-remotestate = "1.2.0"
-koog = "1.0.0"
+remotestate = "1.4.0"
+koog = "1.3.0"
 koog-deepseek = "1.0.0-beta"
-koog-ollama = "1.0.0-beta"
-sqlite = "3.46.1.3"
-flyway = "12.10.0"
+koog-ollama = "1.3.0"
+sqlite = "3.54.1.0"
+flyway = "13.13.0"
 bcrypt = "0.10.2"
 
 [libraries]

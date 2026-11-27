@@ -3,8 +3,10 @@ package org.hnau.bagent.ui.client.projector
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import org.hnau.bagent.ui.common.LoggedState
 import org.hnau.commons.app.projector.fractal.SButton
 import org.hnau.commons.app.projector.fractal.SScreen
@@ -14,10 +16,14 @@ import org.hnau.commons.app.projector.fractal.table.lazy.cell
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.remotestate.common.invoke
+import org.hnau.commons.kotlin.coroutines.ActionOrElse
+import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
+import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
+import org.hnau.remotestate.client.invokeCatching
 
 class LoggedProjector(
-    private val state: LoggedState,
+    scope: CoroutineScope,
+    state: LoggedState,
     private val dependencies: Dependencies,
 ) {
 
@@ -27,18 +33,13 @@ class LoggedProjector(
         val localization: Localization
     }
 
+    private val logout: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>> =
+        actionOrInProgressIfExecuting(scope) { state.logout.invokeCatching() }
+
     @Composable
     fun Content(
         contentPadding: PaddingValues,
     ) {
-        val logout = rememberActionOrInProgress {
-            try {
-                state.logout()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-            }
-        }
         SScreen(
             contentPadding = contentPadding,
             title = { SText(dependencies.localization.appName) },
@@ -49,7 +50,7 @@ class LoggedProjector(
                 cell(key = "logout") {
                     SButton(
                         modifier = Modifier.fillMaxWidth(),
-                        actionOrElseOrDisabled = logout,
+                        actionOrElseOrDisabled = logout.collectAsState().value,
                         titleOrIcon = TitleOrIcon.Title(dependencies.localization.logout),
                     )
                 }

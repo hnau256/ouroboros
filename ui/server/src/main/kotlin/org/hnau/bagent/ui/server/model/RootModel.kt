@@ -125,19 +125,19 @@ class RootModel(
 
     private suspend fun login(
         credentials: Credentials,
-    ): Boolean {
-        val current = installation.value ?: return false
+    ): Either<LogoutedState.LoginError, Unit> {
+        val current = installation.value ?: return LogoutedState.LoginError.UnknownCredentials.left()
         val userId = dependencies
             .authenticator
             .authenticate(credentials)
-            ?: return false
+            ?: return LogoutedState.LoginError.UnknownCredentials.left()
         save(
             Installation(
                 idHash = current.idHash,
                 skeleton = current.skeleton.copy(userId = userId),
             )
         )
-        return true
+        return Unit.right()
     }
 
     private suspend fun logout() {

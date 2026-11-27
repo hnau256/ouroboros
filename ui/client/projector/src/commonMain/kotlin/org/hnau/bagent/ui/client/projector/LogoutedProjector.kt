@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -12,11 +13,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.hnau.bagent.ui.common.LogoutedState
 import org.hnau.bagent.ui.common.auth.Credentials
 import org.hnau.bagent.ui.common.auth.Login
 import org.hnau.bagent.ui.common.auth.Password
+import org.hnau.bagent.ui.common.fold
 import org.hnau.commons.app.projector.fractal.SButton
 import org.hnau.commons.app.projector.fractal.SPanel
 import org.hnau.commons.app.projector.fractal.SScreen
@@ -29,9 +33,15 @@ import org.hnau.commons.app.projector.fractal.utils.Mood
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.coroutines.ActionOrElse
+import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
+import org.hnau.commons.kotlin.coroutines.map
+import org.hnau.commons.kotlin.coroutines.operationOrInProgressIfExecuting
+import org.hnau.remotestate.client.invokeCatching
 
 class LogoutedProjector(
-    private val state: LogoutedState,
+    scope: CoroutineScope,
+    state: LogoutedState,
     private val dependencies: Dependencies,
 ) {
 
@@ -46,6 +56,29 @@ class LogoutedProjector(
         ConnectionError,
     }
 
+    private val error: MutableStateFlow<Error?> = MutableStateFlow(null)
+
+    private val signIn: StateFlow<ActionOrElse<Credentials, CancelOrInProgress.InProgress>> =
+        operationOrInProgressIfExecuting(scope) { _, credentials ->
+            error.value = null
+            error.value = state
+                .login
+                .invokeCatching(credentials)
+                .fold(
+                    ifLeft = { Error.ConnectionError },
+                    ifRight = { result ->
+                        result.fold(
+                            ifLeft = { loginError ->
+                                loginError.fold(
+                                    ifUnknownCredentials = { Error.UnknownCredentials },
+                                )
+                            },
+                            ifRight = { null },
+                        )
+                    },
+                )
+        }
+
     @Composable
     fun Content(
         contentPadding: PaddingValues,
@@ -53,19 +86,9 @@ class LogoutedProjector(
         val localization = dependencies.localization
         var login by rememberSaveable { mutableStateOf("") }
         var password by rememberSaveable { mutableStateOf("") }
-        var error by remember { mutableStateOf<Error?>(null) }
         val credentials = remember(login, password) { credentialsOrNull(login, password) }
-        val signIn = rememberActionOrInProgress {
-            val currentCredentials = credentials ?: return@rememberActionOrInProgress
-            error = null
-            error = try {
-                Error.UnknownCredentials.takeUnless { state.login(currentCredentials) }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                Error.ConnectionError
-            }
-        }
+        val signInOrElse by signIn.collectAsState()
+        val currentError by error.collectAsState()
         SScreen(
             contentPadding = contentPadding,
             title = { SText(localization.signInTitle) },
@@ -83,7 +106,7 @@ class LogoutedProjector(
                             value = login,
                             onValueChanged = { newLogin ->
                                 login = newLogin
-                                error = null
+                                error.value = null
                             },
                         )
                     }
@@ -98,15 +121,14 @@ class LogoutedProjector(
                             value = password,
                             onValueChanged = { newPassword ->
                                 password = newPassword
-                                error = null
+                                error.value = null
                             },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             outputTransformation = passwordMask,
                         )
                     }
                 }
-                val currentError = error
-                if (currentError != null) {
+                currentError?.let { currentError ->
                     cell(key = "error") {
                         FContext(
                             update = { copy(mood = Mood.Error) },
@@ -127,7 +149,9 @@ class LogoutedProjector(
                 cell(key = "sign_in") {
                     SButton(
                         modifier = Modifier.fillMaxWidth(),
-                        actionOrElseOrDisabled = signIn.takeIf { credentials != null },
+                        actionOrElseOrDisabled = credentials?.let { validCredentials ->
+                            signInOrElse.map { _: Unit -> validCredentials }
+                        },
                         titleOrIcon = TitleOrIcon.Title(localization.signIn),
                     )
                 }

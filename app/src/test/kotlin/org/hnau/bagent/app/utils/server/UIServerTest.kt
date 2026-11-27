@@ -26,7 +26,7 @@ import org.hnau.bagent.ui.common.RootState
 import org.hnau.bagent.ui.common.auth.Credentials
 import org.hnau.bagent.ui.common.auth.Login
 import org.hnau.bagent.ui.common.auth.Password
-import org.hnau.remotestate.client.RemoteConnectionState
+import org.hnau.remotestate.client.ConnectionState
 import org.hnau.remotestate.client.connectRemoteState
 import org.hnau.remotestate.common.RemoteState
 import org.hnau.remotestate.common.invoke
@@ -76,7 +76,7 @@ class UIServerTest {
             url = "ws://localhost:$port${RootState.path}",
             serializer = RootState.serializer(),
         )
-            .filterIsInstance<RemoteConnectionState.Connected<RootState>>()
+            .filterIsInstance<ConnectionState.Connected<RootState>>()
             .first()
         connected.scope.async {
             val phase = connected.root.phase.state

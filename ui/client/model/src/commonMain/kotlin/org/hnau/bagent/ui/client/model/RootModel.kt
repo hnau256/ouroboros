@@ -2,23 +2,18 @@ package org.hnau.bagent.ui.client.model
 
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.job
 import kotlinx.serialization.Serializable
 import org.hnau.bagent.ui.common.RootState
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.goback.NeverGoBackHandler
-import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.commons.kotlin.coroutines.createChild
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.getOrInit
 import org.hnau.commons.kotlin.toAccessor
+import org.hnau.remotestate.client.ConnectionState
 import org.hnau.remotestate.client.connectRemoteState
-import org.hnau.remotestate.client.fold
-import kotlin.time.Instant
+import org.hnau.remotestate.client.map
 
 class RootModel(
     scope: CoroutineScope,
@@ -43,21 +38,7 @@ class RootModel(
         var connected: ConnectedModel.Skeleton? = null,
     )
 
-    @Fold
-    sealed interface State {
-
-        data object Connecting : State
-
-        data class Disconnected(
-            val nextAttemptAt: Instant,
-        ) : State
-
-        data class Connected(
-            val model: ConnectedModel,
-        ) : State
-    }
-
-    val state: StateFlow<State> = dependencies
+    val state: StateFlow<ConnectionState<ConnectedModel>> = dependencies
         .httpClient
         .connectRemoteState(
             scope = scope,
@@ -65,26 +46,16 @@ class RootModel(
             serializer = RootState.serializer(),
         )
         .mapWithScope(scope) { scope, connectionState ->
-            connectionState.fold(
-                ifConnecting = { State.Connecting },
-                ifConnected = { root, connectionScope ->
-                    State.Connected(
-                        model = ConnectedModel(
-                            scope = connectionScope.createChild(
-                                additionalContext = scope.coroutineContext.minusKey(Job),
-                            ).also { connectedScope ->
-                                scope.coroutineContext.job.invokeOnCompletion { connectedScope.cancel() }
-                            },
-                            root = root,
-                            dependencies = dependencies.connected(),
-                            skeleton = skeleton::connected
-                                .toAccessor()
-                                .getOrInit { ConnectedModel.Skeleton() },
-                        ),
-                    )
-                },
-                ifDisconnected = { _, nextAttemptAt -> State.Disconnected(nextAttemptAt) },
-            )
+            connectionState.map { rootState ->
+                ConnectedModel(
+                    scope = scope,
+                    root = rootState,
+                    dependencies = dependencies.connected(),
+                    skeleton = skeleton::connected
+                        .toAccessor()
+                        .getOrInit { ConnectedModel.Skeleton() },
+                )
+            }
         }
 
     val goBackHandler: GoBackHandler = NeverGoBackHandler

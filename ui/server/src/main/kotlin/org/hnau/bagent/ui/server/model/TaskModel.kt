@@ -17,7 +17,7 @@ import org.hnau.commons.kotlin.coroutines.flow.state.Stickable
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.stateFlow
 import org.hnau.commons.kotlin.coroutines.flow.state.stick
-import org.hnau.remotestate.toRemoteState
+import org.hnau.remotestate.common.toRemoteState
 import org.hnau.bagent.ui.common.TaskState as UITaskState
 
 class TaskModel(
@@ -121,8 +121,8 @@ class TaskModel(
                 },
                 createResult = { toolsStates: StateFlow<TaskState.Tools> ->
                     TaskStateState.Active.State.Tools(
-                        tools = tools.tools.mapIndexed { index, tool ->
-                            TaskStateState.Active.State.Tools.Tool(
+                        tools = tools.tools.withIndex().associate { (index, tool) ->
+                            index to TaskStateState.Active.State.Tools.Tool(
                                 call = tool.call,
                                 state = toolsStates
                                     .mapState(scope) { toolsState -> toolsState.tools[index].state }

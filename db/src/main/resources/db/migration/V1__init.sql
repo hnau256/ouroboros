@@ -23,3 +23,17 @@ CREATE TABLE messages (
     CONSTRAINT messages_task_id_fk
         FOREIGN KEY (task_id) REFERENCES tasks (task_id) ON DELETE CASCADE
 );
+
+CREATE TABLE password_credentials (
+    login         TEXT NOT NULL PRIMARY KEY,
+    user_id       TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    CONSTRAINT password_credentials_user_id_fk
+        FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE installations (
+    id_hash    TEXT NOT NULL PRIMARY KEY,
+    skeleton   TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);

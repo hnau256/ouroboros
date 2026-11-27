@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.hnau.bagent.db.TaskStorage
 import org.hnau.bagent.db.TasksStorage
@@ -20,7 +21,8 @@ import org.hnau.commons.kotlin.coroutines.flow.state.combineState
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
-import org.hnau.remotestate.toRemoteState
+import org.hnau.remotestate.common.toRemoteMap
+import org.hnau.remotestate.common.toRemoteState
 
 class TasksModel(
     scope: CoroutineScope,
@@ -66,12 +68,13 @@ class TasksModel(
                         value = ActiveTaskState(
                             messages = task
                                 .readMessages()
+                                .map { messages -> messages.associate { (timestamp, message) -> timestamp to message } }
                                 .stateIn(
                                     scope = scope,
                                     started = SharingStarted.Eagerly,
-                                    initialValue = emptyList(),
+                                    initialValue = emptyMap(),
                                 )
-                                .toRemoteState(),
+                                .toRemoteMap(),
                         ),
                     )
                 }

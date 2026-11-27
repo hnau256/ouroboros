@@ -5,11 +5,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import org.hnau.bagent.ui.client.model.RootModel
+import org.hnau.bagent.ui.common.InstallationId
+import org.hnau.bagent.ui.common.RootState
+import org.hnau.bagent.ui.common.fold
+import org.hnau.remotestate.client.RemoteConnectionState
+import org.hnau.remotestate.client.fold
 import org.hnau.commons.app.projector.fractal.SPanel
 import org.hnau.commons.app.projector.fractal.SScreen
 import org.hnau.commons.app.projector.fractal.SText
@@ -17,12 +24,13 @@ import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
 import org.hnau.commons.app.projector.fractal.table.lazy.cell
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
+import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
+import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import kotlin.time.Instant
 
 class RootProjector(
     scope: CoroutineScope,
-    model: RootModel,
+    connection: StateFlow<RemoteConnectionState<RootState>>,
     private val dependencies: Dependencies,
 ) {
 
@@ -31,7 +39,11 @@ class RootProjector(
 
         val localization: Localization
 
-        fun connected(): ConnectedProjector.Dependencies
+        val installationId: InstallationId
+
+        fun logouted(): LogoutedProjector.Dependencies
+
+        fun logged(): LoggedProjector.Dependencies
 
         companion object
     }
@@ -40,33 +52,70 @@ class RootProjector(
 
         data object Connecting : State
 
-        data class Connected(
-            val projector: ConnectedProjector,
-        ) : State
-
         data class Disconnected(
             val nextAttemptAt: Instant,
         ) : State
+
+        data class Logouted(
+            val projector: LogoutedProjector,
+        ) : State
+
+        data class Logged(
+            val projector: LoggedProjector,
+        ) : State
     }
 
-    private val state: StateFlow<State> = model
+    private val state: StateFlow<State> = connection
+        .flatMapWithScope(scope) { scope, connectionState ->
+            connectionState.fold(
+                ifConnecting = { MutableStateFlow(State.Connecting) },
+                ifConnected = { root -> connected(scope, root) },
+                ifDisconnected = { _, nextAttemptAt -> MutableStateFlow(State.Disconnected(nextAttemptAt)) },
+            )
+        }
+
+    private fun connected(
+        scope: CoroutineScope,
+        root: RootState,
+    ): StateFlow<State> = root
+        .phase
         .state
-        .mapWithScope(scope) { scope, state ->
-            when (state) {
-                RootModel.State.Connecting -> State.Connecting
-
-                is RootModel.State.Connected -> State.Connected(
-                    projector = ConnectedProjector(
-                        scope = scope,
-                        model = state.model,
-                        dependencies = dependencies.connected(),
-                    ),
-                )
-
-                is RootModel.State.Disconnected -> State.Disconnected(
-                    nextAttemptAt = state.nextAttemptAt,
-                )
-            }
+        .flatMapWithScope(scope) { scope, phase ->
+            phase.fold(
+                ifUnidentified = { identify ->
+                    scope.launch {
+                        try {
+                            identify(dependencies.installationId)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                        }
+                    }
+                    MutableStateFlow(State.Connecting)
+                },
+                ifIdentified = { identified ->
+                    identified.state.mapState(scope) { logoutedOrLogged ->
+                        logoutedOrLogged.fold(
+                            ifLeft = { logouted ->
+                                State.Logouted(
+                                    projector = LogoutedProjector(
+                                        state = logouted,
+                                        dependencies = dependencies.logouted(),
+                                    ),
+                                )
+                            },
+                            ifRight = { logged ->
+                                State.Logged(
+                                    projector = LoggedProjector(
+                                        state = logged,
+                                        dependencies = dependencies.logged(),
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                },
+            )
         }
 
     @Composable
@@ -79,7 +128,11 @@ class RootProjector(
                 lines = listOf(dependencies.localization.connecting),
             )
 
-            is State.Connected -> state.projector.Content(
+            is State.Logouted -> state.projector.Content(
+                contentPadding = contentPadding,
+            )
+
+            is State.Logged -> state.projector.Content(
                 contentPadding = contentPadding,
             )
 

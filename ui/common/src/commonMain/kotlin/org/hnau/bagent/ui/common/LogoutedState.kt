@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.hnau.bagent.ui.common.auth.Credentials
 import org.hnau.commons.gen.fold.annotations.Fold
-import org.hnau.remotestate.RemoteFunction
+import org.hnau.remotestate.common.RemoteFunction
 
 
 @Serializable

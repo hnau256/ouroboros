@@ -5,11 +5,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import kotlinx.coroutines.CoroutineScope
-import org.hnau.bagent.ui.client.model.LogoutedModel
+import kotlinx.coroutines.CancellationException
+import org.hnau.bagent.ui.common.LogoutedState
+import org.hnau.bagent.ui.common.auth.Credentials
+import org.hnau.bagent.ui.common.auth.Login
+import org.hnau.bagent.ui.common.auth.Password
 import org.hnau.commons.app.projector.fractal.SButton
 import org.hnau.commons.app.projector.fractal.SPanel
 import org.hnau.commons.app.projector.fractal.SScreen
@@ -24,8 +31,7 @@ import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
 class LogoutedProjector(
-    scope: CoroutineScope,
-    private val model: LogoutedModel,
+    private val state: LogoutedState,
     private val dependencies: Dependencies,
 ) {
 
@@ -35,12 +41,31 @@ class LogoutedProjector(
         val localization: Localization
     }
 
+    private enum class Error {
+        UnknownCredentials,
+        ConnectionError,
+    }
+
     @Composable
     fun Content(
         contentPadding: PaddingValues,
     ) {
         val localization = dependencies.localization
-        val error = model.error.collectAsState().value
+        var login by rememberSaveable { mutableStateOf("") }
+        var password by rememberSaveable { mutableStateOf("") }
+        var error by remember { mutableStateOf<Error?>(null) }
+        val credentials = remember(login, password) { credentialsOrNull(login, password) }
+        val signIn = rememberActionOrInProgress {
+            val currentCredentials = credentials ?: return@rememberActionOrInProgress
+            error = null
+            error = try {
+                Error.UnknownCredentials.takeUnless { state.login(currentCredentials) }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                Error.ConnectionError
+            }
+        }
         SScreen(
             contentPadding = contentPadding,
             title = { SText(localization.signInTitle) },
@@ -55,8 +80,11 @@ class LogoutedProjector(
                         SText(localization.login)
                         STextField(
                             modifier = Modifier.fillMaxWidth(),
-                            value = model.login.collectAsState().value,
-                            onValueChanged = model::onLoginChanged,
+                            value = login,
+                            onValueChanged = { newLogin ->
+                                login = newLogin
+                                error = null
+                            },
                         )
                     }
                 }
@@ -67,14 +95,18 @@ class LogoutedProjector(
                         SText(localization.password)
                         STextField(
                             modifier = Modifier.fillMaxWidth(),
-                            value = model.password.collectAsState().value,
-                            onValueChanged = model::onPasswordChanged,
+                            value = password,
+                            onValueChanged = { newPassword ->
+                                password = newPassword
+                                error = null
+                            },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             outputTransformation = passwordMask,
                         )
                     }
                 }
-                if (error != null) {
+                val currentError = error
+                if (currentError != null) {
                     cell(key = "error") {
                         FContext(
                             update = { copy(mood = Mood.Error) },
@@ -83,9 +115,9 @@ class LogoutedProjector(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 SText(
-                                    when (error) {
-                                        LogoutedModel.Error.UnknownCredentials -> localization.unknownCredentials
-                                        LogoutedModel.Error.ConnectionError -> localization.connectionError
+                                    when (currentError) {
+                                        Error.UnknownCredentials -> localization.unknownCredentials
+                                        Error.ConnectionError -> localization.connectionError
                                     }
                                 )
                             }
@@ -95,7 +127,7 @@ class LogoutedProjector(
                 cell(key = "sign_in") {
                     SButton(
                         modifier = Modifier.fillMaxWidth(),
-                        actionOrElseOrDisabled = model.signIn.collectAsState().value,
+                        actionOrElseOrDisabled = signIn.takeIf { credentials != null },
                         titleOrIcon = TitleOrIcon.Title(localization.signIn),
                     )
                 }
@@ -104,6 +136,24 @@ class LogoutedProjector(
     }
 
     private companion object {
+
+        fun credentialsOrNull(
+            login: String,
+            password: String,
+        ): Credentials? = Login
+            .createOrError(login)
+            .getOrNull()
+            ?.let { validLogin ->
+                Password
+                    .createOrError(password)
+                    .getOrNull()
+                    ?.let { validPassword ->
+                        Credentials(
+                            login = validLogin,
+                            password = validPassword,
+                        )
+                    }
+            }
 
         val passwordMask: OutputTransformation = OutputTransformation {
             replace(0, length, "•".repeat(length))

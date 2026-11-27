@@ -4,10 +4,8 @@ import androidx.compose.ui.unit.dp
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.websocket.WebSockets
-import org.hnau.bagent.ui.client.model.RootModel
-import org.hnau.bagent.ui.client.model.impl
 import org.hnau.commons.app.projector.app.launchDesktopApplication
-import org.hnau.remotestate.SessionId
+import org.hnau.bagent.ui.common.InstallationId
 import java.io.File
 import kotlin.uuid.Uuid
 
@@ -17,28 +15,27 @@ fun main() {
         windowWidth = 480.dp,
         windowHeight = 720.dp,
         rootModelFactory = createBAgentRootModelFactory(
-            dependencies = RootModel.Dependencies.impl(
-                httpClient = HttpClient(CIO) {
-                    install(WebSockets)
-                },
-                serverUrl = System.getenv("BAGENT_SERVER_URL") ?: "ws://localhost:42759",
-                sessionId = loadOrCreateSessionId(
-                    file = File("session_id"),
-                ),
+            httpClient = HttpClient(CIO) {
+                install(WebSockets)
+            },
+            serverUrl = System.getenv("BAGENT_SERVER_URL") ?: "ws://localhost:42759",
+        ),
+        rootProjectorFactory = createBAgentRootProjectorFactory(
+            installationId = loadOrCreateInstallationId(
+                file = File("installation_id"),
             ),
         ),
-        rootProjectorFactory = BAgentRootProjectorFactory,
     )
 }
 
-private fun loadOrCreateSessionId(
+private fun loadOrCreateInstallationId(
     file: File,
-): SessionId = file
+): InstallationId = file
     .takeIf(File::exists)
     ?.readText()
     ?.trim()
     ?.let(Uuid::parseOrNull)
-    ?.let(::SessionId)
-    ?: SessionId.new().also { sessionId ->
-        file.writeText(sessionId.uuid.toString())
+    ?.let(::InstallationId)
+    ?: InstallationId.new().also { installationId ->
+        file.writeText(installationId.uuid.toString())
     }

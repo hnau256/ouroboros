@@ -1,20 +1,13 @@
-@file:UseSerializers(
-    NonEmptyListSerializer::class,
-)
-
 package org.hnau.bagent.ui.common
 
-import arrow.core.NonEmptyList
-import arrow.core.serialization.NonEmptyListSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.UseSerializers
 import org.hnau.bagent.dto.message.Message
 import org.hnau.bagent.dto.plugin.tool.ToolCall
 import org.hnau.bagent.dto.plugin.tool.ToolResponse
 import org.hnau.commons.gen.fold.annotations.Fold
-import org.hnau.remotestate.RemoteFunction
-import org.hnau.remotestate.RemoteState
+import org.hnau.remotestate.common.RemoteFunction
+import org.hnau.remotestate.common.RemoteState
 
 @Serializable
 @Fold
@@ -38,7 +31,7 @@ sealed interface TaskStateState {
             @Serializable
             @SerialName("tools")
             data class Tools(
-                val tools: NonEmptyList<Tool>,
+                val tools: Map<Int, Tool>,
             ) : State {
 
                 @Serializable

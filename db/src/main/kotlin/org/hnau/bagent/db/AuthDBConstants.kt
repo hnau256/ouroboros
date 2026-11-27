@@ -6,9 +6,10 @@ internal object AuthDBConstants {
     const val LoginColumn = "login"
     const val PasswordHashColumn = "password_hash"
 
-    const val SessionsTable = "sessions"
-    const val TokenHashColumn = "token_hash"
-    const val CreatedAtColumn = "created_at"
+    const val InstallationsTable = "installations"
+    const val IdHashColumn = "id_hash"
+    const val SkeletonColumn = "skeleton"
+    const val UpdatedAtColumn = "updated_at"
 
     const val UserIdColumn = "user_id"
 }

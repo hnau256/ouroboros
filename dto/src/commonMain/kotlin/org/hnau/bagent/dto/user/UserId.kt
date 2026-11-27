@@ -1,11 +1,13 @@
 package org.hnau.bagent.dto.user
 
+import kotlinx.serialization.Serializable
 import org.hnau.commons.kotlin.mapper.Mapper
 import org.hnau.commons.kotlin.mapper.plus
 import org.hnau.commons.kotlin.mapper.stringToUuid
 import kotlin.jvm.JvmInline
 import kotlin.uuid.Uuid
 
+@Serializable
 @JvmInline
 value class UserId(
     val id: Uuid,

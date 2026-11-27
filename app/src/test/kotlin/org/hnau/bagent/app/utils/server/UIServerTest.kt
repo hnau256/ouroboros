@@ -15,14 +15,18 @@ import org.hnau.bagent.db.UsersStorage
 import org.hnau.bagent.db.UsersStorageDependenciesImpl
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.user.UserId
+import arrow.core.Either
+import org.hnau.bagent.ui.common.InstallationId
+import org.hnau.bagent.ui.common.LoggedState
+import org.hnau.bagent.ui.common.LogoutedState
 import org.hnau.bagent.ui.common.RootState
 import org.hnau.bagent.ui.common.auth.Credentials
 import org.hnau.bagent.ui.common.auth.Login
 import org.hnau.bagent.ui.common.auth.Password
-import org.hnau.remotestate.SessionId
 import org.hnau.remotestate.client.RemoteConnectionState
 import org.hnau.remotestate.client.connectRemoteState
-import org.hnau.remotestate.invoke
+import org.hnau.remotestate.common.RemoteState
+import org.hnau.remotestate.common.invoke
 import java.net.ServerSocket
 import java.nio.file.Files
 import kotlin.test.Test
@@ -61,21 +65,28 @@ class UIServerTest {
     private suspend fun HttpClient.connectRoot(
         scope: CoroutineScope,
         port: Int,
-        sessionId: SessionId,
-    ): RootState = connectRemoteState(
-        scope = scope,
-        baseUrl = "ws://localhost:$port",
-        sessionId = sessionId,
-        serializer = RootState.serializer(),
-    ).awaitRoot()
+        installationId: InstallationId,
+    ): RemoteState<Either<LogoutedState, LoggedState>> {
+        val root = connectRemoteState(
+            scope = scope,
+            url = "ws://localhost:$port${RootState.path}",
+            serializer = RootState.serializer(),
+        ).awaitRoot()
+        root.phase.state.value
+            .let { it as RootState.Phase.Unidentified }
+            .identify(installationId)
+        return root.phase.state
+            .filterIsInstance<RootState.Phase.Identified>()
+            .first()
+            .state
+    }
 
     private suspend fun StateFlow<RemoteConnectionState<RootState>>.awaitRoot(): RootState =
         filterIsInstance<RemoteConnectionState.Connected<RootState>>().first().root
 
     @Test
-    fun loginSurvivesReconnectAndLogoutResetsIt(): Unit = runBlocking {
+    fun loginSurvivesServerRestartAndLogoutResetsIt(): Unit = runBlocking {
         val dbFile = Files.createTempFile("bagent", ".sqlite").toFile()
-        val port = ServerSocket(0).use { it.localPort }
         val client = HttpClient(CIO) { install(WebSockets) }
         val job = Job(coroutineContext[Job])
         try {
@@ -90,41 +101,50 @@ class UIServerTest {
                     password = "secret",
                     userId = usersStorage.createUser(),
                 )
-                handleUIServer(
-                    scope = scope,
-                    dependencies = HandleUIServerDependenciesImpl(
-                        uiServerPort = port,
-                        dbAccessor = dbAccessor,
-                        sessionLifetime = 30.days,
-                        usersStorage = usersStorage,
-                    ),
-                )
+                val startServer: suspend (Job) -> Int = { serverJob ->
+                    val serverPort = ServerSocket(0).use { it.localPort }
+                    handleUIServer(
+                        scope = CoroutineScope(scope.coroutineContext + serverJob),
+                        dependencies = HandleUIServerDependenciesImpl(
+                            uiServerPort = serverPort,
+                            dbAccessor = dbAccessor,
+                            installationLifetime = 30.days,
+                            usersStorage = usersStorage,
+                        ),
+                    )
+                    serverPort
+                }
 
-                val sessionId = SessionId.new()
+                val installationId = InstallationId.new()
 
+                val firstServer = Job(job)
+                val firstPort = startServer(firstServer)
                 val firstConnection = Job(job)
-                val first = client.connectRoot(CoroutineScope(coroutineContext + firstConnection), port, sessionId)
-                val logouted = first.state.state.value.leftOrNull()!!
+                val first = client.connectRoot(CoroutineScope(coroutineContext + firstConnection), firstPort, installationId)
+                val logouted = first.state.value.leftOrNull()!!
                 assertFalse(logouted.login(credentials("test", "wrong")))
                 assertFalse(logouted.login(credentials("unknown", "secret")))
                 assertTrue(logouted.login(credentials("test", "secret")))
-                first.state.state.first { it.isRight() }
+                first.state.first { it.isRight() }
                 firstConnection.cancel()
+                firstServer.cancel()
+
+                val port = startServer(Job(job))
 
                 val secondConnection = Job(job)
-                val second = client.connectRoot(CoroutineScope(coroutineContext + secondConnection), port, sessionId)
-                val logged = second.state.state.value.getOrNull()!!
+                val second = client.connectRoot(CoroutineScope(coroutineContext + secondConnection), port, installationId)
+                val logged = second.state.value.getOrNull()!!
                 logged.logout()
-                second.state.state.first { it.isLeft() }
+                second.state.first { it.isLeft() }
                 secondConnection.cancel()
 
                 val thirdConnection = Job(job)
-                val third = client.connectRoot(CoroutineScope(coroutineContext + thirdConnection), port, sessionId)
-                assertTrue(third.state.state.value.isLeft())
+                val third = client.connectRoot(CoroutineScope(coroutineContext + thirdConnection), port, installationId)
+                assertTrue(third.state.value.isLeft())
 
                 val otherConnection = Job(job)
-                val other = client.connectRoot(CoroutineScope(coroutineContext + otherConnection), port, SessionId.new())
-                assertTrue(other.state.state.value.isLeft())
+                val other = client.connectRoot(CoroutineScope(coroutineContext + otherConnection), port, InstallationId.new())
+                assertTrue(other.state.value.isLeft())
             }
         } finally {
             job.cancel()

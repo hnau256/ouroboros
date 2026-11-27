@@ -1,0 +1,15 @@
+package org.hnau.bagent.db
+
+import org.hnau.commons.kotlin.mapper.Mapper
+
+@JvmInline
+value class InstallationIdHash(
+    val hash: String,
+) {
+
+    companion object {
+
+        val stringMapper: Mapper<String, InstallationIdHash> =
+            Mapper(::InstallationIdHash, InstallationIdHash::hash)
+    }
+}

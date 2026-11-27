@@ -3,8 +3,8 @@ package org.hnau.bagent.ui.common
 import kotlinx.serialization.Serializable
 import org.hnau.bagent.dto.task.TaskId
 import org.hnau.commons.kotlin.KeyValue
-import org.hnau.remotestate.RemoteFunction
-import org.hnau.remotestate.RemoteState
+import org.hnau.remotestate.common.RemoteFunction
+import org.hnau.remotestate.common.RemoteState
 
 @Serializable
 data class TasksState(

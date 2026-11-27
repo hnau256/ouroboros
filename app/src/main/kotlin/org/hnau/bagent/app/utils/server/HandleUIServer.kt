@@ -6,7 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import org.hnau.bagent.db.PasswordCredentialsStorage
-import org.hnau.bagent.db.SessionsStorage
+import org.hnau.bagent.db.InstallationsStorage
 import org.hnau.bagent.ui.server.auth.Authenticator
 import org.hnau.bagent.ui.server.bAgentModule
 import org.hnau.bagent.ui.server.model.RootModel
@@ -17,7 +17,7 @@ interface HandleUIServerDependencies {
 
     val uiServerPort: Int
 
-    fun sessionsStorage(): SessionsStorage.Dependencies
+    fun installationsStorage(): InstallationsStorage.Dependencies
 
     fun passwordCredentialsStorage(): PasswordCredentialsStorage.Dependencies
 
@@ -26,7 +26,7 @@ interface HandleUIServerDependencies {
     ): Authenticator.Dependencies
 
     fun root(
-        sessionsStorage: SessionsStorage,
+        installationsStorage: InstallationsStorage,
         authenticator: Authenticator,
     ): RootModel.Dependencies
 }
@@ -37,8 +37,8 @@ suspend fun handleUIServer(
 ) {
 
     val rootDependencies = dependencies.root(
-        sessionsStorage = SessionsStorage.create(
-            dependencies = dependencies.sessionsStorage(),
+        installationsStorage = InstallationsStorage.create(
+            dependencies = dependencies.installationsStorage(),
         ),
         authenticator = Authenticator(
             dependencies = dependencies.authenticator(

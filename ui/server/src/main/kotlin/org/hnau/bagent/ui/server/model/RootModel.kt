@@ -1,27 +1,34 @@
 package org.hnau.bagent.ui.server.model
 
+import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.hnau.bagent.db.SessionsStorage
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import org.hnau.bagent.db.InstallationIdHash
+import org.hnau.bagent.db.InstallationsStorage
 import org.hnau.bagent.db.UserStorage
 import org.hnau.bagent.db.UsersStorage
+import org.hnau.bagent.dto.user.UserId
+import org.hnau.bagent.ui.common.InstallationId
+import org.hnau.bagent.ui.common.LoggedState
+import org.hnau.bagent.ui.common.LogoutedState
 import org.hnau.bagent.ui.common.RootState
 import org.hnau.bagent.ui.common.auth.Credentials
 import org.hnau.bagent.ui.server.auth.Authenticator
 import org.hnau.bagent.ui.server.auth.hash
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
-import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.foldNullable
-import org.hnau.remotestate.SessionId
-import org.hnau.remotestate.toRemoteState
+import org.hnau.remotestate.common.RemoteState
+import org.hnau.remotestate.common.toRemoteState
 
 class RootModel(
     scope: CoroutineScope,
     private val dependencies: Dependencies,
-    sessionId: SessionId,
 ) {
 
     @Pipe
@@ -29,7 +36,7 @@ class RootModel(
 
         val usersStorage: UsersStorage
 
-        val sessionsStorage: SessionsStorage
+        val installationsStorage: InstallationsStorage
 
         val authenticator: Authenticator
 
@@ -38,57 +45,125 @@ class RootModel(
         ): LoggedModel.Dependencies
     }
 
-    private val sessionTokenHash = sessionId.hash()
+    @Serializable
+    data class Skeleton(
+        val userId: UserId? = null,
+    )
 
-    private val loggedUser: MutableStateFlow<UserStorage?> = dependencies
-        .sessionsStorage
-        .find(sessionTokenHash)
-        ?.let(dependencies.usersStorage::findUser)
-        .toMutableStateFlowAsInitial()
+    private class Installation(
+        val idHash: InstallationIdHash,
+        val skeleton: Skeleton,
+    )
+
+    private val installation: MutableStateFlow<Installation?> = MutableStateFlow(null)
 
     val state: RootState = RootState(
-        state = loggedUser
-            .mapWithScope(scope) { scope, userStorageOrNull ->
-                userStorageOrNull.foldNullable(
+        phase = installation
+            .mapState(scope) { installationOrNull -> installationOrNull?.idHash }
+            .mapWithScope(scope) { scope, idHashOrNull ->
+                idHashOrNull.foldNullable(
                     ifNull = {
-                        LogoutedModel(
-                            login = ::login,
-                        ).state.left()
+                        RootState.Phase.Unidentified(
+                            identify = ::identify,
+                        )
                     },
-                    ifNotNull = { userStorage ->
-                        LoggedModel(
-                            scope = scope,
-                            dependencies = dependencies.logged(
-                                userStorage = userStorage,
-                            ),
-                            logout = ::logout,
-                        ).state.right()
+                    ifNotNull = {
+                        RootState.Phase.Identified(
+                            state = identified(scope),
+                        )
                     },
                 )
             }
             .toRemoteState(),
     )
 
+    private fun identified(
+        scope: CoroutineScope,
+    ): RemoteState<Either<LogoutedState, LoggedState>> = installation
+        .mapState(scope) { installationOrNull ->
+            installationOrNull
+                ?.skeleton
+                ?.userId
+                ?.let(dependencies.usersStorage::findUser)
+        }
+        .mapWithScope(scope) { scope, userStorageOrNull ->
+            userStorageOrNull.foldNullable(
+                ifNull = {
+                    LogoutedModel(
+                        login = ::login,
+                    ).state.left()
+                },
+                ifNotNull = { userStorage ->
+                    LoggedModel(
+                        scope = scope,
+                        dependencies = dependencies.logged(
+                            userStorage = userStorage,
+                        ),
+                        logout = ::logout,
+                    ).state.right()
+                },
+            )
+        }
+        .toRemoteState()
+
+    private suspend fun identify(
+        installationId: InstallationId,
+    ) {
+        val idHash = installationId.hash()
+        val skeleton = dependencies
+            .installationsStorage
+            .find(idHash)
+            ?.let { json -> runCatching { skeletonJson.decodeFromString(Skeleton.serializer(), json) }.getOrNull() }
+            ?: Skeleton()
+        save(
+            Installation(
+                idHash = idHash,
+                skeleton = skeleton,
+            )
+        )
+    }
+
     private suspend fun login(
         credentials: Credentials,
     ): Boolean {
-        val userStorage = dependencies
+        val current = installation.value ?: return false
+        val userId = dependencies
             .authenticator
             .authenticate(credentials)
-            ?.let(dependencies.usersStorage::findUser)
             ?: return false
-        dependencies.sessionsStorage.create(
-            tokenHash = sessionTokenHash,
-            userId = userStorage.userId,
+        save(
+            Installation(
+                idHash = current.idHash,
+                skeleton = current.skeleton.copy(userId = userId),
+            )
         )
-        loggedUser.value = userStorage
         return true
     }
 
     private suspend fun logout() {
-        dependencies.sessionsStorage.delete(
-            tokenHash = sessionTokenHash,
+        val current = installation.value ?: return
+        save(
+            Installation(
+                idHash = current.idHash,
+                skeleton = current.skeleton.copy(userId = null),
+            )
         )
-        loggedUser.value = null
+    }
+
+    private suspend fun save(
+        newInstallation: Installation,
+    ) {
+        dependencies.installationsStorage.save(
+            idHash = newInstallation.idHash,
+            skeleton = skeletonJson.encodeToString(Skeleton.serializer(), newInstallation.skeleton),
+        )
+        installation.value = newInstallation
+    }
+
+    private companion object {
+
+        val skeletonJson: Json = Json {
+            ignoreUnknownKeys = true
+        }
     }
 }

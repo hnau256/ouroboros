@@ -6,8 +6,8 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
-                implementation(project(":ui:client:model"))
                 implementation(project(":ui:client:projector"))
+                implementation(hnau.commons.app.model)
             }
         }
         desktopMain {

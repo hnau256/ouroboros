@@ -37,7 +37,7 @@ fun createBAgentRootProjectorFactory(
     installationId: InstallationId,
 ): RootProjectorFactory<BAgentConnection, RootProjector> = RootProjectorFactory(
     fallbackHue = Hue(200),
-    createRootProjector = { scope, connection ->
+    createRootProjector = { scope, connection, _ ->
         RootProjector(
             scope = scope,
             connection = connection,

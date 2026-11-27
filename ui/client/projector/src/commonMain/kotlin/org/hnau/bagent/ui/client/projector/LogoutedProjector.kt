@@ -14,8 +14,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.hnau.bagent.ui.client.utils.toBubble
+import org.hnau.bagent.ui.client.utils.toRemoteCallResult
 import org.hnau.bagent.ui.common.LogoutedState
 import org.hnau.bagent.ui.common.auth.Credentials
 import org.hnau.bagent.ui.common.auth.Login
@@ -26,10 +27,9 @@ import org.hnau.commons.app.projector.fractal.SPanel
 import org.hnau.commons.app.projector.fractal.SScreen
 import org.hnau.commons.app.projector.fractal.SText
 import org.hnau.commons.app.projector.fractal.STextField
-import org.hnau.commons.app.projector.fractal.context.FContext
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
 import org.hnau.commons.app.projector.fractal.table.lazy.cell
-import org.hnau.commons.app.projector.fractal.utils.Mood
+import org.hnau.commons.app.projector.uikit.bubble.BubblesShower
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.gen.pipe.annotations.Pipe
@@ -37,6 +37,7 @@ import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.map
 import org.hnau.commons.kotlin.coroutines.operationOrInProgressIfExecuting
+import org.hnau.commons.kotlin.it
 import org.hnau.remotestate.client.invokeCatching
 
 class LogoutedProjector(
@@ -49,33 +50,29 @@ class LogoutedProjector(
     interface Dependencies {
 
         val localization: Localization
-    }
 
-    private enum class Error {
-        UnknownCredentials,
-        ConnectionError,
+        val bubblesShower: BubblesShower
     }
-
-    private val error: MutableStateFlow<Error?> = MutableStateFlow(null)
 
     private val signIn: StateFlow<ActionOrElse<Credentials, CancelOrInProgress.InProgress>> =
         operationOrInProgressIfExecuting(scope) { _, credentials ->
-            error.value = null
-            error.value = state
+            state
                 .login
                 .invokeCatching(credentials)
+                .toRemoteCallResult(::it)
                 .fold(
-                    ifLeft = { Error.ConnectionError },
-                    ifRight = { result ->
-                        result.fold(
-                            ifLeft = { loginError ->
+                    ifRight = {},
+                    ifLeft = { loginError ->
+                        loginError
+                            .toBubble(
+                                localization = dependencies.localization,
+                            ) { loginError ->
                                 loginError.fold(
-                                    ifUnknownCredentials = { Error.UnknownCredentials },
+                                    ifUnknownCredentials = { dependencies.localization.unknownCredentials },
                                 )
-                            },
-                            ifRight = { null },
-                        )
-                    },
+                            }
+                            .let(dependencies.bubblesShower::showBubble)
+                    }
                 )
         }
 
@@ -88,7 +85,6 @@ class LogoutedProjector(
         var password by rememberSaveable { mutableStateOf("") }
         val credentials = remember(login, password) { credentialsOrNull(login, password) }
         val signInOrElse by signIn.collectAsState()
-        val currentError by error.collectAsState()
         SScreen(
             contentPadding = contentPadding,
             title = { SText(localization.signInTitle) },
@@ -106,7 +102,6 @@ class LogoutedProjector(
                             value = login,
                             onValueChanged = { newLogin ->
                                 login = newLogin
-                                error.value = null
                             },
                         )
                     }
@@ -121,29 +116,10 @@ class LogoutedProjector(
                             value = password,
                             onValueChanged = { newPassword ->
                                 password = newPassword
-                                error.value = null
                             },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             outputTransformation = passwordMask,
                         )
-                    }
-                }
-                currentError?.let { currentError ->
-                    cell(key = "error") {
-                        FContext(
-                            update = { copy(mood = Mood.Error) },
-                        ) {
-                            SPanel(
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                SText(
-                                    when (currentError) {
-                                        Error.UnknownCredentials -> localization.unknownCredentials
-                                        Error.ConnectionError -> localization.connectionError
-                                    }
-                                )
-                            }
-                        }
                     }
                 }
                 cell(key = "sign_in") {

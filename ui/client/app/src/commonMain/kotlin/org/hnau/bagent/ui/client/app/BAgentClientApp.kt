@@ -36,14 +36,15 @@ fun createBAgentRootModelFactory(
 fun createBAgentRootProjectorFactory(
     installationId: InstallationId,
 ): RootProjectorFactory<BAgentConnection, RootProjector> = RootProjectorFactory(
-    fallbackHue = Hue(200),
-    createRootProjector = { scope, connection, _ ->
+    fallbackHue = Hue(135),
+    createRootProjector = { scope, connection, appUIContext ->
         RootProjector(
             scope = scope,
             connection = connection,
             dependencies = RootProjector.Dependencies.impl(
                 localization = Localization.default,
                 installationId = installationId,
+                bubblesShower = appUIContext.bubblesShower,
             ),
         )
     },

@@ -19,12 +19,11 @@ fun main() {
                 install(WebSockets)
             },
             serverUrl = System.getenv("BAGENT_SERVER_URL") ?: "ws://localhost:42759",
-        ),
-        rootProjectorFactory = createBAgentRootProjectorFactory(
             installationId = loadOrCreateInstallationId(
                 file = File("installation_id"),
             ),
         ),
+        rootProjectorFactory = BAgentRootProjectorFactory,
     )
 }
 

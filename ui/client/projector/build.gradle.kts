@@ -7,8 +7,7 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
-                api(project(":ui:common"))
-                api(libs.remotestate.client)
+                api(project(":ui:client:model"))
                 api(hnau.commons.app.projector)
             }
         }

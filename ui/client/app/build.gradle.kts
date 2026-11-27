@@ -7,6 +7,7 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(project(":ui:client:projector"))
+                implementation(project(":ui:client:model"))
                 implementation(hnau.commons.app.model)
             }
         }

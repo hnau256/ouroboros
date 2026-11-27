@@ -11,6 +11,8 @@ data class Localization(
     val signInTitle: String = "Вход",
     val login: String = "Логин",
     val password: String = "Пароль",
+    val loginShouldNotBeEmpty: String = "Введите логин",
+    val passwordShouldNotBeEmpty: String = "Введите пароль",
     val signIn: String = "Войти",
     val unknownCredentials: String = "Неверный логин или пароль",
     val connectionError: String = "Не удалось связаться с сервером",

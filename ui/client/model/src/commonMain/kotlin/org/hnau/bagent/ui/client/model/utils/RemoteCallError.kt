@@ -1,4 +1,4 @@
-package org.hnau.bagent.ui.client.utils
+package org.hnau.bagent.ui.client.model.utils
 
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.remotestate.common.CallError

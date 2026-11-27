@@ -1,4 +1,4 @@
-package org.hnau.bagent.ui.client.utils
+package org.hnau.bagent.ui.client.model.utils
 
 import arrow.core.Either
 import arrow.core.flatMap

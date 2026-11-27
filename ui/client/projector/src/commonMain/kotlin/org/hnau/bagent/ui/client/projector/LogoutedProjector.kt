@@ -1,48 +1,47 @@
 package org.hnau.bagent.ui.client.projector
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.filled.Password
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import org.hnau.bagent.ui.client.model.LogoutedModel
 import org.hnau.bagent.ui.client.utils.toBubble
-import org.hnau.bagent.ui.client.utils.toRemoteCallResult
-import org.hnau.bagent.ui.common.LogoutedState
-import org.hnau.bagent.ui.common.auth.Credentials
-import org.hnau.bagent.ui.common.auth.Login
-import org.hnau.bagent.ui.common.auth.Password
+import org.hnau.bagent.ui.common.auth.fold
 import org.hnau.bagent.ui.common.fold
 import org.hnau.commons.app.projector.fractal.SButton
-import org.hnau.commons.app.projector.fractal.SPanel
+import org.hnau.commons.app.projector.fractal.SContentWithActions
+import org.hnau.commons.app.projector.fractal.SIcon
 import org.hnau.commons.app.projector.fractal.SScreen
 import org.hnau.commons.app.projector.fractal.SText
-import org.hnau.commons.app.projector.fractal.STextField
+import org.hnau.commons.app.projector.fractal.input.InputProjector
+import org.hnau.commons.app.projector.fractal.input.type.toInputProjectorPrototype
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
 import org.hnau.commons.app.projector.fractal.table.lazy.cell
 import org.hnau.commons.app.projector.uikit.bubble.BubblesShower
+import org.hnau.commons.app.projector.utils.Drawable
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.commons.kotlin.coroutines.ActionOrElse
-import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
-import org.hnau.commons.kotlin.coroutines.map
-import org.hnau.commons.kotlin.coroutines.operationOrInProgressIfExecuting
-import org.hnau.commons.kotlin.it
-import org.hnau.remotestate.client.invokeCatching
 
 class LogoutedProjector(
     scope: CoroutineScope,
-    state: LogoutedState,
+    private val model: LogoutedModel,
     private val dependencies: Dependencies,
 ) {
 
@@ -54,26 +53,63 @@ class LogoutedProjector(
         val bubblesShower: BubblesShower
     }
 
-    private val signIn: StateFlow<ActionOrElse<Credentials, CancelOrInProgress.InProgress>> =
-        operationOrInProgressIfExecuting(scope) { _, credentials ->
-            state
-                .login
-                .invokeCatching(credentials)
-                .toRemoteCallResult(::it)
-                .fold(
-                    ifRight = {},
-                    ifLeft = { loginError ->
-                        loginError
-                            .toBubble(
-                                localization = dependencies.localization,
-                            ) { loginError ->
-                                loginError.fold(
-                                    ifUnknownCredentials = { dependencies.localization.unknownCredentials },
-                                )
-                            }
-                            .let(dependencies.bubblesShower::showBubble)
-                    }
+    init {
+        model
+            .errors
+            .onEach { error ->
+                dependencies.bubblesShower.showBubble(
+                    error.toBubble(localization = dependencies.localization) { loginError ->
+                        loginError.fold(
+                            ifUnknownCredentials = { dependencies.localization.unknownCredentials },
+                        )
+                    },
                 )
+            }
+            .launchIn(scope)
+    }
+
+    private val login: InputProjector = model
+        .login
+        .toInputProjectorPrototype(
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Text,
+                imeAction = ImeAction.Next,
+                capitalization = KeyboardCapitalization.None,
+                autoCorrectEnabled = false,
+            ),
+            requestFocusOnStart = true,
+        )
+        .createInputProjector(
+            scope = scope,
+            title = dependencies.localization.login,
+            startAccessory = { SIcon(Drawable.Vector(Icons.Default.Person)) },
+        ) { _, error ->
+            error.fold(
+                ifEmpty = { dependencies.localization.loginShouldNotBeEmpty },
+            )
+        }
+
+    private val password: InputProjector = model
+        .password
+        .toInputProjectorPrototype(
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Done,
+                capitalization = KeyboardCapitalization.None,
+                autoCorrectEnabled = false,
+            ),
+            onKeyboardAction = { model.signInIfAvailable() },
+            showClearButton = false,
+            outputTransformation = passwordMask,
+        )
+        .createInputProjector(
+            scope = scope,
+            title = dependencies.localization.password,
+            startAccessory = { SIcon(Drawable.Vector(Icons.Default.Password)) },
+        ) { _, error ->
+            error.fold(
+                ifEmpty = { dependencies.localization.passwordShouldNotBeEmpty },
+            )
         }
 
     @Composable
@@ -81,79 +117,40 @@ class LogoutedProjector(
         contentPadding: PaddingValues,
     ) {
         val localization = dependencies.localization
-        var login by rememberSaveable { mutableStateOf("") }
-        var password by rememberSaveable { mutableStateOf("") }
-        val credentials = remember(login, password) { credentialsOrNull(login, password) }
-        val signInOrElse by signIn.collectAsState()
         SScreen(
             contentPadding = contentPadding,
             title = { SText(localization.signInTitle) },
         ) {
-            SLazyTable(
-                orientation = Orientation.Vertical,
+            Box(
+                contentAlignment = Alignment.Center,
             ) {
-                cell(key = "login") {
-                    SPanel(
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        SText(localization.login)
-                        STextField(
-                            modifier = Modifier.fillMaxWidth(),
-                            value = login,
-                            onValueChanged = { newLogin ->
-                                login = newLogin
-                            },
+                SContentWithActions(
+                    modifier = Modifier.widthIn(
+                        max = 480.dp,
+                    ),
+                    content = {
+                        SLazyTable(
+                            orientation = Orientation.Vertical,
+                        ) {
+                            cell(key = "login") { login.Content() }
+                            cell(key = "password") { password.Content() }
+                        }
+                    },
+                    actions = {
+                        SButton(
+                            actionOrElseOrDisabled = model.signIn.collectAsState().value,
+                            titleOrIcon = TitleOrIcon.Both(
+                                title = localization.signIn,
+                                icon = Drawable.Vector(Icons.AutoMirrored.Filled.Login),
+                            ),
                         )
-                    }
-                }
-                cell(key = "password") {
-                    SPanel(
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        SText(localization.password)
-                        STextField(
-                            modifier = Modifier.fillMaxWidth(),
-                            value = password,
-                            onValueChanged = { newPassword ->
-                                password = newPassword
-                            },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            outputTransformation = passwordMask,
-                        )
-                    }
-                }
-                cell(key = "sign_in") {
-                    SButton(
-                        modifier = Modifier.fillMaxWidth(),
-                        actionOrElseOrDisabled = credentials?.let { validCredentials ->
-                            signInOrElse.map { _: Unit -> validCredentials }
-                        },
-                        titleOrIcon = TitleOrIcon.Title(localization.signIn),
-                    )
-                }
+                    },
+                )
             }
         }
     }
 
     private companion object {
-
-        fun credentialsOrNull(
-            login: String,
-            password: String,
-        ): Credentials? = Login
-            .createOrError(login)
-            .getOrNull()
-            ?.let { validLogin ->
-                Password
-                    .createOrError(password)
-                    .getOrNull()
-                    ?.let { validPassword ->
-                        Credentials(
-                            login = validLogin,
-                            password = validPassword,
-                        )
-                    }
-            }
 
         val passwordMask: OutputTransformation = OutputTransformation {
             replace(0, length, "•".repeat(length))

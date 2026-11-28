@@ -6,7 +6,6 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.websocket.WebSockets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -78,18 +77,16 @@ class UIServerTest {
         )
             .filterIsInstance<ConnectionState.Connected<RootState>>()
             .first()
-        connected.scope.async {
-            val phase = connected.root.phase.state
-            phase.value
-                .let { it as RootState.Phase.Unidentified }
-                .identify(installationId)
-            block(
-                phase
-                    .filterIsInstance<RootState.Phase.Identified>()
-                    .first()
-                    .state
-            )
-        }.await()
+        val phase = connected.root.phase.state
+        phase.value
+            .let { it as RootState.Phase.Unidentified }
+            .identify(installationId)
+        block(
+            phase
+                .filterIsInstance<RootState.Phase.Identified>()
+                .first()
+                .state
+        )
         scope.cancel()
     }
 

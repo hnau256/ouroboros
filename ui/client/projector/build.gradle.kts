@@ -9,6 +9,7 @@ kotlin {
             dependencies {
                 api(project(":ui:client:model"))
                 api(hnau.commons.app.projector)
+                api(libs.remotestate.utils.ui)
             }
         }
     }

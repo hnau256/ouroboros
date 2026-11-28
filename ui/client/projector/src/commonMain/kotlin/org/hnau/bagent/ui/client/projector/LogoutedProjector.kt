@@ -21,7 +21,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import org.hnau.bagent.ui.client.model.LogoutedModel
-import org.hnau.bagent.ui.client.utils.toBubble
 import org.hnau.bagent.ui.common.auth.fold
 import org.hnau.bagent.ui.common.fold
 import org.hnau.commons.app.projector.fractal.SButton
@@ -38,6 +37,7 @@ import org.hnau.commons.app.projector.utils.Drawable
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.remotestate.utils.ui.toBubble
 
 class LogoutedProjector(
     scope: CoroutineScope,
@@ -58,7 +58,7 @@ class LogoutedProjector(
             .errors
             .onEach { error ->
                 dependencies.bubblesShower.showBubble(
-                    error.toBubble(localization = dependencies.localization) { loginError ->
+                    error.toBubble(callErrorMessage = dependencies.localization.connectionError) { loginError ->
                         loginError.fold(
                             ifUnknownCredentials = { dependencies.localization.unknownCredentials },
                         )

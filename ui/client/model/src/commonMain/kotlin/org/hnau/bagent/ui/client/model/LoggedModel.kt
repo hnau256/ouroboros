@@ -5,8 +5,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
-import org.hnau.bagent.ui.client.model.utils.RemoteCallError
-import org.hnau.bagent.ui.client.model.utils.toRemoteCallResult
+import org.hnau.remotestate.utils.core.RemoteCallError
+import org.hnau.remotestate.utils.core.toRemoteCallResult
 import org.hnau.bagent.ui.common.LoggedState
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress

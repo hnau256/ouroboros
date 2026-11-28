@@ -1,13 +1,18 @@
 package org.hnau.bagent.ui.client.projector
 
 import androidx.compose.runtime.Immutable
+import org.hnau.remotestate.utils.ui.ConnectionStateLocalization
 
 @Immutable
 data class Localization(
     val appName: String = "BAgent",
     val connecting: String = "Подключение…",
-    val disconnected: String = "Нет связи с сервером",
-    val nextAttemptAt: String = "Повторная попытка в",
+    val connectionState: ConnectionStateLocalization = ConnectionStateLocalization(
+        connecting = connecting,
+        disconnected = "Нет связи с сервером",
+        nextAttemptIn = "Повторная попытка через",
+        reconnectNow = "Подключиться сейчас",
+    ),
     val signInTitle: String = "Вход",
     val login: String = "Логин",
     val password: String = "Пароль",

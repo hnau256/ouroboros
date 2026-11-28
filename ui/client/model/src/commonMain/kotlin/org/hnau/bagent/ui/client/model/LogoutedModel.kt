@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.serialization.Serializable
-import org.hnau.bagent.ui.client.model.utils.RemoteCallError
-import org.hnau.bagent.ui.client.model.utils.toRemoteCallResult
+import org.hnau.remotestate.utils.core.RemoteCallError
+import org.hnau.remotestate.utils.core.toRemoteCallResult
 import org.hnau.bagent.ui.common.LogoutedState
 import org.hnau.bagent.ui.common.auth.Credentials
 import org.hnau.bagent.ui.common.auth.Login

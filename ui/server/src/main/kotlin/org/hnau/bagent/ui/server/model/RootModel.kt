@@ -1,3 +1,7 @@
+@file:UseSerializers(
+    MutableStateFlowSerializer::class,
+)
+
 package org.hnau.bagent.ui.server.model
 
 import arrow.core.Either
@@ -6,9 +10,8 @@ import arrow.core.right
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.UseSerializers
 import org.hnau.bagent.db.InstallationIdHash
-import org.hnau.bagent.db.InstallationsStorage
 import org.hnau.bagent.db.UserStorage
 import org.hnau.bagent.db.UsersStorage
 import org.hnau.bagent.dto.user.UserId
@@ -19,15 +22,17 @@ import org.hnau.bagent.ui.common.RootState
 import org.hnau.bagent.ui.common.auth.Credentials
 import org.hnau.bagent.ui.server.auth.Authenticator
 import org.hnau.bagent.ui.server.auth.hash
+import org.hnau.bagent.ui.server.utils.SavedSkeletons
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.foldNullable
+import org.hnau.commons.kotlin.serialization.MutableStateFlowSerializer
 import org.hnau.remotestate.common.RemoteState
 import org.hnau.remotestate.common.toRemoteState
 
 class RootModel(
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val dependencies: Dependencies,
 ) {
 
@@ -36,7 +41,7 @@ class RootModel(
 
         val usersStorage: UsersStorage
 
-        val installationsStorage: InstallationsStorage
+        val skeletons: SavedSkeletons<InstallationIdHash, Skeleton>
 
         val authenticator: Authenticator
 
@@ -47,29 +52,26 @@ class RootModel(
 
     @Serializable
     data class Skeleton(
-        val userId: UserId? = null,
+        val userId: MutableStateFlow<UserId?> = MutableStateFlow(null),
     )
 
-    private class Installation(
-        val idHash: InstallationIdHash,
-        val skeleton: Skeleton,
-    )
-
-    private val installation: MutableStateFlow<Installation?> = MutableStateFlow(null)
+    private val skeleton: MutableStateFlow<Skeleton?> = MutableStateFlow(null)
 
     val state: RootState = RootState(
-        phase = installation
-            .mapState(scope) { installationOrNull -> installationOrNull?.idHash }
-            .mapWithScope(scope) { scope, idHashOrNull ->
-                idHashOrNull.foldNullable(
+        phase = skeleton
+            .mapWithScope(scope) { scope, skeletonOrNull ->
+                skeletonOrNull.foldNullable(
                     ifNull = {
                         RootState.Phase.Unidentified(
                             identify = ::identify,
                         )
                     },
-                    ifNotNull = {
+                    ifNotNull = { skeleton ->
                         RootState.Phase.Identified(
-                            state = identified(scope),
+                            state = identified(
+                                scope = scope,
+                                skeleton = skeleton,
+                            ),
                         )
                     },
                 )
@@ -79,12 +81,11 @@ class RootModel(
 
     private fun identified(
         scope: CoroutineScope,
-    ): RemoteState<Either<LogoutedState, LoggedState>> = installation
-        .mapState(scope) { installationOrNull ->
-            installationOrNull
-                ?.skeleton
-                ?.userId
-                ?.let(dependencies.usersStorage::findUser)
+        skeleton: Skeleton,
+    ): RemoteState<Either<LogoutedState, LoggedState>> = skeleton
+        .userId
+        .mapState(scope) { userIdOrNull ->
+            userIdOrNull?.let(dependencies.usersStorage::findUser)
         }
         .mapWithScope(scope) { scope, userStorageOrNull ->
             userStorageOrNull.foldNullable(
@@ -109,61 +110,30 @@ class RootModel(
     private suspend fun identify(
         installationId: InstallationId,
     ) {
-        val idHash = installationId.hash()
-        val skeleton = dependencies
-            .installationsStorage
-            .find(idHash)
-            ?.let { json -> runCatching { skeletonJson.decodeFromString(Skeleton.serializer(), json) }.getOrNull() }
-            ?: Skeleton()
-        save(
-            Installation(
-                idHash = idHash,
-                skeleton = skeleton,
-            )
+        skeleton.value = dependencies.skeletons.acquire(
+            key = installationId.hash(),
+            connectionScope = scope,
         )
     }
 
     private suspend fun login(
         credentials: Credentials,
-    ): Either<LogoutedState.LoginError, Unit> {
-        val current = installation.value ?: return LogoutedState.LoginError.UnknownCredentials.left()
-        val userId = dependencies
-            .authenticator
-            .authenticate(credentials)
-            ?: return LogoutedState.LoginError.UnknownCredentials.left()
-        save(
-            Installation(
-                idHash = current.idHash,
-                skeleton = current.skeleton.copy(userId = userId),
-            )
-        )
-        return Unit.right()
-    }
-
-    private suspend fun logout() {
-        val current = installation.value ?: return
-        save(
-            Installation(
-                idHash = current.idHash,
-                skeleton = current.skeleton.copy(userId = null),
-            )
-        )
-    }
-
-    private suspend fun save(
-        newInstallation: Installation,
-    ) {
-        dependencies.installationsStorage.save(
-            idHash = newInstallation.idHash,
-            skeleton = skeletonJson.encodeToString(Skeleton.serializer(), newInstallation.skeleton),
-        )
-        installation.value = newInstallation
-    }
-
-    private companion object {
-
-        val skeletonJson: Json = Json {
-            ignoreUnknownKeys = true
+    ): Either<LogoutedState.LoginError, Unit> = skeleton
+        .value
+        ?.let { currentSkeleton ->
+            dependencies
+                .authenticator
+                .authenticate(credentials)
+                ?.let { userId ->
+                    currentSkeleton.userId.value = userId
+                }
         }
+        .foldNullable(
+            ifNull = { LogoutedState.LoginError.UnknownCredentials.left() },
+            ifNotNull = { Unit.right() },
+        )
+
+    private fun logout() {
+        skeleton.value?.userId?.value = null
     }
 }

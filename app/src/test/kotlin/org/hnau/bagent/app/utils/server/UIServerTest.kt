@@ -7,6 +7,7 @@ import io.ktor.client.plugins.websocket.WebSockets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -133,7 +134,7 @@ class UIServerTest {
                     assertEquals(Unit.right(), logouted.login(credentials("test", "secret")))
                     first.state.first { it.isRight() }
                 }
-                firstServer.cancel()
+                firstServer.cancelAndJoin()
 
                 val port = startServer(Job(job))
 

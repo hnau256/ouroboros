@@ -6,10 +6,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import org.hnau.bagent.db.PasswordCredentialsStorage
+import org.hnau.bagent.db.InstallationIdHash
 import org.hnau.bagent.db.InstallationsStorage
 import org.hnau.bagent.ui.server.auth.Authenticator
 import org.hnau.bagent.ui.server.bAgentModule
 import org.hnau.bagent.ui.server.model.RootModel
+import org.hnau.bagent.ui.server.utils.SavedSkeletons
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
 @Pipe
@@ -26,7 +28,7 @@ interface HandleUIServerDependencies {
     ): Authenticator.Dependencies
 
     fun root(
-        installationsStorage: InstallationsStorage,
+        skeletons: SavedSkeletons<InstallationIdHash, RootModel.Skeleton>,
         authenticator: Authenticator,
     ): RootModel.Dependencies
 }
@@ -36,9 +38,23 @@ suspend fun handleUIServer(
     dependencies: HandleUIServerDependencies,
 ) {
 
+    val installationsStorage = InstallationsStorage.create(
+        dependencies = dependencies.installationsStorage(),
+    )
+
     val rootDependencies = dependencies.root(
-        installationsStorage = InstallationsStorage.create(
-            dependencies = dependencies.installationsStorage(),
+        skeletons = SavedSkeletons(
+            scope = scope,
+            serializer = RootModel.Skeleton.serializer(),
+            createDefault = { RootModel.Skeleton() },
+            load = installationsStorage::find,
+            save = { idHash, json ->
+                installationsStorage.save(
+                    idHash = idHash,
+                    skeleton = json,
+                )
+            },
+            onError = Throwable::printStackTrace,
         ),
         authenticator = Authenticator(
             dependencies = dependencies.authenticator(

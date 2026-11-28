@@ -6,8 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.map
 import org.hnau.bagent.ui.client.model.LoggedModel
 import org.hnau.commons.app.projector.fractal.SButton
 import org.hnau.commons.app.projector.fractal.SScreen
@@ -15,6 +14,7 @@ import org.hnau.commons.app.projector.fractal.SText
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
 import org.hnau.commons.app.projector.fractal.table.lazy.cell
 import org.hnau.commons.app.projector.uikit.bubble.BubblesShower
+import org.hnau.commons.app.projector.uikit.bubble.showBubbles
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.gen.pipe.annotations.Pipe
@@ -35,14 +35,14 @@ class LoggedProjector(
     }
 
     init {
-        model
-            .errors
-            .onEach { error ->
-                dependencies.bubblesShower.showBubble(
-                    error.toBubble(callErrorMessage = dependencies.localization.connectionError),
-                )
-            }
-            .launchIn(scope)
+        dependencies.bubblesShower.showBubbles(
+            scope = scope,
+            bubbles = model
+                .errors
+                .map { error ->
+                    error.toBubble(callErrorMessage = dependencies.localization.connectionError)
+                },
+        )
     }
 
     @Composable

@@ -21,8 +21,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.map
 import org.hnau.bagent.ui.client.model.LogoutedModel
 import org.hnau.bagent.ui.common.auth.fold
 import org.hnau.bagent.ui.common.fold
@@ -38,6 +37,7 @@ import org.hnau.commons.app.projector.fractal.input.type.toInputProjectorPrototy
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
 import org.hnau.commons.app.projector.fractal.table.lazy.cell
 import org.hnau.commons.app.projector.uikit.bubble.BubblesShower
+import org.hnau.commons.app.projector.uikit.bubble.showBubbles
 import org.hnau.commons.app.projector.utils.Drawable
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
@@ -60,18 +60,18 @@ class LogoutedProjector(
     }
 
     init {
-        model
-            .errors
-            .onEach { error ->
-                dependencies.bubblesShower.showBubble(
+        dependencies.bubblesShower.showBubbles(
+            scope = scope,
+            bubbles = model
+                .errors
+                .map { error ->
                     error.toBubble(callErrorMessage = dependencies.localization.connectionError) { loginError ->
                         loginError.fold(
                             ifUnknownCredentials = { dependencies.localization.unknownCredentials },
                         )
-                    },
-                )
-            }
-            .launchIn(scope)
+                    }
+                },
+        )
     }
 
     private val login: InputProjector = model

@@ -1,7 +1,9 @@
 package org.hnau.bagent.ui.client.projector
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.OutputTransformation
@@ -10,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,10 +27,12 @@ import org.hnau.bagent.ui.client.model.LogoutedModel
 import org.hnau.bagent.ui.common.auth.fold
 import org.hnau.bagent.ui.common.fold
 import org.hnau.commons.app.projector.fractal.SButton
-import org.hnau.commons.app.projector.fractal.SContentWithActions
+import org.hnau.commons.app.projector.fractal.context.LocalFContext
+import org.hnau.commons.app.projector.fractal.context.color
+import org.hnau.commons.app.projector.fractal.distance.LocalDistance
+import org.hnau.commons.app.projector.fractal.padding.LocalContentPadding
+import org.hnau.commons.app.projector.fractal.size.units
 import org.hnau.commons.app.projector.fractal.SIcon
-import org.hnau.commons.app.projector.fractal.SScreen
-import org.hnau.commons.app.projector.fractal.SText
 import org.hnau.commons.app.projector.fractal.input.InputProjector
 import org.hnau.commons.app.projector.fractal.input.type.toInputProjectorPrototype
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
@@ -36,6 +41,7 @@ import org.hnau.commons.app.projector.uikit.bubble.BubblesShower
 import org.hnau.commons.app.projector.utils.Drawable
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
+import org.hnau.commons.app.projector.utils.plus
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.remotestate.utils.ui.toBubble
 
@@ -117,26 +123,22 @@ class LogoutedProjector(
         contentPadding: PaddingValues,
     ) {
         val localization = dependencies.localization
-        SScreen(
-            contentPadding = contentPadding,
-            title = { SText(localization.signInTitle) },
+        CompositionLocalProvider(
+            LocalContentPadding provides contentPadding + LocalDistance.current.units.paddingValues.vertical.medium,
         ) {
             Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(LocalFContext.current.color),
                 contentAlignment = Alignment.Center,
             ) {
-                SContentWithActions(
-                    modifier = Modifier.widthIn(
-                        max = 480.dp,
-                    ),
-                    content = {
-                        SLazyTable(
-                            orientation = Orientation.Vertical,
-                        ) {
-                            cell(key = "login") { login.Content() }
-                            cell(key = "password") { password.Content() }
-                        }
-                    },
-                    actions = {
+                SLazyTable(
+                    orientation = Orientation.Vertical,
+                    modifier = Modifier.widthIn(max = 400.dp),
+                ) {
+                    cell(key = "login") { login.Content() }
+                    cell(key = "password") { password.Content() }
+                    cell(key = "sign_in") {
                         SButton(
                             actionOrElseOrDisabled = model.signIn.collectAsState().value,
                             titleOrIcon = TitleOrIcon.Both(
@@ -144,8 +146,8 @@ class LogoutedProjector(
                                 icon = Drawable.Vector(Icons.AutoMirrored.Filled.Login),
                             ),
                         )
-                    },
-                )
+                    }
+                }
             }
         }
     }

@@ -13,7 +13,6 @@ data class Localization(
         nextAttemptIn = "Повторная попытка через",
         reconnectNow = "Подключиться сейчас",
     ),
-    val signInTitle: String = "Вход",
     val login: String = "Логин",
     val password: String = "Пароль",
     val loginShouldNotBeEmpty: String = "Введите логин",

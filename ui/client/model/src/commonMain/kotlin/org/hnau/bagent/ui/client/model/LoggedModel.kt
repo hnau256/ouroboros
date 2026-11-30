@@ -1,33 +1,40 @@
 package org.hnau.bagent.ui.client.model
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
-import org.hnau.remotestate.utils.core.RemoteCallError
-import org.hnau.remotestate.utils.core.toRemoteCallResult
 import org.hnau.bagent.ui.common.LoggedState
+import org.hnau.commons.app.model.messages.SharedMessagesHolder
+import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
 import org.hnau.remotestate.client.invokeCatching
+import org.hnau.remotestate.common.CallError
 
 class LoggedModel(
     scope: CoroutineScope,
     private val state: LoggedState,
 ) {
 
-    private val errorsChannel: Channel<RemoteCallError<Nothing>> = Channel(Channel.UNLIMITED)
+    @Fold
+    sealed interface Message {
 
-    val errors: Flow<RemoteCallError<Nothing>> = errorsChannel.receiveAsFlow()
+        data class CallFailed(
+            val error: CallError,
+        ) : Message
+    }
+
+    private val messagesHolder: SharedMessagesHolder<Message> = SharedMessagesHolder()
+
+    val messages: Flow<Message>
+        get() = messagesHolder.messages
 
     val logout: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>> =
         actionOrInProgressIfExecuting(scope) {
             state
                 .logout
                 .invokeCatching()
-                .toRemoteCallResult()
-                .onLeft(errorsChannel::trySend)
+                .onLeft { error -> messagesHolder.sendMessage(Message.CallFailed(error)) }
         }
 }

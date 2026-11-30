@@ -10,7 +10,6 @@ kotlin {
             dependencies {
                 api(project(":ui:common"))
                 api(libs.remotestate.client)
-                api(libs.remotestate.utils.core)
                 api(hnau.commons.app.model)
             }
         }

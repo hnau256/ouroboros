@@ -11,7 +11,6 @@ bcrypt = "0.10.2"
 remotestate-common = { module = "org.hnau.remotestate:remotestate-common", version.ref = "remotestate" }
 remotestate-client = { module = "org.hnau.remotestate:remotestate-client", version.ref = "remotestate" }
 remotestate-server = { module = "org.hnau.remotestate:remotestate-server", version.ref = "remotestate" }
-remotestate-utils-core = { module = "org.hnau.remotestate:remotestate-utils-core", version.ref = "remotestate" }
 remotestate-utils-ui = { module = "org.hnau.remotestate:remotestate-utils-ui", version.ref = "remotestate" }
 koog-agents = { module = "ai.koog:koog-agents", version.ref = "koog" }
 koog-deepseek-client = { module = "ai.koog:prompt-executor-deepseek-client", version.ref = "koog-deepseek" }

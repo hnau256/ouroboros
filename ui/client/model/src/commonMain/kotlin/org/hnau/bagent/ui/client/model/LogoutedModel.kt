@@ -2,13 +2,9 @@ package org.hnau.bagent.ui.client.model
 
 import arrow.core.None
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.serialization.Serializable
-import org.hnau.remotestate.utils.core.RemoteCallError
-import org.hnau.remotestate.utils.core.toRemoteCallResult
 import org.hnau.bagent.ui.common.LogoutedState
 import org.hnau.bagent.ui.common.auth.Credentials
 import org.hnau.bagent.ui.common.auth.Login
@@ -20,6 +16,8 @@ import org.hnau.commons.app.model.input.factory.InputModelFactory
 import org.hnau.commons.app.model.input.factory.createModel
 import org.hnau.commons.app.model.input.factory.toInputModelFactory
 import org.hnau.commons.app.model.input.parser.ParsingMapper
+import org.hnau.commons.app.model.messages.SharedMessagesHolder
+import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.flow.state.combineState
@@ -27,8 +25,8 @@ import org.hnau.commons.kotlin.coroutines.fold
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.coroutines.map
 import org.hnau.commons.kotlin.coroutines.operationOrInProgressIfExecuting
-import org.hnau.commons.kotlin.it
 import org.hnau.remotestate.client.invokeCatching
+import org.hnau.remotestate.common.CallError
 
 class LogoutedModel(
     scope: CoroutineScope,
@@ -59,9 +57,22 @@ class LogoutedModel(
             ),
         )
 
-    private val errorsChannel: Channel<RemoteCallError<LogoutedState.LoginError>> = Channel(Channel.UNLIMITED)
+    @Fold
+    sealed interface Message {
 
-    val errors: Flow<RemoteCallError<LogoutedState.LoginError>> = errorsChannel.receiveAsFlow()
+        data class CallFailed(
+            val error: CallError,
+        ) : Message
+
+        data class LoginFailed(
+            val error: LogoutedState.LoginError,
+        ) : Message
+    }
+
+    private val messagesHolder: SharedMessagesHolder<Message> = SharedMessagesHolder()
+
+    val messages: Flow<Message>
+        get() = messagesHolder.messages
 
     private val credentials: StateFlow<Credentials?> = combineState(
         scope = scope,
@@ -83,8 +94,11 @@ class LogoutedModel(
             state
                 .login
                 .invokeCatching(credentials)
-                .toRemoteCallResult(::it)
-                .onLeft(errorsChannel::trySend)
+                .fold(
+                    ifLeft = Message::CallFailed,
+                    ifRight = { result -> result.leftOrNull()?.let(Message::LoginFailed) },
+                )
+                ?.let(messagesHolder::sendMessage)
         }
 
     val signIn: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>?> = combineState(

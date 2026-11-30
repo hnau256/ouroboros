@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
 import org.hnau.bagent.ui.client.model.LogoutedModel
+import org.hnau.bagent.ui.client.model.fold
 import org.hnau.bagent.ui.common.auth.fold
 import org.hnau.bagent.ui.common.fold
 import org.hnau.commons.app.projector.fractal.SButton
@@ -36,6 +37,7 @@ import org.hnau.commons.app.projector.fractal.input.InputProjector
 import org.hnau.commons.app.projector.fractal.input.type.toInputProjectorPrototype
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
 import org.hnau.commons.app.projector.fractal.table.lazy.cell
+import org.hnau.commons.app.projector.uikit.bubble.Bubble
 import org.hnau.commons.app.projector.uikit.bubble.BubblesShower
 import org.hnau.commons.app.projector.uikit.bubble.showBubbles
 import org.hnau.commons.app.projector.utils.Drawable
@@ -43,7 +45,6 @@ import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.app.projector.utils.plus
 import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.remotestate.utils.ui.toBubble
 
 class LogoutedProjector(
     scope: CoroutineScope,
@@ -63,13 +64,18 @@ class LogoutedProjector(
         dependencies.bubblesShower.showBubbles(
             scope = scope,
             bubbles = model
-                .errors
-                .map { error ->
-                    error.toBubble(callErrorMessage = dependencies.localization.connectionError) { loginError ->
-                        loginError.fold(
-                            ifUnknownCredentials = { dependencies.localization.unknownCredentials },
+                .messages
+                .map { message ->
+                    message
+                        .fold(
+                            ifCallFailed = { dependencies.localization.connectionError },
+                            ifLoginFailed = { loginError ->
+                                loginError.fold(
+                                    ifUnknownCredentials = { dependencies.localization.unknownCredentials },
+                                )
+                            },
                         )
-                    }
+                        .let(::Bubble)
                 },
         )
     }

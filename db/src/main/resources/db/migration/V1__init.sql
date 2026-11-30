@@ -32,8 +32,10 @@ CREATE TABLE password_credentials (
         FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
 );
 
-CREATE TABLE installations (
+CREATE TABLE sessions (
     id_hash    TEXT NOT NULL PRIMARY KEY,
-    skeleton   TEXT NOT NULL,
-    updated_at INTEGER NOT NULL
+    user_id    TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    CONSTRAINT sessions_user_id_fk
+        FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
 );

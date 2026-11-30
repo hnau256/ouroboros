@@ -115,7 +115,7 @@ class UIServerTest {
                         dependencies = HandleUIServerDependenciesImpl(
                             uiServerPort = serverPort,
                             dbAccessor = dbAccessor,
-                            installationLifetime = 30.days,
+                            sessionLifetime = 30.days,
                             usersStorage = usersStorage,
                         ),
                     )

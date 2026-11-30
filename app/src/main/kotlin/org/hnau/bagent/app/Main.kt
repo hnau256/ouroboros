@@ -12,7 +12,7 @@ fun main(): Unit = runBlocking {
         dependencies = AppDependencies.impl(
             dbFile = File("db.sqlite"), //TODO
             strings = Strings(),
-            installationLifetime = 30.days,
+            sessionLifetime = 30.days,
             uiServerPort = 42759,
         )
     )

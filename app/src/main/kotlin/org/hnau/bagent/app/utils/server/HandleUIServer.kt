@@ -6,12 +6,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import org.hnau.bagent.db.PasswordCredentialsStorage
-import org.hnau.bagent.db.InstallationIdHash
-import org.hnau.bagent.db.InstallationsStorage
+import org.hnau.bagent.db.SessionsStorage
 import org.hnau.bagent.ui.server.auth.Authenticator
 import org.hnau.bagent.ui.server.bAgentModule
 import org.hnau.bagent.ui.server.model.RootModel
-import org.hnau.bagent.ui.server.utils.SavedSkeletons
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
 @Pipe
@@ -19,7 +17,7 @@ interface HandleUIServerDependencies {
 
     val uiServerPort: Int
 
-    fun installationsStorage(): InstallationsStorage.Dependencies
+    fun sessionsStorage(): SessionsStorage.Dependencies
 
     fun passwordCredentialsStorage(): PasswordCredentialsStorage.Dependencies
 
@@ -28,7 +26,7 @@ interface HandleUIServerDependencies {
     ): Authenticator.Dependencies
 
     fun root(
-        skeletons: SavedSkeletons<InstallationIdHash, RootModel.Skeleton>,
+        sessionsStorage: SessionsStorage,
         authenticator: Authenticator,
     ): RootModel.Dependencies
 }
@@ -38,23 +36,9 @@ suspend fun handleUIServer(
     dependencies: HandleUIServerDependencies,
 ) {
 
-    val installationsStorage = InstallationsStorage.create(
-        dependencies = dependencies.installationsStorage(),
-    )
-
     val rootDependencies = dependencies.root(
-        skeletons = SavedSkeletons(
-            scope = scope,
-            serializer = RootModel.Skeleton.serializer(),
-            createDefault = { RootModel.Skeleton() },
-            load = installationsStorage::find,
-            save = { idHash, json ->
-                installationsStorage.save(
-                    idHash = idHash,
-                    skeleton = json,
-                )
-            },
-            onError = Throwable::printStackTrace,
+        sessionsStorage = SessionsStorage.create(
+            dependencies = dependencies.sessionsStorage(),
         ),
         authenticator = Authenticator(
             dependencies = dependencies.authenticator(

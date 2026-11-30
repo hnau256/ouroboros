@@ -1,4 +1,4 @@
-package org.hnau.bagent.ui.server.model
+package org.hnau.bagent.ui.server.presenter
 
 import arrow.core.nonEmptyListOf
 import kotlinx.coroutines.CoroutineScope
@@ -24,7 +24,7 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.remotestate.common.toRemoteMap
 import org.hnau.remotestate.common.toRemoteState
 
-class TasksModel(
+class TasksPresenter(
     scope: CoroutineScope,
     private val tasksStorage: TasksStorage,
 ) {
@@ -50,7 +50,7 @@ class TasksModel(
             ) { scope, task ->
                 KeyValue(
                     key = task.taskId,
-                    value = TaskModel(
+                    value = TaskPresenter(
                         scope = scope,
                         task = task,
                     ).state,

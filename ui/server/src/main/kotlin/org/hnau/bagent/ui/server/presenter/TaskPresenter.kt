@@ -1,4 +1,4 @@
-package org.hnau.bagent.ui.server.model
+package org.hnau.bagent.ui.server.presenter
 
 import arrow.core.None
 import arrow.core.Option
@@ -20,7 +20,7 @@ import org.hnau.commons.kotlin.coroutines.flow.state.stick
 import org.hnau.remotestate.common.toRemoteState
 import org.hnau.bagent.ui.common.TaskState as UITaskState
 
-class TaskModel(
+class TaskPresenter(
     scope: CoroutineScope,
     private val task: TaskStorage,
 ) {

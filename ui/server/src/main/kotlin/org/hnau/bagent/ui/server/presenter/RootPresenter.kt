@@ -1,4 +1,4 @@
-package org.hnau.bagent.ui.server.model
+package org.hnau.bagent.ui.server.presenter
 
 import arrow.core.Either
 import arrow.core.left
@@ -23,7 +23,7 @@ import org.hnau.commons.kotlin.foldNullable
 import org.hnau.remotestate.common.RemoteState
 import org.hnau.remotestate.common.toRemoteState
 
-class RootModel(
+class RootPresenter(
     scope: CoroutineScope,
     private val dependencies: Dependencies,
 ) {
@@ -39,7 +39,7 @@ class RootModel(
 
         fun logged(
             userStorage: UserStorage,
-        ): LoggedModel.Dependencies
+        ): LoggedPresenter.Dependencies
     }
 
     private val idHash: MutableStateFlow<InstallationIdHash?> = MutableStateFlow(null)
@@ -79,7 +79,7 @@ class RootModel(
         .mapWithScope(scope) { scope, userStorageOrNull ->
             userStorageOrNull.foldNullable(
                 ifNull = {
-                    LogoutedModel(
+                    LogoutedPresenter(
                         login = { credentials ->
                             login(
                                 idHash = idHash,
@@ -89,7 +89,7 @@ class RootModel(
                     ).state.left()
                 },
                 ifNotNull = { userStorage ->
-                    LoggedModel(
+                    LoggedPresenter(
                         scope = scope,
                         dependencies = dependencies.logged(
                             userStorage = userStorage,

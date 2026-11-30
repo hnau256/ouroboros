@@ -9,7 +9,7 @@ import org.hnau.bagent.db.PasswordCredentialsStorage
 import org.hnau.bagent.db.SessionsStorage
 import org.hnau.bagent.ui.server.auth.Authenticator
 import org.hnau.bagent.ui.server.bAgentModule
-import org.hnau.bagent.ui.server.model.RootModel
+import org.hnau.bagent.ui.server.presenter.RootPresenter
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
 @Pipe
@@ -28,7 +28,7 @@ interface HandleUIServerDependencies {
     fun root(
         sessionsStorage: SessionsStorage,
         authenticator: Authenticator,
-    ): RootModel.Dependencies
+    ): RootPresenter.Dependencies
 }
 
 suspend fun handleUIServer(

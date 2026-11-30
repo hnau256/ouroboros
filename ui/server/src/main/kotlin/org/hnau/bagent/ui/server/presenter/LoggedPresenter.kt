@@ -1,11 +1,11 @@
-package org.hnau.bagent.ui.server.model
+package org.hnau.bagent.ui.server.presenter
 
 import kotlinx.coroutines.CoroutineScope
 import org.hnau.bagent.db.UserStorage
 import org.hnau.bagent.ui.common.LoggedState
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
-class LoggedModel(
+class LoggedPresenter(
     scope: CoroutineScope,
     dependencies: Dependencies,
     logout: suspend () -> Unit,
@@ -19,7 +19,7 @@ class LoggedModel(
 
     val state: LoggedState = LoggedState(
         logout = { logout() },
-        tasks = TasksModel(
+        tasks = TasksPresenter(
             scope = scope,
             tasksStorage = dependencies.userStorage.tasks,
         ).state,

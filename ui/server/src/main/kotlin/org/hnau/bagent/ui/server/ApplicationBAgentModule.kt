@@ -5,11 +5,11 @@ import io.ktor.server.application.install
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import org.hnau.bagent.ui.common.RootState
-import org.hnau.bagent.ui.server.model.RootModel
+import org.hnau.bagent.ui.server.presenter.RootPresenter
 import org.hnau.remotestate.server.remoteState
 
 fun Application.bAgentModule(
-    dependencies: RootModel.Dependencies,
+    dependencies: RootPresenter.Dependencies,
     onError: (Throwable) -> Unit = {},
 ) {
     install(WebSockets)
@@ -19,7 +19,7 @@ fun Application.bAgentModule(
             serializer = RootState.serializer(),
             onError = onError,
         ) { scope ->
-            RootModel(
+            RootPresenter(
                 scope = scope,
                 dependencies = dependencies,
             ).state

@@ -1,5 +1,6 @@
 package org.hnau.bagent.dialog.impl
 
+import arrow.core.Either
 import arrow.core.NonEmptyList
 import arrow.core.toNonEmptyListOrNull
 import kotlinx.coroutines.CoroutineScope
@@ -29,14 +30,15 @@ import org.hnau.bagent.dialog.impl.utils.readActiveDialogs
 import org.hnau.bagent.dialog.impl.utils.readDialogMessages
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
 import org.hnau.bagent.dialog.impl.utils.setDialogTerminated
+import org.hnau.bagent.dialog.impl.utils.toToolsMap
 import org.hnau.commons.kotlin.KeyValue
 
 suspend fun <S> createDBDialogsProcessor(
     scope: CoroutineScope,
     dbAccessor: DBAccessor,
     stateSerializer: KSerializer<S>,
-    llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> NonEmptyList<LLMAnswerPart>,
-    getToolsForDialog: suspend (S) -> List<KeyValue<ToolId, DialogTool<S, *, *, *>>>,
+    llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<String, NonEmptyList<LLMAnswerPart>>,
+    getToolsForDialog: suspend (S) -> List<KeyValue<ToolId, DialogTool<S, *, *, *, *>>>,
     getIsDialogTerminatable: (S) -> Boolean,
 ): DialogsProcessor<S> {
     val processor = DBDialogsProcessor(
@@ -116,7 +118,7 @@ private class DBDialogsProcessor<S>(
         return id
     }
 
-    private fun launchLocked(
+    private suspend fun launchLocked(
         id: DialogId,
         state: S,
         messages: NonEmptyList<DBMessage>,
@@ -125,6 +127,7 @@ private class DBDialogsProcessor<S>(
             id = id,
             initialState = state,
             initialMessages = messages,
+            initialTools = dependencies.getToolsForDialog(state).toToolsMap(),
             dependencies = dependencies,
             terminateDialog = { terminate(id) },
         )

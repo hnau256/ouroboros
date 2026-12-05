@@ -1,8 +1,9 @@
 package org.hnau.bagent.dialog.impl
 
+import arrow.core.Either
 import arrow.core.NonEmptyList
+import arrow.core.getOrElse
 import arrow.core.nonEmptyListOf
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
@@ -30,19 +31,22 @@ import org.hnau.bagent.dialog.impl.utils.DBToolState
 import org.hnau.bagent.dialog.impl.utils.DialogJson
 import org.hnau.bagent.dialog.impl.utils.toDialogMessage
 import org.hnau.bagent.dialog.impl.utils.toLLMMessages
-import org.hnau.bagent.dialog.impl.utils.createInitialStateJson
+import org.hnau.bagent.dialog.impl.utils.toTools
+import org.hnau.bagent.dialog.impl.utils.toToolsMap
 import org.hnau.bagent.dialog.impl.utils.executeJson
+import org.hnau.bagent.dialog.impl.utils.start
 import org.hnau.bagent.dialog.impl.utils.reduceDialogState
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
 import org.hnau.bagent.dialog.impl.utils.toDescriptor
 import org.hnau.bagent.dialog.impl.utils.updateDialogState
 import org.hnau.commons.kotlin.KeyValue
-import org.hnau.commons.kotlin.coroutines.flow.state.mapState
+import org.hnau.commons.kotlin.coroutines.flow.state.combineState
 
 internal class DBDialog<S>(
     private val id: DialogId,
     initialState: S,
     initialMessages: NonEmptyList<DBMessage>,
+    initialTools: Map<ToolId, DialogTool<S, *, *, *, *>>,
     private val dependencies: Dependencies<S>,
     private val terminateDialog: suspend () -> Unit,
 ) : ActiveDialogProcessor<S> {
@@ -50,12 +54,15 @@ internal class DBDialog<S>(
     class Dependencies<S>(
         val dbAccessor: DBAccessor,
         val stateSerializer: KSerializer<S>,
-        val llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> NonEmptyList<LLMAnswerPart>,
-        val getToolsForDialog: suspend (S) -> List<KeyValue<ToolId, DialogTool<S, *, *, *>>>,
+        val llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<String, NonEmptyList<LLMAnswerPart>>,
+        val getToolsForDialog: suspend (S) -> List<KeyValue<ToolId, DialogTool<S, *, *, *, *>>>,
         val getIsDialogTerminatable: (S) -> Boolean,
     )
 
     private val writeMutex = Mutex()
+
+    private val tools: MutableStateFlow<Map<ToolId, DialogTool<S, *, *, *, *>>> =
+        MutableStateFlow(initialTools)
 
     private val messages: MutableStateFlow<List<DBMessage>> =
         MutableStateFlow(initialMessages)
@@ -83,8 +90,13 @@ internal class DBDialog<S>(
 
     override suspend fun getMessages(
         scope: CoroutineScope,
-    ): StateFlow<List<DialogMessage>> = messages.mapState(scope) { messages ->
-        messages.map(DBMessage::toDialogMessage)
+    ): StateFlow<List<DialogMessage>> = combineState(
+        scope = scope,
+        first = messages,
+        second = tools,
+    ) { messages, tools ->
+        val tools = tools.toTools()
+        messages.map { message -> message.toDialogMessage(tools) }
     }
 
     suspend fun run(): Nothing {
@@ -115,27 +127,26 @@ internal class DBDialog<S>(
         updateState { (dialogState, _) -> dialogState to phase }
     }
 
-    private suspend fun getTools(): Map<ToolId, DialogTool<S, *, *, *>> = dependencies
+    private suspend fun getTools(): Map<ToolId, DialogTool<S, *, *, *, *>> = dependencies
         .getToolsForDialog(state.value.first)
-        .associate { (toolId, tool) -> toolId to tool }
+        .toToolsMap()
+        .also { tools.value = it }
 
     private suspend fun askLLM() {
         setPhase(ActiveDialogProcessor.State.LLM)
         val tools = getTools()
-        val answer = try {
-            dependencies.llm(
-                messages.value.flatMap(DBMessage::toLLMMessages),
+        val answer = dependencies
+            .llm(
+                messages.value.flatMap { message -> message.toLLMMessages(tools.toTools()) },
                 tools.map { (toolId, dialogTool) -> dialogTool.tool.toDescriptor(toolId) },
             )
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (error: Exception) {
-            nonEmptyListOf(
-                LLMAnswerPart.Text(
-                    message = Message(error.message ?: error::class.simpleName.orEmpty()),
+            .getOrElse { error ->
+                nonEmptyListOf(
+                    LLMAnswerPart.Text(
+                        message = Message(error),
+                    )
                 )
-            )
-        }
+            }
         appendMessage(
             DBMessage.Assistant(
                 parts = answer.map { part -> part.toDBPart(tools) },
@@ -144,7 +155,7 @@ internal class DBDialog<S>(
     }
 
     private fun LLMAnswerPart.toDBPart(
-        tools: Map<ToolId, DialogTool<S, *, *, *>>,
+        tools: Map<ToolId, DialogTool<S, *, *, *, *>>,
     ): DBMessage.Assistant.Part = when (this) {
         is LLMAnswerPart.Text -> DBMessage.Assistant.Part.Text(
             message = message,
@@ -154,21 +165,17 @@ internal class DBDialog<S>(
             reasoning = reasoning,
         )
 
-        is LLMAnswerPart.ToolCall -> DBMessage.Assistant.Part.Tool(
-            callId = callId,
-            id = toolId,
-            arguments = arguments,
-            state = when (val tool = tools[toolId]) {
-                null -> errorResult("Unknown tool: ${toolId.id}")
-                else -> try {
-                    DBToolState.InProgress(
-                        state = tool.tool.createInitialStateJson(arguments),
-                    )
-                } catch (error: Exception) {
-                    errorResult("Invalid arguments: ${error.message}")
-                }
-            },
-        )
+        is LLMAnswerPart.ToolCall -> {
+            DBMessage.Assistant.Part.Tool(
+                callId = callId,
+                id = toolId,
+                arguments = arguments,
+                state = tools[toolId]
+                    ?.tool
+                    ?.start(arguments)
+                    ?: DBToolState.SystemError("Unknown tool: ${toolId.id}"),
+            )
+        }
     }
 
     private suspend fun executeTools(
@@ -190,28 +197,18 @@ internal class DBDialog<S>(
 
     private suspend fun executeTool(
         part: DBMessage.Assistant.Part.Tool,
-        tools: Map<ToolId, DialogTool<S, *, *, *>>,
+        tools: Map<ToolId, DialogTool<S, *, *, *, *>>,
     ) {
         val initialState = (part.state as DBToolState.InProgress).state
         val result = when (val tool = tools[part.id]?.tool) {
-            null -> errorResult("Unknown tool: ${part.id.id}")
-            else -> try {
-                DBToolState.Result(
-                    type = DBToolState.Result.Type.Success(
-                        result = tool.executeJson(
-                            arguments = part.arguments,
-                            initialState = initialState,
-                            onStateChanged = { newState ->
-                                updateToolState(part.callId, DBToolState.InProgress(newState), tools)
-                            },
-                        ),
-                    ),
-                )
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                errorResult(error.message ?: error::class.simpleName.orEmpty())
-            }
+            null -> DBToolState.SystemError("Unknown tool: ${part.id.id}")
+            else -> tool.executeJson(
+                arguments = part.arguments,
+                initialState = initialState,
+                onStateChanged = { newState ->
+                    updateToolState(part.callId, newState, tools)
+                },
+            )
         }
         updateToolState(part.callId, result, tools)
     }
@@ -264,7 +261,7 @@ internal class DBDialog<S>(
     private suspend fun updateToolState(
         callId: ToolCallId,
         toolState: DBToolState,
-        tools: Map<ToolId, DialogTool<S, *, *, *>>,
+        tools: Map<ToolId, DialogTool<S, *, *, *, *>>,
     ) {
         writeMutex.withLock {
             val current = messages.value
@@ -308,12 +305,12 @@ internal class DBDialog<S>(
 
     private fun DBMessage.Assistant.reduceDialogState(
         dialogState: S,
-        tools: Map<ToolId, DialogTool<S, *, *, *>>,
+        tools: Map<ToolId, DialogTool<S, *, *, *, *>>,
     ): Box<S> = Box(
         parts
             .filterIsInstance<DBMessage.Assistant.Part.Tool>()
             .fold(dialogState) { dialogState, part ->
-                val success = (part.state as? DBToolState.Result)?.type as? DBToolState.Result.Type.Success
+                val success = part.state as? DBToolState.Success
                 val tool = tools[part.id]
                 when {
                     success == null || tool == null -> dialogState
@@ -343,11 +340,3 @@ internal class DBDialog<S>(
 private fun DBMessage.Assistant.isAllToolsCompleted(): Boolean = parts
     .filterIsInstance<DBMessage.Assistant.Part.Tool>()
     .none { part -> part.state is DBToolState.InProgress }
-
-private fun errorResult(
-    error: String,
-): DBToolState.Result = DBToolState.Result(
-    type = DBToolState.Result.Type.Error(
-        error = error,
-    ),
-)

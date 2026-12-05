@@ -15,6 +15,7 @@ import org.hnau.bagent.dialog.api.message.RequestMessage
 import org.hnau.bagent.dialog.api.tool.ToolCallId
 import org.hnau.bagent.dialog.api.tool.ToolId
 import org.hnau.bagent.dialog.api.tool.ToolState
+import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.gen.fold.annotations.Fold
 
 @Fold
@@ -54,6 +55,7 @@ sealed interface DialogMessage {
             data class Tool(
                 val callId: ToolCallId,
                 val id: ToolId,
+                val arguments: MarkDown,
                 val state: ToolState,
             ) : Part
         }

@@ -15,8 +15,11 @@ import org.hnau.bagent.dialog.api.llm.LLMMessage
 import org.hnau.bagent.dialog.api.message.Message
 import org.hnau.bagent.dialog.api.message.ReasoningInfo
 import org.hnau.bagent.dialog.api.message.RequestMessage
+import org.hnau.bagent.dialog.api.tool.Tool
 import org.hnau.bagent.dialog.api.tool.ToolCallId
 import org.hnau.bagent.dialog.api.tool.ToolId
+import org.hnau.bagent.dialog.api.tool.ToolState
+import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.gen.fold.annotations.Fold
 
 @Fold
@@ -63,7 +66,9 @@ sealed interface DBMessage {
     }
 }
 
-internal fun DBMessage.toDialogMessage(): DialogMessage = when (this) {
+internal fun DBMessage.toDialogMessage(
+    tools: Map<ToolId, Tool<*, *, *, *>>,
+): DialogMessage = when (this) {
     is DBMessage.Request -> DialogMessage.Request(
         message = message,
     )
@@ -79,17 +84,25 @@ internal fun DBMessage.toDialogMessage(): DialogMessage = when (this) {
                     reasoning = part.reasoning,
                 )
 
-                is DBMessage.Assistant.Part.Tool -> DialogMessage.Assistant.Part.Tool(
-                    callId = part.callId,
-                    id = part.id,
-                    state = part.state.toToolState(),
-                )
+                is DBMessage.Assistant.Part.Tool -> {
+                    val tool = tools[part.id]
+                    DialogMessage.Assistant.Part.Tool(
+                        callId = part.callId,
+                        id = part.id,
+                        arguments = tool
+                            ?.describeArgumentsJson(part.arguments)
+                            ?: jsonBlock(part.arguments),
+                        state = part.state.toToolState(tool),
+                    )
+                }
             }
         },
     )
 }
 
-internal fun DBMessage.toLLMMessages(): List<LLMMessage> = when (this) {
+internal fun DBMessage.toLLMMessages(
+    tools: Map<ToolId, Tool<*, *, *, *>>,
+): List<LLMMessage> = when (this) {
     is DBMessage.Request -> listOf(
         LLMMessage.Request(
             message = message,
@@ -119,7 +132,7 @@ internal fun DBMessage.toLLMMessages(): List<LLMMessage> = when (this) {
         val results = parts
             .filterIsInstance<DBMessage.Assistant.Part.Tool>()
             .mapNotNull { part ->
-                part.state.toLLMToolResult()?.let { result ->
+                part.state.toLLMToolResult(tools[part.id])?.let { result ->
                     LLMMessage.ToolResult(
                         callId = part.callId,
                         result = result,
@@ -128,4 +141,39 @@ internal fun DBMessage.toLLMMessages(): List<LLMMessage> = when (this) {
             }
         listOf(assistant) + results
     }
+}
+
+private fun DBToolState.toToolState(
+    tool: Tool<*, *, *, *>?,
+): ToolState {
+    val description = tool?.describeStateJson(this) ?: describeWithoutTool()
+    return when (this) {
+        is DBToolState.InProgress -> ToolState.InProgress(description)
+        is DBToolState.Success -> ToolState.Success(description)
+        is DBToolState.Error, is DBToolState.SystemError -> ToolState.Error(description)
+    }
+}
+
+private fun DBToolState.describeWithoutTool(): MarkDown = when (this) {
+    is DBToolState.InProgress -> jsonBlock(state.toString())
+    is DBToolState.Success -> jsonBlock(result.toString())
+    is DBToolState.Error -> jsonBlock(error.toString())
+    is DBToolState.SystemError -> MarkDown(message)
+}
+
+private fun DBToolState.toLLMToolResult(
+    tool: Tool<*, *, *, *>?,
+): LLMMessage.ToolResult.Result? = when (this) {
+    is DBToolState.InProgress -> null
+    is DBToolState.Success -> LLMMessage.ToolResult.Result.Success(
+        output = result.toString(),
+    )
+
+    is DBToolState.Error -> LLMMessage.ToolResult.Result.Error(
+        error = tool?.errorToLLMJson(error) ?: error.toString(),
+    )
+
+    is DBToolState.SystemError -> LLMMessage.ToolResult.Result.Error(
+        error = message,
+    )
 }

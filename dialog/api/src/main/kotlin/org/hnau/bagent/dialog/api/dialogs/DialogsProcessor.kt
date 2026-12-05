@@ -11,7 +11,7 @@ interface DialogsProcessor<S> {
 
     val dialogs: StateFlow<List<KeyValue<DialogId, ActiveDialogProcessor<S>>>>
 
-    fun startNewDialog(
+    suspend fun startNewDialog(
         initialState: S,
         initialMessages: NonEmptyList<RequestMessage>,
     ): DialogId

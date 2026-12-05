@@ -7,9 +7,9 @@ data class Tool<I, S, O>(
     val description: String,
     val arguments: Arguments<I>,
     val stateSerializer: KSerializer<S>,
-    val createInitialState: (I) -> S,
+    val createInitialState: () -> S,
     val resultSerializer: KSerializer<O>,
-    val execute: suspend (state: MutableStateFlow<S>) -> O,
+    val execute: suspend (arguments: I, state: MutableStateFlow<S>) -> O,
 ) {
 
     sealed interface Arguments<T> {

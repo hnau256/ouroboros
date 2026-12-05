@@ -39,3 +39,18 @@ CREATE TABLE sessions (
     CONSTRAINT sessions_user_id_fk
         FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
 );
+
+CREATE TABLE dialogs (
+    id            TEXT NOT NULL PRIMARY KEY,
+    state         TEXT NOT NULL,
+    is_terminated INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE dialog_messages (
+    dialog_id     TEXT NOT NULL,
+    message_index INTEGER NOT NULL,
+    message       TEXT NOT NULL,
+    PRIMARY KEY (dialog_id, message_index),
+    CONSTRAINT dialog_messages_dialog_id_fk
+        FOREIGN KEY (dialog_id) REFERENCES dialogs (id) ON DELETE CASCADE
+);

@@ -2,7 +2,7 @@ package org.hnau.bagent.db.utils
 
 import java.sql.Connection
 
-internal inline fun <T> Connection.inTransaction(
+inline fun <T> Connection.inTransaction(
     block: Connection.() -> T,
 ): T {
     val previousAutoCommit = autoCommit

@@ -26,7 +26,7 @@ interface ActiveDialogProcessor<S> {
         }
     }
 
-    val terminate: (suspend () -> Unit)?
+    val terminate: StateFlow<(suspend () -> Unit)?>
 
     val state: StateFlow<Pair<S, State<S>>>
 

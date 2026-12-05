@@ -12,6 +12,7 @@ import kotlinx.serialization.UseSerializers
 import org.hnau.bagent.dialog.api.message.Message
 import org.hnau.bagent.dialog.api.message.ReasoningInfo
 import org.hnau.bagent.dialog.api.message.RequestMessage
+import org.hnau.bagent.dialog.api.tool.ToolCallId
 import org.hnau.bagent.dialog.api.tool.ToolId
 import org.hnau.bagent.dialog.api.tool.ToolState
 import org.hnau.commons.gen.fold.annotations.Fold
@@ -51,6 +52,7 @@ sealed interface DialogMessage {
             @Serializable
             @SerialName("tool")
             data class Tool(
+                val callId: ToolCallId,
                 val id: ToolId,
                 val state: ToolState,
             ) : Part

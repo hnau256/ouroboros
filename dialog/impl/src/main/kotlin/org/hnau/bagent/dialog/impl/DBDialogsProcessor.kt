@@ -31,13 +31,14 @@ import org.hnau.bagent.dialog.impl.utils.readDialogMessages
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
 import org.hnau.bagent.dialog.impl.utils.setDialogTerminated
 import org.hnau.bagent.dialog.impl.utils.toToolsMap
+import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.KeyValue
 
 suspend fun <S> createDBDialogsProcessor(
     scope: CoroutineScope,
     dbAccessor: DBAccessor,
     stateSerializer: KSerializer<S>,
-    llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<String, NonEmptyList<LLMAnswerPart>>,
+    llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
     getToolsForDialog: suspend (S) -> List<KeyValue<ToolId, DialogTool<S, *, *, *, *>>>,
     getIsDialogTerminatable: (S) -> Boolean,
 ): DialogsProcessor<S> {

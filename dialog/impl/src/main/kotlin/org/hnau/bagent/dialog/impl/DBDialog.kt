@@ -2,8 +2,6 @@ package org.hnau.bagent.dialog.impl
 
 import arrow.core.Either
 import arrow.core.NonEmptyList
-import arrow.core.getOrElse
-import arrow.core.nonEmptyListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
@@ -22,7 +20,6 @@ import org.hnau.bagent.dialog.api.DialogMessage
 import org.hnau.bagent.dialog.api.llm.LLMAnswerPart
 import org.hnau.bagent.dialog.api.llm.LLMMessage
 import org.hnau.bagent.dialog.api.llm.ToolDescriptor
-import org.hnau.bagent.dialog.api.message.Message
 import org.hnau.bagent.dialog.api.tool.DialogTool
 import org.hnau.bagent.dialog.api.tool.ToolCallId
 import org.hnau.bagent.dialog.api.tool.ToolId
@@ -39,6 +36,7 @@ import org.hnau.bagent.dialog.impl.utils.reduceDialogState
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
 import org.hnau.bagent.dialog.impl.utils.toDescriptor
 import org.hnau.bagent.dialog.impl.utils.updateDialogState
+import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.combineState
 
@@ -54,7 +52,7 @@ internal class DBDialog<S>(
     class Dependencies<S>(
         val dbAccessor: DBAccessor,
         val stateSerializer: KSerializer<S>,
-        val llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<String, NonEmptyList<LLMAnswerPart>>,
+        val llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
         val getToolsForDialog: suspend (S) -> List<KeyValue<ToolId, DialogTool<S, *, *, *, *>>>,
         val getIsDialogTerminatable: (S) -> Boolean,
     )
@@ -135,23 +133,34 @@ internal class DBDialog<S>(
     private suspend fun askLLM() {
         setPhase(ActiveDialogProcessor.State.LLM)
         val tools = getTools()
-        val answer = dependencies
+        dependencies
             .llm(
                 messages.value.flatMap { message -> message.toLLMMessages(tools.toTools()) },
                 tools.map { (toolId, dialogTool) -> dialogTool.tool.toDescriptor(toolId) },
             )
-            .getOrElse { error ->
-                nonEmptyListOf(
-                    LLMAnswerPart.Text(
-                        message = Message(error),
+            .fold(
+                ifLeft = { error -> awaitRetry(error) },
+                ifRight = { answer ->
+                    appendMessage(
+                        DBMessage.Assistant(
+                            parts = answer.map { part -> part.toDBPart(tools) },
+                        )
                     )
-                )
-            }
-        appendMessage(
-            DBMessage.Assistant(
-                parts = answer.map { part -> part.toDBPart(tools) },
+                },
+            )
+    }
+
+    private suspend fun awaitRetry(
+        error: MarkDown,
+    ) {
+        val retried = CompletableDeferred<Unit>()
+        setPhase(
+            ActiveDialogProcessor.State.LLMFailed(
+                error = error,
+                retry = { retried.complete(Unit) },
             )
         )
+        retried.await()
     }
 
     private fun LLMAnswerPart.toDBPart(

@@ -22,9 +22,9 @@ internal class LLMFailure(
     val retry: suspend () -> Unit,
 )
 
-internal fun <S> CoroutineScope.handleLLM(
-    storage: DialogStorage<S>,
-    dependencies: DialogDependencies<S>,
+internal fun <D> CoroutineScope.handleLLM(
+    storage: DialogStorage<D>,
+    dependencies: DialogDependencies<D>,
 ): StateFlow<LLMFailure?> {
     val attempt = MutableStateFlow(0)
     return attempt
@@ -38,12 +38,12 @@ internal fun <S> CoroutineScope.handleLLM(
         .flatMapState(this) { failure -> failure }
 }
 
-private fun <S> CoroutineScope.requestLLM(
-    storage: DialogStorage<S>,
-    dependencies: DialogDependencies<S>,
+private fun <D> CoroutineScope.requestLLM(
+    storage: DialogStorage<D>,
+    dependencies: DialogDependencies<D>,
     retry: suspend () -> Unit,
 ): StateFlow<LLMFailure?> = flow {
-    val tools = dependencies.getTools(storage.record.value.state)
+    val tools = dependencies.getTools(storage.description)
     val messages = storage.messages.first()
     dependencies
         .llm(

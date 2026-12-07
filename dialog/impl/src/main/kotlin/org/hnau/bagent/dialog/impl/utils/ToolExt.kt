@@ -20,13 +20,12 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.hnau.bagent.dialog.api.llm.ToolDescriptor
 import org.hnau.bagent.dialog.api.tool.LLMBinding
-import org.hnau.bagent.dialog.api.tool.StateAccess
 import org.hnau.bagent.dialog.api.tool.ToolDefinition
 import org.hnau.bagent.dialog.api.tool.ToolId
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.KeyValue
 
-internal fun ToolDefinition<*, *, *, *, *, *>.toDescriptor(
+internal fun ToolDefinition<*, *, *, *, *>.toDescriptor(
     id: ToolId,
 ): ToolDescriptor = ToolDescriptor(
     id = id,
@@ -64,7 +63,7 @@ private fun LLMBinding.Arguments<*>.toJsonSchema(): JsonObject {
     }
 }
 
-internal fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.start(
+internal fun <A, I, S, E, O> ToolDefinition<A, I, S, E, O>.start(
     arguments: String,
 ): DBToolState = llm.arguments.decode(arguments).fold(
     ifLeft = DBToolState::SystemError,
@@ -75,14 +74,14 @@ internal fun jsonBlock(
     json: String,
 ): MarkDown = MarkDown("```json\n$json\n```")
 
-internal fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.describeArgumentsJson(
+internal fun <A, I, S, E, O> ToolDefinition<A, I, S, E, O>.describeArgumentsJson(
     arguments: String,
 ): MarkDown = llm.arguments.decode(arguments).fold(
     ifLeft = { jsonBlock(arguments) },
     ifRight = view.describeArguments,
 )
 
-internal fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.describeStateJson(
+internal fun <A, I, S, E, O> ToolDefinition<A, I, S, E, O>.describeStateJson(
     state: DBToolState,
 ): MarkDown = state.fold(
     ifInProgress = { json -> describeJson(serialization.state, json, view.describeState) },
@@ -91,11 +90,11 @@ internal fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.describeStateJs
     ifSystemError = ::MarkDown,
 )
 
-internal fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.resultToLLMJson(
+internal fun <A, I, S, E, O> ToolDefinition<A, I, S, E, O>.resultToLLMJson(
     result: JsonElement,
 ): String = convertJson(serialization.result, result, llm.resultToLLM)
 
-internal fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.errorToLLMJson(
+internal fun <A, I, S, E, O> ToolDefinition<A, I, S, E, O>.errorToLLMJson(
     error: JsonElement,
 ): String = convertJson(serialization.error, error, llm.errorToLLM)
 
@@ -115,7 +114,7 @@ private fun <T> describeJson(
     .catch { describe(DialogJson.decodeFromJsonElement(serializer, json)) }
     .getOrElse { jsonBlock(json.toString()) }
 
-private fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.inProgress(
+private fun <A, I, S, E, O> ToolDefinition<A, I, S, E, O>.inProgress(
     state: S,
 ): DBToolState.InProgress = DBToolState.InProgress(
     state = DialogJson.encodeToJsonElement(serialization.state, state),
@@ -157,10 +156,9 @@ private fun <T> LLMBinding.Argument<T>.decode(
     arguments[name] ?: JsonNull,
 )
 
-internal suspend fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.execute(
+internal suspend fun <A, I, S, E, O> ToolDefinition<A, I, S, E, O>.execute(
     arguments: String,
     initialState: JsonElement,
-    context: StateAccess<C>,
     onStateChanged: suspend (DBToolState.InProgress) -> Unit,
 ): DBToolState {
     val decodedArguments = llm.arguments.decode(arguments).getOrElse { error ->
@@ -170,7 +168,7 @@ internal suspend fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.execute
         .catch { DialogJson.decodeFromJsonElement(serialization.state, initialState) }
         .getOrElse { error -> return DBToolState.SystemError("Invalid state: ${error.message}") }
         .let(::MutableStateFlow)
-    val input = buildInput(decodedArguments, context)
+    val input = buildInput(decodedArguments)
     val result = coroutineScope {
         val saving = launch {
             state
@@ -193,5 +191,5 @@ internal suspend fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.execute
     )
 }
 
-internal fun <S> List<KeyValue<ToolId, ToolDefinition<*, S, *, *, *, *>>>.toToolsMap(): Map<ToolId, ToolDefinition<*, S, *, *, *, *>> =
+internal fun List<KeyValue<ToolId, ToolDefinition<*, *, *, *, *>>>.toToolsMap(): Map<ToolId, ToolDefinition<*, *, *, *, *>> =
     associate { (toolId, tool) -> toolId to tool }

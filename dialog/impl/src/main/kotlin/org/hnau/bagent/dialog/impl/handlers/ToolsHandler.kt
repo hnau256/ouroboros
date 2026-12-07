@@ -13,10 +13,10 @@ import org.hnau.bagent.dialog.impl.utils.execute
 import org.hnau.bagent.dialog.impl.utils.fold
 import org.hnau.bagent.dialog.impl.utils.toolOrNull
 
-internal fun <S> CoroutineScope.handleTools(
+internal fun <D> CoroutineScope.handleTools(
     calls: NonEmptyList<ToolCallInfo>,
-    storage: DialogStorage<S>,
-    dependencies: DialogDependencies<S>,
+    storage: DialogStorage<D>,
+    dependencies: DialogDependencies<D>,
 ) {
     calls.forEach { call ->
         storage
@@ -41,27 +41,25 @@ internal fun <S> CoroutineScope.handleTools(
 
 private fun DialogStorage<*>.currentToolState(
     call: ToolCallInfo,
-): DBToolState? = record
+): DBToolState? = lastMessage
     .value
-    .lastMessage
     .value
     .assistantOrNull()
     ?.parts
     ?.firstNotNullOfOrNull { part -> part.toolOrNull()?.takeIf { tool -> tool.callId == call.callId } }
     ?.state
 
-private suspend fun <S> executeCall(
+private suspend fun <D> executeCall(
     call: ToolCallInfo,
     initialState: JsonElement,
-    storage: DialogStorage<S>,
-    dependencies: DialogDependencies<S>,
+    storage: DialogStorage<D>,
+    dependencies: DialogDependencies<D>,
 ) {
     val result = dependencies
-        .getTools(storage.record.value.state)[call.toolId]
+        .getTools(storage.description)[call.toolId]
         ?.execute(
             arguments = call.arguments,
             initialState = initialState,
-            context = storage.dialogState,
             onStateChanged = { state -> storage.updateToolProgress(call.callId, state) },
         )
         ?: DBToolState.SystemError("Unknown tool: ${call.toolId.id}")

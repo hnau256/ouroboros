@@ -13,14 +13,14 @@ import org.hnau.bagent.dialog.impl.utils.toToolsMap
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.KeyValue
 
-internal class DialogDependencies<S>(
+internal class DialogDependencies<D>(
     val dbAccessor: DBAccessor,
-    val stateSerializer: KSerializer<S>,
+    val descriptionSerializer: KSerializer<D>,
     val llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
-    private val getToolsForDialog: suspend (S) -> List<KeyValue<ToolId, ToolDefinition<*, S, *, *, *, *>>>,
+    private val getToolsForDialog: suspend (D) -> List<KeyValue<ToolId, ToolDefinition<*, *, *, *, *>>>,
 ) {
 
     suspend fun getTools(
-        dialogState: S,
-    ): Map<ToolId, ToolDefinition<*, S, *, *, *, *>> = getToolsForDialog(dialogState).toToolsMap()
+        description: D,
+    ): Map<ToolId, ToolDefinition<*, *, *, *, *>> = getToolsForDialog(description).toToolsMap()
 }

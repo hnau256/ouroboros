@@ -7,12 +7,12 @@ import org.hnau.bagent.dialog.api.ActiveDialogProcessor
 import org.hnau.bagent.dialog.api.message.RequestMessage
 import org.hnau.commons.kotlin.KeyValue
 
-interface DialogsProcessor<S> {
+interface DialogsProcessor<D> {
 
-    val dialogs: StateFlow<List<KeyValue<DialogId, ActiveDialogProcessor<S>>>>
+    val dialogs: StateFlow<List<KeyValue<DialogId, ActiveDialogProcessor<D>>>>
 
     suspend fun startNewDialog(
-        initialState: S,
+        description: D,
         initialMessages: NonEmptyList<RequestMessage>,
     ): DialogId
 }

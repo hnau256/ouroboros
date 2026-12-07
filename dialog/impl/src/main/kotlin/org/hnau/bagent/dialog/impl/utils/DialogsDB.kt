@@ -9,7 +9,7 @@ private object DialogsDBConstants {
 
     const val DialogsTable = "dialogs"
     const val IdColumn = "id"
-    const val StateColumn = "state"
+    const val DescriptionColumn = "description"
 
     const val MessagesTable = "dialog_messages"
     const val DialogIdColumn = "dialog_id"
@@ -19,38 +19,20 @@ private object DialogsDBConstants {
 
 internal fun Connection.insertDialog(
     id: DialogId,
-    state: String,
+    description: String,
 ) {
     prepareStatement(
         """
         INSERT INTO ${DialogsDBConstants.DialogsTable} (
             ${DialogsDBConstants.IdColumn},
-            ${DialogsDBConstants.StateColumn}
+            ${DialogsDBConstants.DescriptionColumn}
         )
         VALUES (?, ?)
         """.trimIndent()
     )
         .apply {
             setString(1, id.let(DialogId.stringMapper.reverse))
-            setString(2, state)
-        }
-        .use(PreparedStatement::executeUpdate)
-}
-
-internal fun Connection.updateDialogState(
-    id: DialogId,
-    state: String,
-) {
-    prepareStatement(
-        """
-        UPDATE ${DialogsDBConstants.DialogsTable}
-            SET ${DialogsDBConstants.StateColumn} = ?
-        WHERE ${DialogsDBConstants.IdColumn} = ?
-        """.trimIndent()
-    )
-        .apply {
-            setString(1, state)
-            setString(2, id.let(DialogId.stringMapper.reverse))
+            setString(2, description)
         }
         .use(PreparedStatement::executeUpdate)
 }
@@ -82,14 +64,14 @@ internal fun Connection.saveDialogMessage(
 
 internal data class DBDialogRow(
     val id: DialogId,
-    val state: String,
+    val description: String,
     val lastMessage: IndexedValue<DBMessage>,
 )
 
 internal fun Connection.readAllDialogs(): List<DBDialogRow> = prepareStatement(
     """
     SELECT d.${DialogsDBConstants.IdColumn},
-           d.${DialogsDBConstants.StateColumn},
+           d.${DialogsDBConstants.DescriptionColumn},
            m.${DialogsDBConstants.IndexColumn},
            m.${DialogsDBConstants.MessageColumn}
     FROM ${DialogsDBConstants.DialogsTable} d
@@ -109,7 +91,7 @@ internal fun Connection.readAllDialogs(): List<DBDialogRow> = prepareStatement(
                 buildList(resultSet = resultSet) {
                     DBDialogRow(
                         id = getString(DialogsDBConstants.IdColumn).let(DialogId.stringMapper.direct),
-                        state = getString(DialogsDBConstants.StateColumn),
+                        description = getString(DialogsDBConstants.DescriptionColumn),
                         lastMessage = IndexedValue(
                             index = getInt(DialogsDBConstants.IndexColumn),
                             value = DialogJson.decodeFromString(

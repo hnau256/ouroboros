@@ -21,7 +21,6 @@ import org.hnau.bagent.dialog.api.llm.ToolDescriptor
 import org.hnau.bagent.dialog.api.message.RequestMessage
 import org.hnau.bagent.dialog.api.tool.ToolDefinition
 import org.hnau.bagent.dialog.api.tool.ToolId
-import org.hnau.bagent.dialog.impl.storage.DialogRecord
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
 import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.DialogJson
@@ -34,17 +33,17 @@ import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 
-suspend fun <S> createDBDialogsProcessor(
+suspend fun <D> createDBDialogsProcessor(
     scope: CoroutineScope,
     dbAccessor: DBAccessor,
-    stateSerializer: KSerializer<S>,
+    descriptionSerializer: KSerializer<D>,
     llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
-    getToolsForDialog: suspend (S) -> List<KeyValue<ToolId, ToolDefinition<*, S, *, *, *, *>>>,
-    isDialogTerminated: (S) -> Boolean,
-): DialogsProcessor<S> {
+    getToolsForDialog: suspend (D) -> List<KeyValue<ToolId, ToolDefinition<*, *, *, *, *>>>,
+    isDialogTerminated: (D) -> StateFlow<Boolean>,
+): DialogsProcessor<D> {
     val dependencies = DialogDependencies(
         dbAccessor = dbAccessor,
-        stateSerializer = stateSerializer,
+        descriptionSerializer = descriptionSerializer,
         llm = llm,
         getToolsForDialog = getToolsForDialog,
     )
@@ -53,10 +52,8 @@ suspend fun <S> createDBDialogsProcessor(
         .map { row ->
             dependencies.createStorage(
                 id = row.id,
-                record = DialogRecord(
-                    state = DialogJson.decodeFromString(stateSerializer, row.state),
-                    lastMessage = row.lastMessage,
-                ),
+                description = DialogJson.decodeFromString(descriptionSerializer, row.description),
+                lastMessage = row.lastMessage,
             )
         }
     return DBDialogsProcessor(
@@ -67,25 +64,23 @@ suspend fun <S> createDBDialogsProcessor(
     )
 }
 
-private class DBDialogsProcessor<S>(
+private class DBDialogsProcessor<D>(
     scope: CoroutineScope,
-    private val dependencies: DialogDependencies<S>,
-    isDialogTerminated: (S) -> Boolean,
-    initialStorages: List<KeyValue<DialogId, DialogStorage<S>>>,
-) : DialogsProcessor<S> {
+    private val dependencies: DialogDependencies<D>,
+    isDialogTerminated: (D) -> StateFlow<Boolean>,
+    initialStorages: List<KeyValue<DialogId, DialogStorage<D>>>,
+) : DialogsProcessor<D> {
 
-    private val storages: MutableStateFlow<List<KeyValue<DialogId, DialogStorage<S>>>> =
+    private val storages: MutableStateFlow<List<KeyValue<DialogId, DialogStorage<D>>>> =
         MutableStateFlow(initialStorages)
 
-    override val dialogs: StateFlow<List<KeyValue<DialogId, ActiveDialogProcessor<S>>>> = storages
+    override val dialogs: StateFlow<List<KeyValue<DialogId, ActiveDialogProcessor<D>>>> = storages
         .flatMapWithScope(scope) { scope, storages ->
             storages
                 .map { storage ->
-                    storage
-                        .value
-                        .record
-                        .mapState(scope) { record ->
-                            storage.takeIf { !isDialogTerminated(record.state) }
+                    isDialogTerminated(storage.value.description)
+                        .mapState(scope) { isTerminated ->
+                            storage.takeIf { !isTerminated }
                         }
                 }
                 .combineAll(scope)
@@ -93,9 +88,9 @@ private class DBDialogsProcessor<S>(
         .mapState(scope) { storages -> storages.filterNotNull() }
         .mapListReusable(
             scope = scope,
-            extractKey = KeyValue<DialogId, DialogStorage<S>>::key,
+            extractKey = KeyValue<DialogId, DialogStorage<D>>::key,
         ) { scope, (id, storage) ->
-            KeyValue<DialogId, ActiveDialogProcessor<S>>(
+            KeyValue<DialogId, ActiveDialogProcessor<D>>(
                 key = id,
                 value = DBDialog(
                     scope = scope,
@@ -106,7 +101,7 @@ private class DBDialogsProcessor<S>(
         }
 
     override suspend fun startNewDialog(
-        initialState: S,
+        description: D,
         initialMessages: NonEmptyList<RequestMessage>,
     ): DialogId {
         val id = DialogId.new()
@@ -115,7 +110,7 @@ private class DBDialogsProcessor<S>(
             connection.inTransaction {
                 insertDialog(
                     id = id,
-                    state = DialogJson.encodeToString(dependencies.stateSerializer, initialState),
+                    description = DialogJson.encodeToString(dependencies.descriptionSerializer, description),
                 )
                 messages.forEachIndexed { index, message ->
                     saveDialogMessage(
@@ -128,26 +123,25 @@ private class DBDialogsProcessor<S>(
         }
         val storage = dependencies.createStorage(
             id = id,
-            record = DialogRecord(
-                state = initialState,
-                lastMessage = IndexedValue(messages.lastIndex, messages.last()),
-            ),
+            description = description,
+            lastMessage = IndexedValue(messages.lastIndex, messages.last()),
         )
         storages.update { storages -> storages + storage }
         return id
     }
 }
 
-private fun <S> DialogDependencies<S>.createStorage(
+private fun <D> DialogDependencies<D>.createStorage(
     id: DialogId,
-    record: DialogRecord<S>,
-): KeyValue<DialogId, DialogStorage<S>> = KeyValue(
+    description: D,
+    lastMessage: IndexedValue<DBMessage>,
+): KeyValue<DialogId, DialogStorage<D>> = KeyValue(
     key = id,
     value = DialogStorage(
         id = id,
+        description = description,
         dbAccessor = dbAccessor,
-        stateSerializer = stateSerializer,
-        initialRecord = record,
+        initialLastMessage = lastMessage,
     ),
 )
 

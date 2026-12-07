@@ -7,7 +7,7 @@ import org.hnau.bagent.dialog.api.message.RequestMessage
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.gen.fold.annotations.Fold
 
-interface ActiveDialogProcessor<S> {
+interface ActiveDialogProcessor<D> {
 
     @Fold
     sealed interface State {
@@ -26,7 +26,9 @@ interface ActiveDialogProcessor<S> {
         ) : State
     }
 
-    val state: StateFlow<Pair<S, State>>
+    val description: D
+
+    val state: StateFlow<State>
 
     suspend fun getMessages(
         scope: CoroutineScope

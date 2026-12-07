@@ -68,7 +68,7 @@ sealed interface DBMessage {
 }
 
 internal fun DBMessage.toDialogMessage(
-    tools: Map<ToolId, ToolDefinition<*, *, *, *, *, *>>,
+    tools: Map<ToolId, ToolDefinition<*, *, *, *, *>>,
 ): DialogMessage = fold(
     ifRequest = DialogMessage::Request,
     ifAssistant = { parts ->
@@ -79,7 +79,7 @@ internal fun DBMessage.toDialogMessage(
 )
 
 private fun DBMessage.Assistant.Part.toDialogMessagePart(
-    tools: Map<ToolId, ToolDefinition<*, *, *, *, *, *>>,
+    tools: Map<ToolId, ToolDefinition<*, *, *, *, *>>,
 ): DialogMessage.Assistant.Part = fold(
     ifText = DialogMessage.Assistant.Part::Text,
     ifReasoning = DialogMessage.Assistant.Part::Reasoning,
@@ -97,7 +97,7 @@ private fun DBMessage.Assistant.Part.toDialogMessagePart(
 )
 
 internal fun DBMessage.toLLMMessages(
-    tools: Map<ToolId, ToolDefinition<*, *, *, *, *, *>>,
+    tools: Map<ToolId, ToolDefinition<*, *, *, *, *>>,
 ): List<LLMMessage> = fold(
     ifRequest = { message -> listOf(LLMMessage.Request(message)) },
     ifAssistant = { parts ->
@@ -135,7 +135,7 @@ internal fun DBMessage.assistantOrNull(): DBMessage.Assistant? = foldRaw(
 )
 
 private fun DBToolState.toToolState(
-    tool: ToolDefinition<*, *, *, *, *, *>?,
+    tool: ToolDefinition<*, *, *, *, *>?,
 ): ToolState = ToolState(
     description = tool?.describeStateJson(this) ?: describeWithoutTool(),
     type = fold(
@@ -154,7 +154,7 @@ private fun DBToolState.describeWithoutTool(): MarkDown = fold(
 )
 
 private fun DBMessage.Assistant.Part.Tool.toLLMToolResult(
-    tool: ToolDefinition<*, *, *, *, *, *>?,
+    tool: ToolDefinition<*, *, *, *, *>?,
 ): LLMMessage.ToolResult? = state.fold(
     ifInProgress = { null },
     ifSuccess = { result ->
@@ -199,7 +199,7 @@ internal fun DBMessage.Assistant.withToolState(
     }
 
 internal fun LLMAnswerPart.toDBPart(
-    tools: Map<ToolId, ToolDefinition<*, *, *, *, *, *>>,
+    tools: Map<ToolId, ToolDefinition<*, *, *, *, *>>,
 ): DBMessage.Assistant.Part = fold(
     ifText = DBMessage.Assistant.Part::Text,
     ifReasoning = DBMessage.Assistant.Part::Reasoning,

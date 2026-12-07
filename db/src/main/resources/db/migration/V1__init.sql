@@ -41,8 +41,8 @@ CREATE TABLE sessions (
 );
 
 CREATE TABLE dialogs (
-    id    TEXT NOT NULL PRIMARY KEY,
-    state TEXT NOT NULL
+    id          TEXT NOT NULL PRIMARY KEY,
+    description TEXT NOT NULL
 );
 
 CREATE TABLE dialog_messages (

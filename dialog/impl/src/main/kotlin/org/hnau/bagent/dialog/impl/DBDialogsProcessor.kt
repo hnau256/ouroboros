@@ -43,7 +43,7 @@ suspend fun <D> createDBDialogsProcessor(
     llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
     getToolsForDialog: suspend (D) -> List<KeyValue<ToolId, ToolDefinition<*, *, *, *, *>>>,
 ): DialogsProcessor<D> {
-    val dependencies = DialogDependencies(
+    val environment = DialogEnvironment(
         dbAccessor = dbAccessor,
         descriptionSerializer = descriptionSerializer,
         llm = llm,
@@ -61,14 +61,14 @@ suspend fun <D> createDBDialogsProcessor(
         }
     return DBDialogsProcessor(
         scope = scope,
-        dependencies = dependencies,
+        environment = environment,
         initialStorages = storages,
     )
 }
 
 private class DBDialogsProcessor<D>(
     scope: CoroutineScope,
-    private val dependencies: DialogDependencies<D>,
+    private val environment: DialogEnvironment<D>,
     initialStorages: List<DialogStorage<D>>,
 ) : DialogsProcessor<D> {
 
@@ -100,7 +100,7 @@ private class DBDialogsProcessor<D>(
                 value = DBDialog(
                     scope = scope,
                     storage = storage,
-                    dependencies = dependencies,
+                    environment = environment,
                 ),
             )
         }
@@ -112,10 +112,10 @@ private class DBDialogsProcessor<D>(
         val messages = initialMessages
             .timestamped(after = null)
             .map { message -> message.map(DBMessage::Request) }
-        val key = dependencies.dbAccessor.withConnection { connection ->
+        val key = environment.dbAccessor.withConnection { connection ->
             connection.inTransaction {
                 insertDialog(
-                    description = DialogJson.encodeToString(dependencies.descriptionSerializer, description),
+                    description = DialogJson.encodeToString(environment.descriptionSerializer, description),
                 ).foldNullable(
                     ifNull = { null },
                     ifNotNull = { key ->
@@ -136,7 +136,7 @@ private class DBDialogsProcessor<D>(
                 val storage = DialogStorage(
                     key = key,
                     description = description,
-                    dbAccessor = dependencies.dbAccessor,
+                    dbAccessor = environment.dbAccessor,
                     initialLastMessage = messages.last(),
                 )
                 storages.update { storages -> storages + storage }

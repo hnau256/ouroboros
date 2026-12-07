@@ -13,18 +13,21 @@ import org.hnau.bagent.dialog.impl.handlers.handleLLM
 import org.hnau.bagent.dialog.impl.handlers.handleTools
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
 import org.hnau.bagent.dialog.impl.utils.toDialogMessage
+import org.hnau.bagent.dialog.impl.utils.toToolsMap
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.foldNullable
+import org.hnau.commons.kotlin.lazy.AsyncLazy
 
 internal class DBDialog<D>(
     scope: CoroutineScope,
     private val storage: DialogStorage<D>,
-    private val dependencies: DialogDependencies<D>,
+    private val environment: DialogEnvironment<D>,
 ) : ActiveDialogProcessor {
 
-    private val getTools: suspend () -> Map<ToolId, ToolDefinition<*, *, *, *, *>> =
-        { dependencies.getTools(storage.description) }
+    private val tools: AsyncLazy<Map<ToolId, ToolDefinition<*, *, *, *, *>>> = AsyncLazy {
+        environment.getToolsForDialog(storage.description).toToolsMap()
+    }
 
     override val state: StateFlow<ActiveDialogProcessor.State> = storage
         .dialogState(scope)
@@ -35,8 +38,8 @@ internal class DBDialog<D>(
                         .handleLLM(
                             addAnswer = addAnswer,
                             messages = storage.messages,
-                            getTools = getTools,
-                            llm = dependencies.llm,
+                            getTools = tools::get,
+                            llm = environment.llm,
                         )
                         .mapState(stateScope) { failure ->
                             failure.foldNullable(
@@ -53,7 +56,7 @@ internal class DBDialog<D>(
                 ifTools = { calls ->
                     stateScope.handleTools(
                         calls = calls,
-                        getTools = getTools,
+                        getTools = tools::get,
                     )
                     MutableStateFlow(ActiveDialogProcessor.State.ToolsExecuting)
                 },
@@ -68,7 +71,7 @@ internal class DBDialog<D>(
     ): StateFlow<List<DialogMessage>> = storage
         .messages
         .map { messages ->
-            val tools = getTools()
+            val tools = tools.get()
             messages.map { message -> message.toDialogMessage(tools) }
         }
         .stateIn(scope)

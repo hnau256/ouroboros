@@ -41,15 +41,15 @@ CREATE TABLE sessions (
 );
 
 CREATE TABLE dialogs (
-    id          TEXT NOT NULL PRIMARY KEY,
-    description TEXT NOT NULL
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    description TEXT NOT NULL UNIQUE
 );
 
 CREATE TABLE dialog_messages (
-    dialog_id     TEXT NOT NULL,
-    message_index INTEGER NOT NULL,
-    message       TEXT NOT NULL,
-    PRIMARY KEY (dialog_id, message_index),
+    dialog_id INTEGER NOT NULL,
+    timestamp INTEGER NOT NULL,
+    message   TEXT NOT NULL,
+    PRIMARY KEY (dialog_id, timestamp),
     CONSTRAINT dialog_messages_dialog_id_fk
         FOREIGN KEY (dialog_id) REFERENCES dialogs (id) ON DELETE CASCADE
 );

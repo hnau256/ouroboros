@@ -2,18 +2,17 @@ package org.hnau.bagent.dialog.impl
 
 import arrow.core.Either
 import arrow.core.NonEmptyList
+import arrow.core.left
+import arrow.core.nonEmptyListOf
+import arrow.core.right
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.KSerializer
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.db.utils.inTransaction
 import org.hnau.bagent.dialog.api.ActiveDialogProcessor
-import org.hnau.bagent.dialog.api.DialogId
 import org.hnau.bagent.dialog.api.dialogs.DialogsProcessor
 import org.hnau.bagent.dialog.api.llm.LLMAnswerPart
 import org.hnau.bagent.dialog.api.llm.LLMMessage
@@ -24,6 +23,9 @@ import org.hnau.bagent.dialog.api.tool.ToolId
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
 import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.DialogJson
+import org.hnau.bagent.dialog.impl.utils.TimedMessage
+import org.hnau.bagent.dialog.impl.utils.nextTimestamp
+import org.hnau.bagent.dialog.impl.utils.combineAll
 import org.hnau.bagent.dialog.impl.utils.insertDialog
 import org.hnau.bagent.dialog.impl.utils.readAllDialogs
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
@@ -50,10 +52,11 @@ suspend fun <D> createDBDialogsProcessor(
     val storages = dbAccessor
         .withConnection { connection -> connection.readAllDialogs() }
         .map { row ->
-            dependencies.createStorage(
-                id = row.id,
+            DialogStorage(
+                key = row.key,
                 description = DialogJson.decodeFromString(descriptionSerializer, row.description),
-                lastMessage = row.lastMessage,
+                dbAccessor = dbAccessor,
+                initialLastMessage = row.lastMessage,
             )
         }
     return DBDialogsProcessor(
@@ -68,17 +71,17 @@ private class DBDialogsProcessor<D>(
     scope: CoroutineScope,
     private val dependencies: DialogDependencies<D>,
     isDialogTerminated: (D) -> StateFlow<Boolean>,
-    initialStorages: List<KeyValue<DialogId, DialogStorage<D>>>,
+    initialStorages: List<DialogStorage<D>>,
 ) : DialogsProcessor<D> {
 
-    private val storages: MutableStateFlow<List<KeyValue<DialogId, DialogStorage<D>>>> =
+    private val storages: MutableStateFlow<List<DialogStorage<D>>> =
         MutableStateFlow(initialStorages)
 
-    override val dialogs: StateFlow<List<KeyValue<DialogId, ActiveDialogProcessor<D>>>> = storages
+    override val dialogs: StateFlow<List<KeyValue<D, ActiveDialogProcessor>>> = storages
         .flatMapWithScope(scope) { scope, storages ->
             storages
                 .map { storage ->
-                    isDialogTerminated(storage.value.description)
+                    isDialogTerminated(storage.description)
                         .mapState(scope) { isTerminated ->
                             storage.takeIf { !isTerminated }
                         }
@@ -88,10 +91,10 @@ private class DBDialogsProcessor<D>(
         .mapState(scope) { storages -> storages.filterNotNull() }
         .mapListReusable(
             scope = scope,
-            extractKey = KeyValue<DialogId, DialogStorage<D>>::key,
-        ) { scope, (id, storage) ->
-            KeyValue<DialogId, ActiveDialogProcessor<D>>(
-                key = id,
+            extractKey = DialogStorage<D>::description,
+        ) { scope, storage ->
+            KeyValue<D, ActiveDialogProcessor>(
+                key = storage.description,
                 value = DBDialog(
                     scope = scope,
                     storage = storage,
@@ -103,52 +106,41 @@ private class DBDialogsProcessor<D>(
     override suspend fun startNewDialog(
         description: D,
         initialMessages: NonEmptyList<RequestMessage>,
-    ): DialogId {
-        val id = DialogId.new()
-        val messages = initialMessages.map(DBMessage::Request)
-        dependencies.dbAccessor.withConnection { connection ->
+    ): Either<DialogsProcessor.DialogAlreadyExists, Unit> {
+        val messages = initialMessages.tail.fold(
+            nonEmptyListOf(
+                TimedMessage(
+                    timestamp = nextTimestamp(null),
+                    message = DBMessage.Request(initialMessages.head),
+                )
+            )
+        ) { added, message ->
+            added + TimedMessage(
+                timestamp = nextTimestamp(added.last().timestamp),
+                message = DBMessage.Request(message),
+            )
+        }
+        val key = dependencies.dbAccessor.withConnection { connection ->
             connection.inTransaction {
                 insertDialog(
-                    id = id,
                     description = DialogJson.encodeToString(dependencies.descriptionSerializer, description),
-                )
-                messages.forEachIndexed { index, message ->
-                    saveDialogMessage(
-                        id = id,
-                        index = index,
-                        message = message,
-                    )
+                )?.also { key ->
+                    messages.forEach { message ->
+                        saveDialogMessage(
+                            key = key,
+                            message = message,
+                        )
+                    }
                 }
             }
-        }
-        val storage = dependencies.createStorage(
-            id = id,
+        } ?: return DialogsProcessor.DialogAlreadyExists.left()
+        val storage = DialogStorage(
+            key = key,
             description = description,
-            lastMessage = IndexedValue(messages.lastIndex, messages.last()),
+            dbAccessor = dependencies.dbAccessor,
+            initialLastMessage = messages.last(),
         )
         storages.update { storages -> storages + storage }
-        return id
+        return Unit.right()
     }
 }
-
-private fun <D> DialogDependencies<D>.createStorage(
-    id: DialogId,
-    description: D,
-    lastMessage: IndexedValue<DBMessage>,
-): KeyValue<DialogId, DialogStorage<D>> = KeyValue(
-    key = id,
-    value = DialogStorage(
-        id = id,
-        description = description,
-        dbAccessor = dbAccessor,
-        initialLastMessage = lastMessage,
-    ),
-)
-
-private inline fun <reified T> List<StateFlow<T>>.combineAll(
-    scope: CoroutineScope,
-): StateFlow<List<T>> = combine(this) { values -> values.toList() }.stateIn(
-    scope = scope,
-    started = SharingStarted.Eagerly,
-    initialValue = map(StateFlow<T>::value),
-)

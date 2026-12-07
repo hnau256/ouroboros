@@ -21,10 +21,7 @@ internal class DBDialog<D>(
     scope: CoroutineScope,
     private val storage: DialogStorage<D>,
     private val dependencies: DialogDependencies<D>,
-) : ActiveDialogProcessor<D> {
-
-    override val description: D
-        get() = storage.description
+) : ActiveDialogProcessor {
 
     private val getTools: suspend () -> Map<ToolId, ToolDefinition<*, *, *, *, *>> =
         { dependencies.getTools(storage.description) }

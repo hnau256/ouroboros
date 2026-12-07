@@ -7,7 +7,7 @@ import org.hnau.bagent.dialog.api.message.RequestMessage
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.gen.fold.annotations.Fold
 
-interface ActiveDialogProcessor<D> {
+interface ActiveDialogProcessor {
 
     @Fold
     sealed interface State {
@@ -25,8 +25,6 @@ interface ActiveDialogProcessor<D> {
             val input: suspend (messages: NonEmptyList<RequestMessage>) -> Unit,
         ) : State
     }
-
-    val description: D
 
     val state: StateFlow<State>
 

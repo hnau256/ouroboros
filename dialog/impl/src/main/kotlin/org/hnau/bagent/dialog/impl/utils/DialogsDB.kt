@@ -1,9 +1,9 @@
 package org.hnau.bagent.dialog.impl.utils
 
 import org.hnau.bagent.db.utils.buildList
-import org.hnau.bagent.dialog.api.DialogId
 import java.sql.Connection
 import java.sql.PreparedStatement
+import java.sql.ResultSet
 
 private object DialogsDBConstants {
 
@@ -13,72 +13,80 @@ private object DialogsDBConstants {
 
     const val MessagesTable = "dialog_messages"
     const val DialogIdColumn = "dialog_id"
-    const val IndexColumn = "message_index"
+    const val TimestampColumn = "timestamp"
     const val MessageColumn = "message"
 }
 
+@JvmInline
+internal value class DBDialogKey(
+    val id: Long,
+)
+
 internal fun Connection.insertDialog(
-    id: DialogId,
     description: String,
-) {
-    prepareStatement(
-        """
-        INSERT INTO ${DialogsDBConstants.DialogsTable} (
-            ${DialogsDBConstants.IdColumn},
-            ${DialogsDBConstants.DescriptionColumn}
-        )
-        VALUES (?, ?)
-        """.trimIndent()
-    )
-        .apply {
-            setString(1, id.let(DialogId.stringMapper.reverse))
-            setString(2, description)
-        }
-        .use(PreparedStatement::executeUpdate)
-}
+): DBDialogKey? = prepareStatement(
+    """
+    INSERT INTO ${DialogsDBConstants.DialogsTable} (${DialogsDBConstants.DescriptionColumn})
+    VALUES (?)
+    ON CONFLICT (${DialogsDBConstants.DescriptionColumn}) DO NOTHING
+    RETURNING ${DialogsDBConstants.IdColumn}
+    """.trimIndent()
+)
+    .apply {
+        setString(1, description)
+    }
+    .use { statement ->
+        statement
+            .executeQuery()
+            .use { resultSet ->
+                buildList(resultSet = resultSet) {
+                    DBDialogKey(getLong(DialogsDBConstants.IdColumn))
+                }
+            }
+    }
+    .firstOrNull()
 
 internal fun Connection.saveDialogMessage(
-    id: DialogId,
-    index: Int,
-    message: DBMessage,
+    key: DBDialogKey,
+    message: TimedMessage,
 ) {
     prepareStatement(
         """
         INSERT INTO ${DialogsDBConstants.MessagesTable} (
             ${DialogsDBConstants.DialogIdColumn},
-            ${DialogsDBConstants.IndexColumn},
+            ${DialogsDBConstants.TimestampColumn},
             ${DialogsDBConstants.MessageColumn}
         )
         VALUES (?, ?, ?)
-        ON CONFLICT (${DialogsDBConstants.DialogIdColumn}, ${DialogsDBConstants.IndexColumn})
+        ON CONFLICT (${DialogsDBConstants.DialogIdColumn}, ${DialogsDBConstants.TimestampColumn})
             DO UPDATE SET ${DialogsDBConstants.MessageColumn} = excluded.${DialogsDBConstants.MessageColumn}
         """.trimIndent()
     )
         .apply {
-            setString(1, id.let(DialogId.stringMapper.reverse))
-            setInt(2, index)
-            setString(3, DialogJson.encodeToString(DBMessage.serializer(), message))
+            setLong(1, key.id)
+            setLong(2, message.timestamp.epochMicroseconds)
+            setString(3, DialogJson.encodeToString(DBMessage.serializer(), message.message))
         }
         .use(PreparedStatement::executeUpdate)
 }
 
 internal data class DBDialogRow(
-    val id: DialogId,
+    val key: DBDialogKey,
     val description: String,
-    val lastMessage: IndexedValue<DBMessage>,
+    val lastMessage: TimedMessage,
 )
 
 internal fun Connection.readAllDialogs(): List<DBDialogRow> = prepareStatement(
     """
     SELECT d.${DialogsDBConstants.IdColumn},
            d.${DialogsDBConstants.DescriptionColumn},
-           m.${DialogsDBConstants.IndexColumn},
+           m.${DialogsDBConstants.TimestampColumn},
            m.${DialogsDBConstants.MessageColumn}
     FROM ${DialogsDBConstants.DialogsTable} d
     JOIN ${DialogsDBConstants.MessagesTable} m
         ON m.${DialogsDBConstants.DialogIdColumn} = d.${DialogsDBConstants.IdColumn}
-    WHERE m.${DialogsDBConstants.IndexColumn} = (
-        SELECT MAX(${DialogsDBConstants.IndexColumn})
+    WHERE m.${DialogsDBConstants.TimestampColumn} = (
+        SELECT MAX(${DialogsDBConstants.TimestampColumn})
         FROM ${DialogsDBConstants.MessagesTable}
         WHERE ${DialogsDBConstants.DialogIdColumn} = d.${DialogsDBConstants.IdColumn}
     )
@@ -90,42 +98,42 @@ internal fun Connection.readAllDialogs(): List<DBDialogRow> = prepareStatement(
             .use { resultSet ->
                 buildList(resultSet = resultSet) {
                     DBDialogRow(
-                        id = getString(DialogsDBConstants.IdColumn).let(DialogId.stringMapper.direct),
+                        key = DBDialogKey(getLong(DialogsDBConstants.IdColumn)),
                         description = getString(DialogsDBConstants.DescriptionColumn),
-                        lastMessage = IndexedValue(
-                            index = getInt(DialogsDBConstants.IndexColumn),
-                            value = DialogJson.decodeFromString(
-                                DBMessage.serializer(),
-                                getString(DialogsDBConstants.MessageColumn),
-                            ),
-                        ),
+                        lastMessage = readTimedMessage(),
                     )
                 }
             }
     }
 
 internal fun Connection.readDialogMessages(
-    id: DialogId,
-): List<DBMessage> = prepareStatement(
+    key: DBDialogKey,
+): List<TimedMessage> = prepareStatement(
     """
-    SELECT ${DialogsDBConstants.MessageColumn}
+    SELECT ${DialogsDBConstants.TimestampColumn},
+           ${DialogsDBConstants.MessageColumn}
     FROM ${DialogsDBConstants.MessagesTable}
     WHERE ${DialogsDBConstants.DialogIdColumn} = ?
-    ORDER BY ${DialogsDBConstants.IndexColumn}
+    ORDER BY ${DialogsDBConstants.TimestampColumn}
     """.trimIndent()
 )
     .apply {
-        setString(1, id.let(DialogId.stringMapper.reverse))
+        setLong(1, key.id)
     }
     .use { statement ->
         statement
             .executeQuery()
             .use { resultSet ->
                 buildList(resultSet = resultSet) {
-                    DialogJson.decodeFromString(
-                        DBMessage.serializer(),
-                        getString(DialogsDBConstants.MessageColumn),
-                    )
+                    readTimedMessage()
                 }
             }
     }
+
+private fun ResultSet.readTimedMessage(): TimedMessage = TimedMessage(
+    timestamp = instantFromEpochMicroseconds(getLong(DialogsDBConstants.TimestampColumn)),
+    message = DialogJson.decodeFromString(
+        DBMessage.serializer(),
+        getString(DialogsDBConstants.MessageColumn),
+    ),
+)

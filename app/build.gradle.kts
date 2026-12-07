@@ -12,8 +12,7 @@ dependencies {
     implementation(project(":i18n"))
     implementation(project(":llm:impl"))
     implementation(project(":llm:api"))
-    implementation(project(":dialog:api"))
-    implementation(project(":dialog:impl"))
+    implementation(project(":processor"))
     implementation(project(":ui:common"))
     implementation(project(":ui:server"))
 }

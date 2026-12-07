@@ -4,4 +4,5 @@ plugins {
 
 dependencies {
     implementation(project(":llm:impl"))
+    implementation(project(":processor"))
 }

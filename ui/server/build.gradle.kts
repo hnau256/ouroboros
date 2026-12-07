@@ -13,4 +13,5 @@ dependencies {
 
     implementation(project(":dto"))
     implementation(project(":db"))
+    implementation(project(":processor"))
 }

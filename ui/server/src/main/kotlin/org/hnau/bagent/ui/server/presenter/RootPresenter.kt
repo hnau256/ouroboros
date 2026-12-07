@@ -7,8 +7,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.hnau.bagent.db.InstallationIdHash
 import org.hnau.bagent.db.SessionsStorage
-import org.hnau.bagent.db.UserStorage
-import org.hnau.bagent.db.UsersStorage
+import org.hnau.bagent.processor.UserProcessor
+import org.hnau.bagent.processor.UsersProcessor
 import org.hnau.bagent.ui.common.InstallationId
 import org.hnau.bagent.ui.common.LoggedState
 import org.hnau.bagent.ui.common.LogoutedState
@@ -31,14 +31,14 @@ class RootPresenter(
     @Pipe
     interface Dependencies {
 
-        val usersStorage: UsersStorage
+        val usersProcessor: UsersProcessor
 
         val sessionsStorage: SessionsStorage
 
         val authenticator: Authenticator
 
         fun logged(
-            userStorage: UserStorage,
+            userProcessor: UserProcessor,
         ): LoggedPresenter.Dependencies
     }
 
@@ -74,10 +74,10 @@ class RootPresenter(
         .sessions
         .mapState(scope) { sessions -> sessions[idHash] }
         .mapState(scope) { userIdOrNull ->
-            userIdOrNull?.let(dependencies.usersStorage::findUser)
+            userIdOrNull?.let(dependencies.usersProcessor::findUser)
         }
-        .mapWithScope(scope) { scope, userStorageOrNull ->
-            userStorageOrNull.foldNullable(
+        .mapWithScope(scope) { scope, userProcessorOrNull ->
+            userProcessorOrNull.foldNullable(
                 ifNull = {
                     LogoutedPresenter(
                         login = { credentials ->
@@ -88,11 +88,11 @@ class RootPresenter(
                         },
                     ).state.left()
                 },
-                ifNotNull = { userStorage ->
+                ifNotNull = { userProcessor ->
                     LoggedPresenter(
                         scope = scope,
                         dependencies = dependencies.logged(
-                            userStorage = userStorage,
+                            userProcessor = userProcessor,
                         ),
                         logout = { dependencies.sessionsStorage.remove(idHash) },
                     ).state.right()

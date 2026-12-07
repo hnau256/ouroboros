@@ -1,7 +1,7 @@
 package org.hnau.bagent.ui.server.presenter
 
 import kotlinx.coroutines.CoroutineScope
-import org.hnau.bagent.db.UserStorage
+import org.hnau.bagent.processor.UserProcessor
 import org.hnau.bagent.ui.common.LoggedState
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
@@ -14,7 +14,7 @@ class LoggedPresenter(
     @Pipe
     interface Dependencies {
 
-        val userStorage: UserStorage
+        val userProcessor: UserProcessor
     }
 
     val state: LoggedState = LoggedState(

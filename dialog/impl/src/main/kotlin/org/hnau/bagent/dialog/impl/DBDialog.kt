@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.hnau.bagent.dialog.api.ActiveDialogProcessor
 import org.hnau.bagent.dialog.api.DialogMessage
+import org.hnau.bagent.dialog.api.tool.ToolDefinition
+import org.hnau.bagent.dialog.api.tool.ToolId
 import org.hnau.bagent.dialog.impl.handlers.handleLLM
 import org.hnau.bagent.dialog.impl.handlers.handleTools
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
@@ -21,38 +23,39 @@ internal class DBDialog<D>(
     private val dependencies: DialogDependencies<D>,
 ) : ActiveDialogProcessor<D> {
 
-    private val step: StateFlow<DialogStep> = storage
-        .lastMessage
-        .mapState(scope) { lastMessage -> lastMessage.toDialogStep() }
-
     override val description: D
         get() = storage.description
 
-    override val state: StateFlow<ActiveDialogProcessor.State> = step
-        .mapWithScope(scope) { stepScope, step ->
-            step.fold(
-                ifLLM = {
-                    stepScope
-                        .handleLLM(storage, dependencies)
-                        .mapState(stepScope) { failure ->
+    private val getTools: suspend () -> Map<ToolId, ToolDefinition<*, *, *, *, *>> =
+        { dependencies.getTools(storage.description) }
+
+    override val state: StateFlow<ActiveDialogProcessor.State> = storage
+        .dialogState(scope)
+        .mapWithScope(scope) { stateScope, dialogState ->
+            dialogState.fold(
+                ifLLM = { addAnswer ->
+                    stateScope
+                        .handleLLM(
+                            addAnswer = addAnswer,
+                            messages = storage.messages,
+                            getTools = getTools,
+                            llm = dependencies.llm,
+                        )
+                        .mapState(stateScope) { failure ->
                             failure
                                 ?.let { failure -> ActiveDialogProcessor.State.LLMFailed(failure.error, failure.retry) }
                                 ?: ActiveDialogProcessor.State.LLM
                         }
                 },
-                ifTools = { _, calls ->
-                    stepScope.handleTools(calls, storage, dependencies)
+                ifTools = { calls ->
+                    stateScope.handleTools(
+                        calls = calls,
+                        getTools = getTools,
+                    )
                     MutableStateFlow(ActiveDialogProcessor.State.ToolsExecuting)
                 },
-                ifUserInput = { messageIndex ->
-                    MutableStateFlow(
-                        ActiveDialogProcessor.State.UserInput { messages ->
-                            storage.addUserInput(
-                                afterIndex = messageIndex,
-                                messages = messages,
-                            )
-                        }
-                    )
+                ifUserInput = { addInput ->
+                    MutableStateFlow(ActiveDialogProcessor.State.UserInput(addInput))
                 },
             )
         }
@@ -63,7 +66,7 @@ internal class DBDialog<D>(
     ): StateFlow<List<DialogMessage>> = storage
         .messages
         .map { messages ->
-            val tools = dependencies.getTools(storage.description)
+            val tools = getTools()
             messages.map { message -> message.toDialogMessage(tools) }
         }
         .stateIn(scope)

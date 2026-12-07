@@ -17,8 +17,10 @@ import org.hnau.bagent.dialog.api.tool.ToolCallId
 import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.DBToolState
 import org.hnau.bagent.dialog.impl.utils.assistantOrNull
+import org.hnau.bagent.dialog.impl.utils.inProgressOrNull
 import org.hnau.bagent.dialog.impl.utils.readDialogMessages
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
+import org.hnau.bagent.dialog.impl.utils.toolStateOrNull
 import org.hnau.bagent.dialog.impl.utils.withToolState
 
 internal class DialogStorage<D>(
@@ -46,37 +48,37 @@ internal class DialogStorage<D>(
         get() = messagesCache.flow
 
     suspend fun addAssistantMessage(
+        afterIndex: Int,
         parts: NonEmptyList<DBMessage.Assistant.Part>,
     ) {
         update { lastMessage ->
-            listOf(
-                IndexedValue(
-                    index = lastMessage.index + 1,
-                    value = DBMessage.Assistant(parts),
-                )
-            )
+            lastMessage
+                .takeIf { lastMessage.index == afterIndex }
+                ?.let {
+                    listOf(
+                        IndexedValue(
+                            index = afterIndex + 1,
+                            value = DBMessage.Assistant(parts),
+                        )
+                    )
+                }
         }
     }
 
-    suspend fun updateToolProgress(
+    suspend fun setToolState(
+        messageIndex: Int,
         callId: ToolCallId,
-        state: DBToolState.InProgress,
+        state: DBToolState,
     ) {
         update { lastMessage ->
             lastMessage
-                .updateTool(callId, state)
-                ?.let(::listOf)
-        }
-    }
-
-    suspend fun completeToolCall(
-        callId: ToolCallId,
-        result: DBToolState,
-    ) {
-        update { lastMessage ->
-            lastMessage
-                .updateTool(callId, result)
-                ?.let(::listOf)
+                .takeIf { lastMessage.index == messageIndex }
+                ?.value
+                ?.toolStateOrNull(callId)
+                ?.inProgressOrNull()
+                ?.let { lastMessage.value.assistantOrNull() }
+                ?.withToolState(callId, state)
+                ?.let { message -> listOf(IndexedValue(messageIndex, message)) }
         }
     }
 
@@ -97,14 +99,6 @@ internal class DialogStorage<D>(
                 }
         }
     }
-
-    private fun IndexedValue<DBMessage>.updateTool(
-        callId: ToolCallId,
-        state: DBToolState,
-    ): IndexedValue<DBMessage>? = value
-        .assistantOrNull()
-        ?.withToolState(callId, state)
-        ?.let { message -> IndexedValue(index, message) }
 
     private suspend fun update(
         build: (IndexedValue<DBMessage>) -> List<IndexedValue<DBMessage>>?,

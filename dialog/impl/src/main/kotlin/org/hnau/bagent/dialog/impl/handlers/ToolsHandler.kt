@@ -4,67 +4,45 @@ import arrow.core.NonEmptyList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
-import org.hnau.bagent.dialog.impl.DialogDependencies
-import org.hnau.bagent.dialog.impl.ToolCallInfo
-import org.hnau.bagent.dialog.impl.storage.DialogStorage
+import org.hnau.bagent.dialog.api.tool.ToolDefinition
+import org.hnau.bagent.dialog.api.tool.ToolId
+import org.hnau.bagent.dialog.impl.ToolCall
+import org.hnau.bagent.dialog.impl.fold
 import org.hnau.bagent.dialog.impl.utils.DBToolState
-import org.hnau.bagent.dialog.impl.utils.assistantOrNull
 import org.hnau.bagent.dialog.impl.utils.execute
-import org.hnau.bagent.dialog.impl.utils.fold
-import org.hnau.bagent.dialog.impl.utils.toolOrNull
 
-internal fun <D> CoroutineScope.handleTools(
-    calls: NonEmptyList<ToolCallInfo>,
-    storage: DialogStorage<D>,
-    dependencies: DialogDependencies<D>,
+internal fun CoroutineScope.handleTools(
+    calls: NonEmptyList<ToolCall>,
+    getTools: suspend () -> Map<ToolId, ToolDefinition<*, *, *, *, *>>,
 ) {
     calls.forEach { call ->
-        storage
-            .currentToolState(call)
-            ?.fold(
-                ifInProgress = { state ->
-                    launch {
+        call.state.value.fold(
+            ifExecuting = { progress, updateProgress, complete ->
+                launch {
+                    complete(
                         executeCall(
                             call = call,
-                            initialState = state,
-                            storage = storage,
-                            dependencies = dependencies,
+                            progress = progress,
+                            updateProgress = updateProgress,
+                            getTools = getTools,
                         )
-                    }
-                },
-                ifSuccess = {},
-                ifError = {},
-                ifSystemError = {},
-            )
+                    )
+                }
+            },
+            ifCompleted = {},
+        )
     }
 }
 
-private fun DialogStorage<*>.currentToolState(
-    call: ToolCallInfo,
-): DBToolState? = lastMessage
-    .value
-    .value
-    .assistantOrNull()
-    ?.parts
-    ?.firstNotNullOfOrNull { part -> part.toolOrNull()?.takeIf { tool -> tool.callId == call.callId } }
-    ?.state
-
-private suspend fun <D> executeCall(
-    call: ToolCallInfo,
-    initialState: JsonElement,
-    storage: DialogStorage<D>,
-    dependencies: DialogDependencies<D>,
-) {
-    val result = dependencies
-        .getTools(storage.description)[call.toolId]
-        ?.execute(
-            arguments = call.arguments,
-            initialState = initialState,
-            onStateChanged = { state -> storage.updateToolProgress(call.callId, state) },
-        )
-        ?: DBToolState.SystemError("Unknown tool: ${call.toolId.id}")
-    storage.completeToolCall(
-        callId = call.callId,
-        result = result,
+private suspend fun executeCall(
+    call: ToolCall,
+    progress: JsonElement,
+    updateProgress: suspend (DBToolState.InProgress) -> Unit,
+    getTools: suspend () -> Map<ToolId, ToolDefinition<*, *, *, *, *>>,
+): DBToolState = getTools()[call.toolId]
+    ?.execute(
+        arguments = call.arguments,
+        initialState = progress,
+        onStateChanged = updateProgress,
     )
-}
+    ?: DBToolState.SystemError("Unknown tool: ${call.toolId.id}")

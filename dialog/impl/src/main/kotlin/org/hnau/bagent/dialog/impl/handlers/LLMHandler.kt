@@ -1,6 +1,9 @@
 package org.hnau.bagent.dialog.impl.handlers
 
+import arrow.core.Either
+import arrow.core.NonEmptyList
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -8,8 +11,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import org.hnau.bagent.dialog.impl.DialogDependencies
-import org.hnau.bagent.dialog.impl.storage.DialogStorage
+import org.hnau.bagent.dialog.api.llm.LLMAnswerPart
+import org.hnau.bagent.dialog.api.llm.LLMMessage
+import org.hnau.bagent.dialog.api.llm.ToolDescriptor
+import org.hnau.bagent.dialog.api.tool.ToolDefinition
+import org.hnau.bagent.dialog.api.tool.ToolId
+import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.toDBPart
 import org.hnau.bagent.dialog.impl.utils.toDescriptor
 import org.hnau.bagent.dialog.impl.utils.toLLMMessages
@@ -22,36 +29,39 @@ internal class LLMFailure(
     val retry: suspend () -> Unit,
 )
 
-internal fun <D> CoroutineScope.handleLLM(
-    storage: DialogStorage<D>,
-    dependencies: DialogDependencies<D>,
+internal fun CoroutineScope.handleLLM(
+    addAnswer: suspend (NonEmptyList<DBMessage.Assistant.Part>) -> Unit,
+    messages: Flow<List<DBMessage>>,
+    getTools: suspend () -> Map<ToolId, ToolDefinition<*, *, *, *, *>>,
+    llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
 ): StateFlow<LLMFailure?> {
     val attempt = MutableStateFlow(0)
     return attempt
         .mapWithScope(this) { attemptScope, _ ->
             attemptScope.requestLLM(
-                storage = storage,
-                dependencies = dependencies,
+                addAnswer = addAnswer,
+                messages = messages,
+                getTools = getTools,
+                llm = llm,
                 retry = { attempt.update(Int::inc) },
             )
         }
         .flatMapState(this) { failure -> failure }
 }
 
-private fun <D> CoroutineScope.requestLLM(
-    storage: DialogStorage<D>,
-    dependencies: DialogDependencies<D>,
+private fun CoroutineScope.requestLLM(
+    addAnswer: suspend (NonEmptyList<DBMessage.Assistant.Part>) -> Unit,
+    messages: Flow<List<DBMessage>>,
+    getTools: suspend () -> Map<ToolId, ToolDefinition<*, *, *, *, *>>,
+    llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
     retry: suspend () -> Unit,
 ): StateFlow<LLMFailure?> = flow {
-    val tools = dependencies.getTools(storage.description)
-    val messages = storage.messages.first()
-    dependencies
-        .llm(
-            messages.flatMap { message -> message.toLLMMessages(tools) },
-            tools.map { (toolId, tool) -> tool.toDescriptor(toolId) },
-        )
-        .fold(
-            ifLeft = { error -> emit(LLMFailure(error, retry)) },
-            ifRight = { answer -> storage.addAssistantMessage(answer.map { part -> part.toDBPart(tools) }) },
-        )
+    val tools = getTools()
+    llm(
+        messages.first().flatMap { message -> message.toLLMMessages(tools) },
+        tools.map { (toolId, tool) -> tool.toDescriptor(toolId) },
+    ).fold(
+        ifLeft = { error -> emit(LLMFailure(error, retry)) },
+        ifRight = { answer -> addAnswer(answer.map { part -> part.toDBPart(tools) }) },
+    )
 }.stateIn(this, SharingStarted.Eagerly, null)

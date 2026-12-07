@@ -214,3 +214,17 @@ internal fun LLMAnswerPart.toDBPart(
         )
     },
 )
+
+internal fun DBMessage.toolStateOrNull(
+    callId: ToolCallId,
+): DBToolState? = assistantOrNull()
+    ?.parts
+    ?.firstNotNullOfOrNull { part -> part.toolOrNull()?.takeIf { tool -> tool.callId == callId } }
+    ?.state
+
+internal fun DBToolState.inProgressOrNull(): DBToolState.InProgress? = foldRaw(
+    ifInProgress = { inProgress -> inProgress },
+    ifSuccess = { null },
+    ifError = { null },
+    ifSystemError = { null },
+)

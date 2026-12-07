@@ -8,9 +8,9 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
-                api(project(":ui:common"))
-                api(libs.remotestate.client)
-                api(hnau.commons.app.model)
+                implementation(project(":ui:common"))
+                implementation(libs.remotestate.client)
+                implementation(hnau.commons.app.model)
             }
         }
     }

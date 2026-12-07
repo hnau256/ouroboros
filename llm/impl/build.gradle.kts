@@ -4,8 +4,8 @@ plugins {
 }
 
 dependencies {
-    api(project(":llm:api"))
-    implementation(project(":i18n"))
+    implementation(project(":llm:api"))
+    implementation(project(":dto"))
     implementation(libs.koog.agents)
     implementation(libs.koog.deepseek.client)
     implementation(libs.koog.ollama.client)

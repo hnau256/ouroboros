@@ -8,7 +8,10 @@ kotlin {
             dependencies {
                 implementation(project(":ui:client:projector"))
                 implementation(project(":ui:client:model"))
+                implementation(project(":ui:common"))
                 implementation(hnau.commons.app.model)
+                implementation(hnau.commons.app.projector)
+                implementation(hnau.ktor.client.core)
             }
         }
         desktopMain {

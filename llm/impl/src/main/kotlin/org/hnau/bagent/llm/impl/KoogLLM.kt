@@ -6,7 +6,6 @@ import arrow.core.NonEmptyList
 import arrow.core.flatMap
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.dto.markdown.MarkDown
-import org.hnau.bagent.i18n.Strings
 import org.hnau.bagent.llm.api.LLM
 import org.hnau.bagent.llm.api.LLMAnswerPart
 import org.hnau.bagent.llm.api.LLMMessage
@@ -23,6 +22,11 @@ class KoogLLM(
 
         val strings: Strings
     }
+
+    data class Strings(
+        val emptyAnswer: String,
+        val requestFailed: (reason: String?) -> String,
+    )
 
     override suspend fun request(
         config: LLMConnectionConfig,
@@ -44,6 +48,6 @@ class KoogLLM(
                 client.close()
             }
         }
-        .mapLeft { error -> MarkDown(dependencies.strings.llmRequestFailed(error.message)) }
+        .mapLeft { error -> MarkDown(dependencies.strings.requestFailed(error.message)) }
         .flatMap { answer -> answer.toLLMAnswerParts(dependencies.strings) }
 }

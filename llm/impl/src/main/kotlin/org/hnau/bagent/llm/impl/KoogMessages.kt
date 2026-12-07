@@ -10,7 +10,6 @@ import arrow.core.raise.either
 import arrow.core.right
 import arrow.core.toNonEmptyListOrNull
 import org.hnau.bagent.dto.markdown.MarkDown
-import org.hnau.bagent.i18n.Strings
 import org.hnau.bagent.llm.api.LLMAnswerPart
 import org.hnau.bagent.llm.api.LLMMessage
 import org.hnau.bagent.llm.api.fold
@@ -106,13 +105,13 @@ private fun NonEmptyList<LLMAnswerPart>.toKoogAssistant(): KoogMessage = KoogMes
 )
 
 internal fun KoogMessage.Assistant.toLLMAnswerParts(
-    strings: Strings,
+    strings: KoogLLM.Strings,
 ): Either<MarkDown, NonEmptyList<LLMAnswerPart>> = either {
     parts
         .map { part -> part.toLLMAnswerPart().bind() }
         .toNonEmptyListOrNull()
         .foldNullable(
-            ifNull = { raise(MarkDown(strings.llmEmptyAnswer)) },
+            ifNull = { raise(MarkDown(strings.emptyAnswer)) },
             ifNotNull = { parts -> parts },
         )
 }

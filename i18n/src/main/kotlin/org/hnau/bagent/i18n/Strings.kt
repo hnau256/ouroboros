@@ -1,6 +1,10 @@
 package org.hnau.bagent.i18n
 
+import org.hnau.bagent.llm.impl.KoogLLM
+
 data class Strings(
-    val llmEmptyAnswer: String = "LLM returned an empty answer",
-    val llmRequestFailed: (reason: String?) -> String = { reason -> "LLM request failed: $reason" },
+    val koog: KoogLLM.Strings = KoogLLM.Strings(
+        emptyAnswer = "LLM returned an empty answer",
+        requestFailed = { reason -> "LLM request failed: $reason" },
+    ),
 )

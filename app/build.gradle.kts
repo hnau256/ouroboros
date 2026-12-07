@@ -11,6 +11,7 @@ dependencies {
     implementation(project(":db"))
     implementation(project(":i18n"))
     implementation(project(":llm:impl"))
+    implementation(project(":llm:api"))
     implementation(project(":dialog:api"))
     implementation(project(":dialog:impl"))
     implementation(project(":ui:common"))

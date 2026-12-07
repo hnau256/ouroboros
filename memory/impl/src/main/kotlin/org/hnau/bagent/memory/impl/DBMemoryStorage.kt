@@ -2,13 +2,11 @@ package org.hnau.bagent.memory.impl
 
 import arrow.core.NonEmptyList
 import arrow.core.toNonEmptyListOrNull
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.db.utils.inTransaction
 import org.hnau.bagent.db.utils.nextTimestamp
@@ -59,18 +57,16 @@ internal class DBMemoryStorage(
     override suspend fun edit(
         edits: NonEmptyList<MemoryEdit>,
     ) {
-        withContext(NonCancellable) {
-            mutex.withLock {
-                val applied = edits.fold(
-                    Applied(
-                        records = records.value,
-                        operations = emptyList(),
-                    ),
-                ) { applied, edit -> applied.apply(edit) }
-                dbAccessor.withConnection { connection ->
-                    connection.inTransaction {
-                        applied.operations.forEach { operation -> operation() }
-                    }
+        mutex.withLock {
+            val applied = edits.fold(
+                Applied(
+                    records = records.value,
+                    operations = emptyList(),
+                ),
+            ) { applied, edit -> applied.apply(edit) }
+            dbAccessor.withConnection { connection ->
+                connection.inTransaction {
+                    applied.operations.forEach { operation -> operation() }
                 }
                 records.value = applied.records
             }

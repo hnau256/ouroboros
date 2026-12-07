@@ -3,14 +3,12 @@ package org.hnau.bagent.dialog.impl.storage
 import arrow.core.NonEmptyList
 import arrow.core.nonEmptyListOf
 import arrow.core.toNonEmptyListOrNull
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.db.utils.WhileSubscribedCache
 import org.hnau.bagent.db.utils.inTransaction
@@ -100,20 +98,10 @@ internal class DialogStorage(
     }
 
     suspend fun terminate() {
-        locked {
+        mutex.withLock {
             dbAccessor.withConnection { connection ->
                 connection.setDialogTerminated(key)
-            }
-            isTerminated.value = true
-        }
-    }
-
-    private suspend fun locked(
-        block: suspend () -> Unit,
-    ) {
-        withContext(NonCancellable) {
-            mutex.withLock {
-                block()
+                isTerminated.value = true
             }
         }
     }
@@ -121,16 +109,15 @@ internal class DialogStorage(
     private suspend fun update(
         build: (Timestamped<DBMessage>) -> NonEmptyList<Timestamped<DBMessage>>,
     ) {
-        locked {
-            build(current).let { messages ->
-                dbAccessor.withConnection { connection ->
-                    connection.inTransaction {
-                        messages.forEach { message ->
-                            saveDialogMessage(
-                                key = key,
-                                message = message,
-                            )
-                        }
+        mutex.withLock {
+            val messages = build(current)
+            dbAccessor.withConnection { connection ->
+                connection.inTransaction {
+                    messages.forEach { message ->
+                        saveDialogMessage(
+                            key = key,
+                            message = message,
+                        )
                     }
                 }
                 setCurrent(messages.last())

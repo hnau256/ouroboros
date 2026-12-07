@@ -25,11 +25,19 @@ CREATE TABLE dialogs (
     is_terminated INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE dialog_messages (
+CREATE TABLE messages (
     dialog_id INTEGER NOT NULL,
     timestamp INTEGER NOT NULL,
     message   TEXT NOT NULL,
     PRIMARY KEY (dialog_id, timestamp),
-    CONSTRAINT dialog_messages_dialog_id_fk
+    CONSTRAINT messages_dialog_id_fk
         FOREIGN KEY (dialog_id) REFERENCES dialogs (id) ON DELETE CASCADE
+);
+
+CREATE TABLE memory_records (
+    owner     TEXT NOT NULL,
+    timestamp INTEGER NOT NULL,
+    content   TEXT NOT NULL,
+    is_new    INTEGER NOT NULL,
+    PRIMARY KEY (owner, timestamp)
 );

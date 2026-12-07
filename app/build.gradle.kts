@@ -23,6 +23,7 @@ dependencies {
     testImplementation(hnau.ktor.client.cio)
     testImplementation(libs.remotestate.client)
     testImplementation(libs.bcrypt)
+    testImplementation(project(":memory:api"))
 }
 
 tasks.test {

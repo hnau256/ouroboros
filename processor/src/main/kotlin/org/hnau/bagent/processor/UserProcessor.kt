@@ -14,6 +14,8 @@ import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.llm.api.message.Message
 import org.hnau.bagent.llm.api.message.RequestMessage
 import org.hnau.bagent.llm.api.message.RequestRole
+import org.hnau.bagent.memory.api.MemoryEdit
+import org.hnau.bagent.memory.api.MemoryStorage
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import kotlin.uuid.Uuid
 
@@ -22,6 +24,7 @@ class UserProcessor internal constructor(
     private val storage: UserStorage,
     val dialogs: StateFlow<Map<UserDialog, ActiveDialogProcessor>>,
     private val startNewDialog: suspend (description: UserDialog, initialMessages: NonEmptyList<RequestMessage>) -> Unit,
+    val memory: MemoryStorage,
     private val strings: UsersProcessor.Strings,
 ) {
 
@@ -45,17 +48,24 @@ class UserProcessor internal constructor(
         launch {
             while (true) {
                 hasMainCircle.first { hasMainCircle -> !hasMainCircle }
+                val records = memory.getRecordsWithNew()
                 startNewDialog(
                     UserDialog.MainCircle(uuid = Uuid.random()),
                     nonEmptyListOf(
-                        RequestMessage(
-                            parts = nonEmptyListOf(Message(strings.mainCircleSystemPrompt)),
-                            role = RequestRole.System,
-                        ),
+                        systemMessage(strings.mainCircleSystemPrompt),
+                        systemMessage(strings.mainCircleMemory(records.old, records.new)),
                     ),
                 )
+                memory.edit(records.new.map { record -> MemoryEdit.MarkOld(record.timestamp) })
                 hasMainCircle.first { hasMainCircle -> hasMainCircle }
             }
         }
     }
 }
+
+private fun systemMessage(
+    text: String,
+): RequestMessage = RequestMessage(
+    parts = nonEmptyListOf(Message(text)),
+    role = RequestRole.System,
+)

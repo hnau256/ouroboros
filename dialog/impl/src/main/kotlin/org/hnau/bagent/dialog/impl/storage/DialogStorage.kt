@@ -1,9 +1,8 @@
 package org.hnau.bagent.dialog.impl.storage
 
-import org.hnau.commons.kotlin.foldNullable
-import arrow.core.toNonEmptyListOrNull
 import arrow.core.NonEmptyList
 import arrow.core.nonEmptyListOf
+import arrow.core.toNonEmptyListOrNull
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,22 +14,23 @@ import kotlinx.coroutines.withContext
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.db.utils.WhileSubscribedCache
 import org.hnau.bagent.db.utils.inTransaction
+import org.hnau.bagent.db.utils.nextTimestamp
+import org.hnau.bagent.db.utils.timestamped
 import org.hnau.bagent.dialog.impl.utils.DBDialogKey
 import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.DBToolState
-import org.hnau.bagent.dialog.impl.utils.Timestamped
 import org.hnau.bagent.dialog.impl.utils.fold
-import org.hnau.bagent.dialog.impl.utils.map
-import org.hnau.bagent.dialog.impl.utils.nextTimestamp
 import org.hnau.bagent.dialog.impl.utils.readDialogMessages
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
 import org.hnau.bagent.dialog.impl.utils.setDialogTerminated
-import org.hnau.bagent.dialog.impl.utils.timestamped
 import org.hnau.bagent.dialog.impl.utils.toolOrNull
 import org.hnau.bagent.dialog.impl.utils.withToolState
+import org.hnau.bagent.dto.time.Timestamped
+import org.hnau.bagent.dto.time.map
 import org.hnau.bagent.llm.api.message.RequestMessage
 import org.hnau.bagent.llm.api.tool.ToolCallId
 import org.hnau.commons.kotlin.foldBoolean
+import org.hnau.commons.kotlin.foldNullable
 
 internal class DialogStorage(
     private val key: DBDialogKey,

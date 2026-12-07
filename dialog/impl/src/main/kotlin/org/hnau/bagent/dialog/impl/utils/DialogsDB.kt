@@ -3,6 +3,9 @@ package org.hnau.bagent.dialog.impl.utils
 import arrow.core.NonEmptyList
 import arrow.core.toNonEmptyListOrNull
 import org.hnau.bagent.db.utils.buildList
+import org.hnau.bagent.db.utils.epochMicroseconds
+import org.hnau.bagent.db.utils.instantFromEpochMicroseconds
+import org.hnau.bagent.dto.time.Timestamped
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.ResultSet
@@ -14,7 +17,7 @@ private object DialogsDBConstants {
     const val DescriptionColumn = "description"
     const val IsTerminatedColumn = "is_terminated"
 
-    const val MessagesTable = "dialog_messages"
+    const val MessagesTable = "messages"
     const val DialogIdColumn = "dialog_id"
     const val TimestampColumn = "timestamp"
     const val MessageColumn = "message"

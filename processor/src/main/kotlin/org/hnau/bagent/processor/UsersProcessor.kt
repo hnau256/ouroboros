@@ -1,6 +1,7 @@
 package org.hnau.bagent.processor
 
 import arrow.core.Either
+import arrow.core.NonEmptyList
 import arrow.core.left
 import arrow.core.right
 import kotlinx.coroutines.CoroutineScope
@@ -13,8 +14,11 @@ import org.hnau.bagent.dialog.impl.createDBDialogsProcessor
 import org.hnau.bagent.dto.dialog.UserDialog
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.dto.markdown.MarkDown
+import org.hnau.bagent.dto.time.Timestamped
 import org.hnau.bagent.dto.user.UserId
 import org.hnau.bagent.llm.api.LLM
+import org.hnau.bagent.memory.api.MemoryStorage
+import org.hnau.bagent.memory.impl.createDBMemoryStorages
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
@@ -25,6 +29,7 @@ class UsersProcessor private constructor(
     scope: CoroutineScope,
     private val usersStorage: UsersStorage,
     dialogsProcessor: DialogsProcessor<KeyValue<UserId, UserDialog>>,
+    getMemory: (UserId) -> MemoryStorage,
     strings: Strings,
 ) {
 
@@ -44,6 +49,7 @@ class UsersProcessor private constructor(
         val llmNotConfigured: String,
         val userNotFound: String,
         val mainCircleSystemPrompt: String,
+        val mainCircleMemory: (old: List<Timestamped<MarkDown>>, new: NonEmptyList<Timestamped<MarkDown>>) -> String,
     )
 
     val users: StateFlow<Map<UserId, UserProcessor>> = usersStorage
@@ -68,6 +74,7 @@ class UsersProcessor private constructor(
                         initialMessages = initialMessages,
                     )
                 },
+                memory = getMemory(storage.userId),
                 strings = strings,
             )
         }
@@ -91,6 +98,10 @@ class UsersProcessor private constructor(
             return UsersProcessor(
                 scope = scope,
                 usersStorage = usersStorage,
+                getMemory = createDBMemoryStorages(
+                    dbAccessor = dependencies.dbAccessor,
+                    ownerSerializer = UserId.serializer(),
+                ),
                 strings = dependencies.strings,
                 dialogsProcessor = createDBDialogsProcessor(
                     scope = scope,

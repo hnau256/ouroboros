@@ -116,6 +116,7 @@ class UIServerTest {
                             llmNotConfigured = "LLM is not configured",
                             userNotFound = "User is not found",
                             mainCircleSystemPrompt = "Test assistant",
+                            mainCircleMemory = { _, _ -> "Test memory" },
                         ),
                     ),
                 )

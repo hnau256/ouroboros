@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.serialization.KSerializer
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.db.utils.inTransaction
+import org.hnau.bagent.db.utils.timestamped
 import org.hnau.bagent.dialog.api.ActiveDialogProcessor
 import org.hnau.bagent.dialog.api.dialogs.DialogsProcessor
 import org.hnau.bagent.dialog.api.tool.ToolDefinition
@@ -18,12 +19,11 @@ import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.DialogJson
 import org.hnau.bagent.dialog.impl.utils.combineAll
 import org.hnau.bagent.dialog.impl.utils.insertDialog
-import org.hnau.bagent.dialog.impl.utils.map
 import org.hnau.bagent.dialog.impl.utils.readActiveDialogs
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
-import org.hnau.bagent.dialog.impl.utils.timestamped
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.dto.markdown.MarkDown
+import org.hnau.bagent.dto.time.map
 import org.hnau.bagent.llm.api.LLM
 import org.hnau.bagent.llm.api.message.RequestMessage
 import org.hnau.bagent.llm.api.tool.ToolId

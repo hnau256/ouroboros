@@ -1,23 +1,17 @@
 package org.hnau.bagent.processor
 
 import arrow.core.NonEmptyList
-import arrow.core.nonEmptyListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.hnau.bagent.db.UserStorage
 import org.hnau.bagent.dialog.api.ActiveDialogProcessor
 import org.hnau.bagent.dto.dialog.UserDialog
 import org.hnau.bagent.dto.dialog.fold
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
-import org.hnau.bagent.llm.api.message.Message
 import org.hnau.bagent.llm.api.message.RequestMessage
-import org.hnau.bagent.llm.api.message.RequestRole
-import org.hnau.bagent.memory.api.MemoryEdit
 import org.hnau.bagent.memory.api.MemoryStorage
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
-import kotlin.uuid.Uuid
 
 class UserProcessor internal constructor(
     scope: CoroutineScope,
@@ -47,25 +41,13 @@ class UserProcessor internal constructor(
         }
         launch {
             while (true) {
-                hasMainCircle.first { hasMainCircle -> !hasMainCircle }
-                val records = memory.getRecordsWithNew()
-                startNewDialog(
-                    UserDialog.MainCircle(uuid = Uuid.random()),
-                    nonEmptyListOf(
-                        systemMessage(strings.mainCircleSystemPrompt),
-                        systemMessage(strings.mainCircleMemory(records.old, records.new)),
-                    ),
+                runMainCircleIteration(
+                    hasMainCircle = hasMainCircle,
+                    memory = memory,
+                    startNewDialog = startNewDialog,
+                    strings = strings,
                 )
-                memory.edit(records.new.map { record -> MemoryEdit.MarkOld(record.timestamp) })
-                hasMainCircle.first { hasMainCircle -> hasMainCircle }
             }
         }
     }
 }
-
-private fun systemMessage(
-    text: String,
-): RequestMessage = RequestMessage(
-    parts = nonEmptyListOf(Message(text)),
-    role = RequestRole.System,
-)

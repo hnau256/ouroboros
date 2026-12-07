@@ -25,11 +25,10 @@ internal value class DBDialogKey(
 
 internal fun Connection.insertDialog(
     description: String,
-): DBDialogKey? = prepareStatement(
+): DBDialogKey = prepareStatement(
     """
     INSERT INTO ${DialogsDBConstants.DialogsTable} (${DialogsDBConstants.DescriptionColumn})
     VALUES (?)
-    ON CONFLICT (${DialogsDBConstants.DescriptionColumn}) DO NOTHING
     RETURNING ${DialogsDBConstants.IdColumn}
     """.trimIndent()
 )
@@ -45,7 +44,7 @@ internal fun Connection.insertDialog(
                 }
             }
     }
-    .firstOrNull()
+    .first()
 
 internal fun Connection.setDialogTerminated(
     key: DBDialogKey,

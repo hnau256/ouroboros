@@ -57,7 +57,7 @@ sealed interface ToolCallState {
     data object Completed : ToolCallState
 }
 
-internal fun <D> DialogStorage<D>.dialogState(
+internal fun DialogStorage.dialogState(
     scope: CoroutineScope,
 ): StateFlow<DialogState> = lastMessage.flatMapWithScope(scope) { scope, lastMessage ->
     val llm = DialogState.LLM(addAnswer = ::addAssistantMessage)
@@ -95,9 +95,9 @@ internal fun <D> DialogStorage<D>.dialogState(
     )
 }
 
-private fun <D> StoredToolCall.toToolCall(
+private fun StoredToolCall.toToolCall(
     scope: CoroutineScope,
-    storage: DialogStorage<D>,
+    storage: DialogStorage,
 ): ToolCall = ToolCall(
     toolId = toolId,
     arguments = arguments,

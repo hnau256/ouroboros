@@ -1,6 +1,5 @@
 package org.hnau.bagent.dialog.api.dialogs
 
-import arrow.core.Either
 import arrow.core.NonEmptyList
 import kotlinx.coroutines.flow.StateFlow
 import org.hnau.bagent.dialog.api.ActiveDialogProcessor
@@ -14,7 +13,5 @@ interface DialogsProcessor<D> {
     suspend fun startNewDialog(
         description: D,
         initialMessages: NonEmptyList<RequestMessage>,
-    ): Either<DialogAlreadyExists, Unit>
-
-    data object DialogAlreadyExists
+    )
 }

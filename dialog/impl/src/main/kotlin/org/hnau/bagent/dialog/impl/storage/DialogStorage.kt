@@ -30,9 +30,8 @@ import org.hnau.bagent.dialog.impl.utils.toolOrNull
 import org.hnau.bagent.dialog.impl.utils.withToolState
 import org.hnau.commons.kotlin.foldBoolean
 
-internal class DialogStorage<D>(
+internal class DialogStorage(
     private val key: DBDialogKey,
-    val description: D,
     private val dbAccessor: DBAccessor,
     initialLastMessage: Timestamped<DBMessage>,
 ) {

@@ -2,8 +2,6 @@ package org.hnau.bagent.dialog.impl
 
 import arrow.core.Either
 import arrow.core.NonEmptyList
-import arrow.core.left
-import arrow.core.right
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,13 +26,13 @@ import org.hnau.bagent.dialog.impl.utils.map
 import org.hnau.bagent.dialog.impl.utils.readActiveDialogs
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
 import org.hnau.bagent.dialog.impl.utils.timestamped
+import org.hnau.bagent.dialog.impl.utils.toToolsMap
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.foldBoolean
-import org.hnau.commons.kotlin.foldNullable
 
 suspend fun <D> createDBDialogsProcessor(
     scope: CoroutineScope,
@@ -43,22 +41,27 @@ suspend fun <D> createDBDialogsProcessor(
     llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
     getToolsForDialog: suspend (D) -> List<KeyValue<ToolId, ToolDefinition<*, *, *, *, *>>>,
 ): DialogsProcessor<D> {
+
     val environment = DialogEnvironment(
         dbAccessor = dbAccessor,
         descriptionSerializer = descriptionSerializer,
         llm = llm,
         getToolsForDialog = getToolsForDialog,
     )
+
     val storages = dbAccessor
         .withConnection { connection -> connection.readActiveDialogs() }
         .map { row ->
-            DialogStorage(
-                key = row.key,
-                description = DialogJson.decodeFromString(descriptionSerializer, row.description),
-                dbAccessor = dbAccessor,
-                initialLastMessage = row.lastMessage,
+            KeyValue(
+                key = DialogJson.decodeFromString(descriptionSerializer, row.description),
+                value = DialogStorage(
+                    key = row.key,
+                    dbAccessor = dbAccessor,
+                    initialLastMessage = row.lastMessage,
+                ),
             )
         }
+
     return DBDialogsProcessor(
         scope = scope,
         environment = environment,
@@ -69,10 +72,10 @@ suspend fun <D> createDBDialogsProcessor(
 private class DBDialogsProcessor<D>(
     scope: CoroutineScope,
     private val environment: DialogEnvironment<D>,
-    initialStorages: List<DialogStorage<D>>,
+    initialStorages: List<KeyValue<D, DialogStorage>>,
 ) : DialogsProcessor<D> {
 
-    private val storages: MutableStateFlow<List<DialogStorage<D>>> =
+    private val storages: MutableStateFlow<List<KeyValue<D, DialogStorage>>> =
         MutableStateFlow(initialStorages)
 
     override val dialogs: StateFlow<List<KeyValue<D, ActiveDialogProcessor>>> = storages
@@ -80,6 +83,7 @@ private class DBDialogsProcessor<D>(
             storages
                 .map { storage ->
                     storage
+                        .value
                         .isTerminated
                         .mapState(scope) { isTerminated ->
                             isTerminated.foldBoolean(
@@ -93,14 +97,15 @@ private class DBDialogsProcessor<D>(
         .mapState(scope) { storages -> storages.filterNotNull() }
         .mapListReusable(
             scope = scope,
-            extractKey = DialogStorage<D>::description,
-        ) { scope, storage ->
+            extractKey = KeyValue<D, DialogStorage>::key,
+        ) { scope, (description, storage) ->
             KeyValue<D, ActiveDialogProcessor>(
-                key = storage.description,
+                key = description,
                 value = DBDialog(
                     scope = scope,
                     storage = storage,
-                    environment = environment,
+                    llm = environment.llm,
+                    loadTools = { environment.getToolsForDialog(description).toToolsMap() },
                 ),
             )
         }
@@ -108,40 +113,43 @@ private class DBDialogsProcessor<D>(
     override suspend fun startNewDialog(
         description: D,
         initialMessages: NonEmptyList<RequestMessage>,
-    ): Either<DialogsProcessor.DialogAlreadyExists, Unit> {
+    ) {
+
         val messages = initialMessages
             .timestamped(after = null)
             .map { message -> message.map(DBMessage::Request) }
-        val key = environment.dbAccessor.withConnection { connection ->
-            connection.inTransaction {
-                insertDialog(
-                    description = DialogJson.encodeToString(environment.descriptionSerializer, description),
-                ).foldNullable(
-                    ifNull = { null },
-                    ifNotNull = { key ->
-                        messages.forEach { message ->
-                            saveDialogMessage(
-                                key = key,
-                                message = message,
-                            )
-                        }
-                        key
-                    },
-                )
+
+        val key = environment
+            .dbAccessor
+            .withConnection { connection ->
+                connection.inTransaction {
+                    val key = insertDialog(
+                        description = DialogJson.encodeToString(
+                            environment.descriptionSerializer,
+                            description
+                        ),
+                    )
+                    messages.forEach { message ->
+                        saveDialogMessage(
+                            key = key,
+                            message = message,
+                        )
+                    }
+                    key
+                }
             }
-        }
-        return key.foldNullable(
-            ifNull = { DialogsProcessor.DialogAlreadyExists.left() },
-            ifNotNull = { key ->
-                val storage = DialogStorage(
-                    key = key,
-                    description = description,
-                    dbAccessor = environment.dbAccessor,
-                    initialLastMessage = messages.last(),
-                )
-                storages.update { storages -> storages + storage }
-                Unit.right()
-            },
+
+        val storage = KeyValue(
+            key = description,
+            value = DialogStorage(
+                key = key,
+                dbAccessor = environment.dbAccessor,
+                initialLastMessage = messages.last(),
+            ),
         )
+
+        storages.update { storages ->
+            storages + storage
+        }
     }
 }

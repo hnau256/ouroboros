@@ -16,12 +16,14 @@ import org.hnau.bagent.dialog.api.llm.fold
 import org.hnau.bagent.dialog.api.message.Message
 import org.hnau.bagent.dialog.api.message.ReasoningInfo
 import org.hnau.bagent.dialog.api.message.RequestMessage
-import org.hnau.bagent.dialog.api.tool.ToolDefinition
 import org.hnau.bagent.dialog.api.tool.ToolCallId
+import org.hnau.bagent.dialog.api.tool.ToolDefinition
 import org.hnau.bagent.dialog.api.tool.ToolId
 import org.hnau.bagent.dialog.api.tool.ToolState
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.gen.fold.annotations.Fold
+import org.hnau.commons.kotlin.foldBoolean
+import org.hnau.commons.kotlin.foldNullable
 
 @Fold
 @Serializable
@@ -88,9 +90,10 @@ private fun DBMessage.Assistant.Part.toDialogMessagePart(
         DialogMessage.Assistant.Part.Tool(
             callId = callId,
             id = id,
-            arguments = tool
-                ?.describeArgumentsJson(arguments)
-                ?: jsonBlock(arguments),
+            arguments = tool.foldNullable(
+                ifNull = { jsonBlock(arguments) },
+                ifNotNull = { tool -> tool.describeArgumentsJson(arguments) },
+            ),
             state = state.toToolState(tool),
         )
     },
@@ -137,7 +140,10 @@ internal fun DBMessage.assistantOrNull(): DBMessage.Assistant? = foldRaw(
 private fun DBToolState.toToolState(
     tool: ToolDefinition<*, *, *, *, *>?,
 ): ToolState = ToolState(
-    description = tool?.describeStateJson(this) ?: describeWithoutTool(),
+    description = tool.foldNullable(
+        ifNull = { describeWithoutTool() },
+        ifNotNull = { tool -> tool.describeStateJson(this) },
+    ),
     type = fold(
         ifInProgress = { ToolState.Type.InProgress },
         ifSuccess = { ToolState.Type.Success },
@@ -160,14 +166,20 @@ private fun DBMessage.Assistant.Part.Tool.toLLMToolResult(
     ifSuccess = { result ->
         LLMMessage.ToolResult(
             callId = callId,
-            content = tool?.resultToLLMJson(result) ?: result.toString(),
+            content = tool.foldNullable(
+                ifNull = { result.toString() },
+                ifNotNull = { tool -> tool.resultToLLMJson(result) },
+            ),
             type = LLMMessage.ToolResult.Type.Success,
         )
     },
     ifError = { error ->
         LLMMessage.ToolResult(
             callId = callId,
-            content = tool?.errorToLLMJson(error) ?: error.toString(),
+            content = tool.foldNullable(
+                ifNull = { error.toString() },
+                ifNotNull = { tool -> tool.errorToLLMJson(error) },
+            ),
             type = LLMMessage.ToolResult.Type.Error,
         )
     },
@@ -188,11 +200,16 @@ internal fun DBMessage.withToolState(
     ifAssistant = { assistant ->
         assistant.copy(
             parts = assistant.parts.map { part ->
-                part
-                    .toolOrNull()
-                    ?.takeIf { tool -> tool.callId == callId }
-                    ?.copy(state = state)
-                    ?: part
+                part.foldRaw(
+                    ifText = { text -> text },
+                    ifReasoning = { reasoning -> reasoning },
+                    ifTool = { tool ->
+                        (tool.callId == callId).foldBoolean(
+                            ifTrue = { tool.copy(state = state) },
+                            ifFalse = { tool },
+                        )
+                    },
+                )
             }
         )
     },
@@ -208,9 +225,10 @@ internal fun LLMAnswerPart.toDBPart(
             callId = callId,
             id = toolId,
             arguments = arguments,
-            state = tools[toolId]
-                ?.start(arguments)
-                ?: DBToolState.SystemError("Unknown tool: ${toolId.id}"),
+            state = tools[toolId].foldNullable(
+                ifNull = { DBToolState.SystemError("Unknown tool: ${toolId.id}") },
+                ifNotNull = { tool -> tool.start(arguments) },
+            ),
         )
     },
 )

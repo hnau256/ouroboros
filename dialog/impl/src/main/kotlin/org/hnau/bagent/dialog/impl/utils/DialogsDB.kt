@@ -65,7 +65,7 @@ internal fun Connection.setDialogTerminated(
 
 internal fun Connection.saveDialogMessage(
     key: DBDialogKey,
-    message: TimedMessage,
+    message: Timestamped<DBMessage>,
 ) {
     prepareStatement(
         """
@@ -82,7 +82,7 @@ internal fun Connection.saveDialogMessage(
         .apply {
             setLong(1, key.id)
             setLong(2, message.timestamp.epochMicroseconds)
-            setString(3, DialogJson.encodeToString(DBMessage.serializer(), message.message))
+            setString(3, DialogJson.encodeToString(DBMessage.serializer(), message.value))
         }
         .use(PreparedStatement::executeUpdate)
 }
@@ -90,7 +90,7 @@ internal fun Connection.saveDialogMessage(
 internal data class DBDialogRow(
     val key: DBDialogKey,
     val description: String,
-    val lastMessage: TimedMessage,
+    val lastMessage: Timestamped<DBMessage>,
 )
 
 internal fun Connection.readActiveDialogs(): List<DBDialogRow> = prepareStatement(
@@ -118,7 +118,7 @@ internal fun Connection.readActiveDialogs(): List<DBDialogRow> = prepareStatemen
                     DBDialogRow(
                         key = DBDialogKey(getLong(DialogsDBConstants.IdColumn)),
                         description = getString(DialogsDBConstants.DescriptionColumn),
-                        lastMessage = readTimedMessage(),
+                        lastMessage = readTimestampedMessage(),
                     )
                 }
             }
@@ -126,7 +126,7 @@ internal fun Connection.readActiveDialogs(): List<DBDialogRow> = prepareStatemen
 
 internal fun Connection.readDialogMessages(
     key: DBDialogKey,
-): List<TimedMessage> = prepareStatement(
+): List<Timestamped<DBMessage>> = prepareStatement(
     """
     SELECT ${DialogsDBConstants.TimestampColumn},
            ${DialogsDBConstants.MessageColumn}
@@ -143,14 +143,14 @@ internal fun Connection.readDialogMessages(
             .executeQuery()
             .use { resultSet ->
                 buildList(resultSet = resultSet) {
-                    readTimedMessage()
+                    readTimestampedMessage()
                 }
             }
     }
 
-private fun ResultSet.readTimedMessage(): TimedMessage = TimedMessage(
+private fun ResultSet.readTimestampedMessage(): Timestamped<DBMessage> = Timestamped(
     timestamp = instantFromEpochMicroseconds(getLong(DialogsDBConstants.TimestampColumn)),
-    message = DialogJson.decodeFromString(
+    value = DialogJson.decodeFromString(
         DBMessage.serializer(),
         getString(DialogsDBConstants.MessageColumn),
     ),

@@ -20,17 +20,21 @@ import org.hnau.bagent.dialog.api.message.RequestMessage
 import org.hnau.bagent.dialog.api.tool.ToolDefinition
 import org.hnau.bagent.dialog.api.tool.ToolId
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
+import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.DialogJson
 import org.hnau.bagent.dialog.impl.utils.combineAll
 import org.hnau.bagent.dialog.impl.utils.insertDialog
+import org.hnau.bagent.dialog.impl.utils.map
 import org.hnau.bagent.dialog.impl.utils.readActiveDialogs
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
-import org.hnau.bagent.dialog.impl.utils.toTimedMessages
+import org.hnau.bagent.dialog.impl.utils.timestamped
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
+import org.hnau.commons.kotlin.foldBoolean
+import org.hnau.commons.kotlin.foldNullable
 
 suspend fun <D> createDBDialogsProcessor(
     scope: CoroutineScope,
@@ -78,7 +82,10 @@ private class DBDialogsProcessor<D>(
                     storage
                         .isTerminated
                         .mapState(scope) { isTerminated ->
-                            storage.takeIf { !isTerminated }
+                            isTerminated.foldBoolean(
+                                ifTrue = { null },
+                                ifFalse = { storage },
+                            )
                         }
                 }
                 .combineAll(scope)
@@ -102,28 +109,39 @@ private class DBDialogsProcessor<D>(
         description: D,
         initialMessages: NonEmptyList<RequestMessage>,
     ): Either<DialogsProcessor.DialogAlreadyExists, Unit> {
-        val messages = initialMessages.toTimedMessages(after = null)
+        val messages = initialMessages
+            .timestamped(after = null)
+            .map { message -> message.map(DBMessage::Request) }
         val key = dependencies.dbAccessor.withConnection { connection ->
             connection.inTransaction {
                 insertDialog(
                     description = DialogJson.encodeToString(dependencies.descriptionSerializer, description),
-                )?.also { key ->
-                    messages.forEach { message ->
-                        saveDialogMessage(
-                            key = key,
-                            message = message,
-                        )
-                    }
-                }
+                ).foldNullable(
+                    ifNull = { null },
+                    ifNotNull = { key ->
+                        messages.forEach { message ->
+                            saveDialogMessage(
+                                key = key,
+                                message = message,
+                            )
+                        }
+                        key
+                    },
+                )
             }
-        } ?: return DialogsProcessor.DialogAlreadyExists.left()
-        val storage = DialogStorage(
-            key = key,
-            description = description,
-            dbAccessor = dependencies.dbAccessor,
-            initialLastMessage = messages.last(),
+        }
+        return key.foldNullable(
+            ifNull = { DialogsProcessor.DialogAlreadyExists.left() },
+            ifNotNull = { key ->
+                val storage = DialogStorage(
+                    key = key,
+                    description = description,
+                    dbAccessor = dependencies.dbAccessor,
+                    initialLastMessage = messages.last(),
+                )
+                storages.update { storages -> storages + storage }
+                Unit.right()
+            },
         )
-        storages.update { storages -> storages + storage }
-        return Unit.right()
     }
 }

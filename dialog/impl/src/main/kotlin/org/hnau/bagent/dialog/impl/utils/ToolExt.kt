@@ -24,6 +24,8 @@ import org.hnau.bagent.dialog.api.tool.ToolDefinition
 import org.hnau.bagent.dialog.api.tool.ToolId
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.KeyValue
+import org.hnau.commons.kotlin.foldBoolean
+import org.hnau.commons.kotlin.foldNullable
 
 internal fun ToolDefinition<*, *, *, *, *>.toDescriptor(
     id: ToolId,
@@ -128,10 +130,10 @@ private fun <A> LLMBinding.Arguments<A>.decode(
 
 private fun parseArguments(
     arguments: String,
-): JsonObject = when (arguments.isBlank()) {
-    true -> JsonObject(emptyMap())
-    false -> DialogJson.parseToJsonElement(arguments).jsonObject
-}
+): JsonObject = arguments.isBlank().foldBoolean(
+    ifTrue = { JsonObject(emptyMap()) },
+    ifFalse = { DialogJson.parseToJsonElement(arguments).jsonObject },
+)
 
 @Suppress("UNCHECKED_CAST")
 private fun <A> LLMBinding.Arguments<A>.decode(
@@ -153,7 +155,10 @@ private fun <T> LLMBinding.Argument<T>.decode(
     arguments: JsonObject,
 ): T = DialogJson.decodeFromJsonElement(
     serializer,
-    arguments[name] ?: JsonNull,
+    arguments[name].foldNullable(
+        ifNull = { JsonNull },
+        ifNotNull = { argument -> argument },
+    ),
 )
 
 internal suspend fun <A, I, S, E, O> ToolDefinition<A, I, S, E, O>.execute(

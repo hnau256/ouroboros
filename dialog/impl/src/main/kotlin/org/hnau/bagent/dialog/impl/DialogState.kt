@@ -13,12 +13,14 @@ import org.hnau.bagent.dialog.impl.storage.StoredToolCall
 import org.hnau.bagent.dialog.impl.storage.fold
 import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.DBToolState
-import org.hnau.bagent.dialog.impl.utils.fold
 import org.hnau.bagent.dialog.impl.utils.combineAll
+import org.hnau.bagent.dialog.impl.utils.fold
 import org.hnau.bagent.dialog.impl.utils.inProgressOrNull
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
+import org.hnau.commons.kotlin.foldBoolean
+import org.hnau.commons.kotlin.foldNullable
 
 @Fold
 sealed interface DialogState {
@@ -64,7 +66,16 @@ internal fun <D> DialogStorage<D>.dialogState(
         ifAssistant = { toolCalls ->
             toolCalls
                 .toNonEmptyListOrNull()
-                ?.let { calls ->
+                .foldNullable(
+                    ifNull = {
+                        MutableStateFlow(
+                            DialogState.UserInput(
+                                addInput = ::addUserInput,
+                                terminate = ::terminate,
+                            )
+                        )
+                    },
+                    ifNotNull = { calls ->
                     val tools = DialogState.Tools(
                         calls = calls.map { call -> call.toToolCall(scope, this) },
                     )
@@ -73,17 +84,12 @@ internal fun <D> DialogStorage<D>.dialogState(
                         .combineAll(scope)
                         .mapState(scope) { states -> states.any { state -> state.inProgressOrNull() != null } }
                         .mapState(scope) { hasInProgress ->
-                            when (hasInProgress) {
-                                true -> tools
-                                false -> llm
-                            }
+                            hasInProgress.foldBoolean(
+                                ifTrue = { tools },
+                                ifFalse = { llm },
+                            )
                         }
-                }
-                ?: MutableStateFlow(
-                    DialogState.UserInput(
-                        addInput = ::addUserInput,
-                        terminate = ::terminate,
-                    )
+                    },
                 )
         },
     )

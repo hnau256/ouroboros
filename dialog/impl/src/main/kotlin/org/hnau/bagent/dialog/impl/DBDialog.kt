@@ -13,9 +13,9 @@ import org.hnau.bagent.dialog.impl.handlers.handleLLM
 import org.hnau.bagent.dialog.impl.handlers.handleTools
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
 import org.hnau.bagent.dialog.impl.utils.toDialogMessage
-import org.hnau.commons.kotlin.coroutines.flow.state.flatMapState
+import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
-import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
+import org.hnau.commons.kotlin.foldNullable
 
 internal class DBDialog<D>(
     scope: CoroutineScope,
@@ -28,7 +28,7 @@ internal class DBDialog<D>(
 
     override val state: StateFlow<ActiveDialogProcessor.State> = storage
         .dialogState(scope)
-        .mapWithScope(scope) { stateScope, dialogState ->
+        .flatMapWithScope(scope) { stateScope, dialogState ->
             dialogState.fold(
                 ifLLM = { addAnswer ->
                     stateScope
@@ -39,9 +39,15 @@ internal class DBDialog<D>(
                             llm = dependencies.llm,
                         )
                         .mapState(stateScope) { failure ->
-                            failure
-                                ?.let { failure -> ActiveDialogProcessor.State.LLMFailed(failure.error, failure.retry) }
-                                ?: ActiveDialogProcessor.State.LLM
+                            failure.foldNullable(
+                                ifNull = { ActiveDialogProcessor.State.LLM },
+                                ifNotNull = { failure ->
+                                    ActiveDialogProcessor.State.LLMFailed(
+                                        error = failure.error,
+                                        retry = failure.retry
+                                    )
+                                },
+                            )
                         }
                 },
                 ifTools = { calls ->
@@ -56,7 +62,6 @@ internal class DBDialog<D>(
                 },
             )
         }
-        .flatMapState(scope) { state -> state }
 
     override suspend fun getMessages(
         scope: CoroutineScope,

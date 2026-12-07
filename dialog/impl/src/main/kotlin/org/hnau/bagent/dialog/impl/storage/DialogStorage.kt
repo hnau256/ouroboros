@@ -18,30 +18,31 @@ import org.hnau.bagent.dialog.api.tool.ToolCallId
 import org.hnau.bagent.dialog.impl.utils.DBDialogKey
 import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.DBToolState
-import org.hnau.bagent.dialog.impl.utils.TimedMessage
-import org.hnau.bagent.dialog.impl.utils.assistantOrNull
+import org.hnau.bagent.dialog.impl.utils.Timestamped
 import org.hnau.bagent.dialog.impl.utils.fold
+import org.hnau.bagent.dialog.impl.utils.map
 import org.hnau.bagent.dialog.impl.utils.nextTimestamp
 import org.hnau.bagent.dialog.impl.utils.readDialogMessages
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
 import org.hnau.bagent.dialog.impl.utils.setDialogTerminated
-import org.hnau.bagent.dialog.impl.utils.toTimedMessages
+import org.hnau.bagent.dialog.impl.utils.timestamped
 import org.hnau.bagent.dialog.impl.utils.toolOrNull
 import org.hnau.bagent.dialog.impl.utils.withToolState
+import org.hnau.commons.kotlin.foldBoolean
 
 internal class DialogStorage<D>(
     private val key: DBDialogKey,
     val description: D,
     private val dbAccessor: DBAccessor,
-    initialLastMessage: TimedMessage,
+    initialLastMessage: Timestamped<DBMessage>,
 ) {
 
     private val mutex = Mutex()
 
-    private var current: TimedMessage = initialLastMessage
+    private var current: Timestamped<DBMessage> = initialLastMessage
 
-    private var toolStates: Map<ToolCallId, MutableStateFlow<DBToolState>> =
-        initialLastMessage.message.createToolStates()
+    private var toolStates: List<MutableStateFlow<DBToolState>> =
+        initialLastMessage.value.createToolStates()
 
     val lastMessage: StateFlow<LastMessage>
         field = MutableStateFlow(initialLastMessage.toLastMessage(toolStates))
@@ -49,7 +50,7 @@ internal class DialogStorage<D>(
     val isTerminated: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
-    private val messagesCache: WhileSubscribedCache<List<TimedMessage>> = WhileSubscribedCache(
+    private val messagesCache: WhileSubscribedCache<List<Timestamped<DBMessage>>> = WhileSubscribedCache(
         mutex = mutex,
         load = {
             dbAccessor.withConnection { connection ->
@@ -61,16 +62,16 @@ internal class DialogStorage<D>(
     val messages: Flow<List<DBMessage>>
         get() = messagesCache
             .flow
-            .map { messages -> messages.map(TimedMessage::message) }
+            .map { messages -> messages.map(Timestamped<DBMessage>::value) }
 
     suspend fun addAssistantMessage(
         parts: NonEmptyList<DBMessage.Assistant.Part>,
     ) {
         update { lastMessage ->
             nonEmptyListOf(
-                TimedMessage(
+                Timestamped(
                     timestamp = nextTimestamp(lastMessage.timestamp),
-                    message = DBMessage.Assistant(parts),
+                    value = DBMessage.Assistant(parts),
                 )
             )
         }
@@ -82,10 +83,7 @@ internal class DialogStorage<D>(
     ) {
         update { lastMessage ->
             nonEmptyListOf(
-                TimedMessage(
-                    timestamp = lastMessage.timestamp,
-                    message = lastMessage.message.withToolState(callId, state),
-                )
+                lastMessage.map { message -> message.withToolState(callId, state) },
             )
         }
     }
@@ -94,7 +92,9 @@ internal class DialogStorage<D>(
         messages: NonEmptyList<RequestMessage>,
     ) {
         update { lastMessage ->
-            messages.toTimedMessages(after = lastMessage.timestamp)
+            messages
+                .timestamped(after = lastMessage.timestamp)
+                .map { message -> message.map(DBMessage::Request) }
         }
     }
 
@@ -118,7 +118,7 @@ internal class DialogStorage<D>(
     }
 
     private suspend fun update(
-        build: (TimedMessage) -> NonEmptyList<TimedMessage>,
+        build: (Timestamped<DBMessage>) -> NonEmptyList<Timestamped<DBMessage>>,
     ) {
         locked {
             build(current).let { messages ->
@@ -141,58 +141,64 @@ internal class DialogStorage<D>(
     }
 
     private fun setCurrent(
-        newCurrent: TimedMessage,
+        newCurrent: Timestamped<DBMessage>,
     ) {
-        when (newCurrent.timestamp == current.timestamp) {
-            true -> newCurrent.message.toolParts().forEach { tool ->
-                toolStates[tool.callId]?.value = tool.state
-            }
-
-            false -> {
-                toolStates = newCurrent.message.createToolStates()
+        (newCurrent.timestamp == current.timestamp).foldBoolean(
+            ifTrue = {
+                toolStates
+                    .zip(newCurrent.value.toolParts())
+                    .forEach { (state, tool) -> state.value = tool.state }
+            },
+            ifFalse = {
+                toolStates = newCurrent.value.createToolStates()
                 lastMessage.value = newCurrent.toLastMessage(toolStates)
-            }
-        }
+            },
+        )
         current = newCurrent
     }
 }
 
-private fun DBMessage.toolParts(): List<DBMessage.Assistant.Part.Tool> = assistantOrNull()
-    ?.parts
-    ?.mapNotNull(DBMessage.Assistant.Part::toolOrNull)
-    .orEmpty()
+private fun DBMessage.toolParts(): List<DBMessage.Assistant.Part.Tool> = fold(
+    ifRequest = { emptyList() },
+    ifAssistant = { parts -> parts.mapNotNull(DBMessage.Assistant.Part::toolOrNull) },
+)
 
-private fun DBMessage.createToolStates(): Map<ToolCallId, MutableStateFlow<DBToolState>> = toolParts()
-    .associate { tool -> tool.callId to MutableStateFlow(tool.state) }
+private fun DBMessage.createToolStates(): List<MutableStateFlow<DBToolState>> = toolParts()
+    .map { tool -> MutableStateFlow(tool.state) }
 
-private fun TimedMessage.toLastMessage(
-    toolStates: Map<ToolCallId, StateFlow<DBToolState>>,
+private fun Timestamped<DBMessage>.toLastMessage(
+    toolStates: List<StateFlow<DBToolState>>,
 ): LastMessage = LastMessage(
     timestamp = timestamp,
-    value = message.fold(
+    value = value.fold(
         ifRequest = { LastMessage.Value.Request },
         ifAssistant = { parts ->
             LastMessage.Value.Assistant(
                 toolCalls = parts
                     .mapNotNull(DBMessage.Assistant.Part::toolOrNull)
-                    .mapNotNull { tool ->
-                        toolStates[tool.callId]?.let { state ->
-                            StoredToolCall(
-                                callId = tool.callId,
-                                toolId = tool.id,
-                                arguments = tool.arguments,
-                                state = state,
-                            )
-                        }
+                    .zip(toolStates) { tool, state ->
+                        StoredToolCall(
+                            callId = tool.callId,
+                            toolId = tool.id,
+                            arguments = tool.arguments,
+                            state = state,
+                        )
                     },
             )
         },
     ),
 )
 
-private fun List<TimedMessage>.upsert(
-    message: TimedMessage,
-): List<TimedMessage> = when (any { cached -> cached.timestamp == message.timestamp }) {
-    true -> map { cached -> message.takeIf { cached.timestamp == message.timestamp } ?: cached }
-    false -> this + message
-}
+private fun List<Timestamped<DBMessage>>.upsert(
+    message: Timestamped<DBMessage>,
+): List<Timestamped<DBMessage>> = any { cached -> cached.timestamp == message.timestamp }.foldBoolean(
+    ifTrue = {
+        map { cached ->
+            (cached.timestamp == message.timestamp).foldBoolean(
+                ifTrue = { message },
+                ifFalse = { cached },
+            )
+        }
+    },
+    ifFalse = { this + message },
+)

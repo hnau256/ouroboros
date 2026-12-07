@@ -9,7 +9,7 @@ interface LLM {
 
     suspend fun request(
         config: LLMConnectionConfig,
-        messages: List<LLMMessage>,
+        messages: NonEmptyList<LLMMessage>,
         tools: List<ToolDescriptor>,
     ): Either<MarkDown, NonEmptyList<LLMAnswerPart>>
 }

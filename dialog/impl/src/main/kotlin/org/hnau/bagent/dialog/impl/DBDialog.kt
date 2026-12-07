@@ -27,7 +27,7 @@ import org.hnau.commons.kotlin.lazy.AsyncLazy
 internal class DBDialog(
     scope: CoroutineScope,
     private val storage: DialogStorage,
-    llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
+    llm: suspend (messages: NonEmptyList<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
     loadTools: suspend () -> Map<ToolId, ToolDefinition<*, *, *, *, *>>,
 ) : ActiveDialogProcessor {
 

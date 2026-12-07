@@ -49,7 +49,7 @@ internal class DialogStorage(
     val isTerminated: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
-    private val messagesCache: WhileSubscribedCache<List<Timestamped<DBMessage>>> = WhileSubscribedCache(
+    private val messagesCache: WhileSubscribedCache<NonEmptyList<Timestamped<DBMessage>>> = WhileSubscribedCache(
         mutex = mutex,
         load = {
             dbAccessor.withConnection { connection ->
@@ -58,7 +58,7 @@ internal class DialogStorage(
         },
     )
 
-    val messages: Flow<List<DBMessage>>
+    val messages: Flow<NonEmptyList<DBMessage>>
         get() = messagesCache
             .flow
             .map { messages -> messages.map(Timestamped<DBMessage>::value) }
@@ -188,9 +188,9 @@ private fun Timestamped<DBMessage>.toLastMessage(
     ),
 )
 
-private fun List<Timestamped<DBMessage>>.upsert(
+private fun NonEmptyList<Timestamped<DBMessage>>.upsert(
     message: Timestamped<DBMessage>,
-): List<Timestamped<DBMessage>> = any { cached -> cached.timestamp == message.timestamp }.foldBoolean(
+): NonEmptyList<Timestamped<DBMessage>> = any { cached -> cached.timestamp == message.timestamp }.foldBoolean(
     ifTrue = {
         map { cached ->
             (cached.timestamp == message.timestamp).foldBoolean(

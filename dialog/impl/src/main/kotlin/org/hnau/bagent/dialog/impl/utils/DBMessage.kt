@@ -5,6 +5,7 @@
 package org.hnau.bagent.dialog.impl.utils
 
 import arrow.core.NonEmptyList
+import arrow.core.nonEmptyListOf
 import arrow.core.serialization.NonEmptyListSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -101,8 +102,8 @@ private fun DBMessage.Assistant.Part.toDialogMessagePart(
 
 internal fun DBMessage.toLLMMessages(
     tools: Map<ToolId, ToolDefinition<*, *, *, *, *>>,
-): List<LLMMessage> = fold(
-    ifRequest = { message -> listOf(LLMMessage.Request(message)) },
+): NonEmptyList<LLMMessage> = fold(
+    ifRequest = { message -> nonEmptyListOf<LLMMessage>(LLMMessage.Request(message)) },
     ifAssistant = { parts ->
         val assistant = LLMMessage.Assistant(
             parts = parts.map(DBMessage.Assistant.Part::toLLMAnswerPart),
@@ -110,7 +111,7 @@ internal fun DBMessage.toLLMMessages(
         val results = parts
             .mapNotNull(DBMessage.Assistant.Part::toolOrNull)
             .mapNotNull { part -> part.toLLMToolResult(tools[part.id]) }
-        listOf(assistant) + results
+        nonEmptyListOf<LLMMessage>(assistant) + results
     },
 )
 

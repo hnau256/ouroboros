@@ -31,9 +31,9 @@ internal class LLMFailure(
 
 internal fun CoroutineScope.handleLLM(
     addAnswer: suspend (NonEmptyList<DBMessage.Assistant.Part>) -> Unit,
-    messages: Flow<List<DBMessage>>,
+    messages: Flow<NonEmptyList<DBMessage>>,
     getTools: suspend () -> Map<ToolId, ToolDefinition<*, *, *, *, *>>,
-    llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
+    llm: suspend (messages: NonEmptyList<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
 ): StateFlow<LLMFailure?> {
     val attempt = MutableStateFlow(0)
     return attempt
@@ -51,9 +51,9 @@ internal fun CoroutineScope.handleLLM(
 
 private fun CoroutineScope.requestLLM(
     addAnswer: suspend (NonEmptyList<DBMessage.Assistant.Part>) -> Unit,
-    messages: Flow<List<DBMessage>>,
+    messages: Flow<NonEmptyList<DBMessage>>,
     getTools: suspend () -> Map<ToolId, ToolDefinition<*, *, *, *, *>>,
-    llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
+    llm: suspend (messages: NonEmptyList<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
     retry: suspend () -> Unit,
 ): StateFlow<LLMFailure?> = flow {
     val tools = getTools()

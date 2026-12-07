@@ -1,5 +1,7 @@
 package org.hnau.bagent.dialog.impl.utils
 
+import arrow.core.NonEmptyList
+import arrow.core.toNonEmptyListOrNull
 import org.hnau.bagent.db.utils.buildList
 import java.sql.Connection
 import java.sql.PreparedStatement
@@ -125,7 +127,7 @@ internal fun Connection.readActiveDialogs(): List<DBDialogRow> = prepareStatemen
 
 internal fun Connection.readDialogMessages(
     key: DBDialogKey,
-): List<Timestamped<DBMessage>> = prepareStatement(
+): NonEmptyList<Timestamped<DBMessage>> = prepareStatement(
     """
     SELECT ${DialogsDBConstants.TimestampColumn},
            ${DialogsDBConstants.MessageColumn}
@@ -146,6 +148,8 @@ internal fun Connection.readDialogMessages(
                 }
             }
     }
+    .toNonEmptyListOrNull()
+    ?: error("Dialog ${key.id} has no messages")
 
 private fun ResultSet.readTimestampedMessage(): Timestamped<DBMessage> = Timestamped(
     timestamp = instantFromEpochMicroseconds(getLong(DialogsDBConstants.TimestampColumn)),

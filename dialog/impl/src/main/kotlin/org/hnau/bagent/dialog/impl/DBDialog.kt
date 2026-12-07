@@ -14,7 +14,6 @@ import org.hnau.bagent.dialog.impl.handlers.handleLLM
 import org.hnau.bagent.dialog.impl.handlers.handleTools
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
 import org.hnau.bagent.dialog.impl.utils.toDialogMessage
-import org.hnau.bagent.dialog.impl.utils.toTools
 import org.hnau.commons.kotlin.coroutines.flow.state.combineState
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
@@ -33,22 +32,23 @@ internal class DBDialog<S>(
 
     private val llmFailure: StateFlow<LLMFailure?> = step
         .mapWithScope(scope) { stepScope, step ->
-            when (step) {
-                is DialogStep.LLM -> stepScope.handleLLM(storage, dependencies)
-                is DialogStep.Tools, is DialogStep.UserInput -> NoFailure
-            }
+            step.fold(
+                ifLLM = { stepScope.handleLLM(storage, dependencies) },
+                ifTools = { _, _ -> NoFailure },
+                ifUserInput = { NoFailure },
+            )
         }
         .flatMapState(scope) { failure -> failure }
 
     init {
         scope.handleTools(
-            calls = step.mapState(scope) { step -> (step as? DialogStep.Tools)?.calls.orEmpty() },
+            calls = step.mapState(scope, DialogStep::toolCalls),
             storage = storage,
             dependencies = dependencies,
         )
     }
 
-    override val state: StateFlow<Pair<S, ActiveDialogProcessor.State<S>>> = combineState(
+    override val state: StateFlow<Pair<S, ActiveDialogProcessor.State>> = combineState(
         scope = scope,
         first = storage.record,
         second = llmFailure,
@@ -69,27 +69,29 @@ internal class DBDialog<S>(
             .record
             .map { record -> record.state }
             .distinctUntilChanged()
-            .map { dialogState -> dependencies.getTools(dialogState).toTools() },
+            .map { dialogState -> dependencies.getTools(dialogState) },
     ) { messages, tools ->
         messages.map { message -> message.toDialogMessage(tools) }
     }.stateIn(scope)
 
     private fun DialogStep.toState(
         failure: LLMFailure?,
-    ): ActiveDialogProcessor.State<S> = when (this) {
-        is DialogStep.LLM -> failure
-            ?.let { failure -> ActiveDialogProcessor.State.LLMFailed(failure.error, failure.retry) }
-            ?: ActiveDialogProcessor.State.LLM
-
-        is DialogStep.Tools -> ActiveDialogProcessor.State.ToolsExecuting
-        is DialogStep.UserInput -> ActiveDialogProcessor.State.UserInput { input ->
-            storage.addUserInput(
-                afterIndex = messageIndex,
-                messages = input.messages,
-                updateState = input.updateState,
-            )
-        }
-    }
+    ): ActiveDialogProcessor.State = fold(
+        ifLLM = {
+            failure
+                ?.let { failure -> ActiveDialogProcessor.State.LLMFailed(failure.error, failure.retry) }
+                ?: ActiveDialogProcessor.State.LLM
+        },
+        ifTools = { _, _ -> ActiveDialogProcessor.State.ToolsExecuting },
+        ifUserInput = { messageIndex ->
+            ActiveDialogProcessor.State.UserInput { messages ->
+                storage.addUserInput(
+                    afterIndex = messageIndex,
+                    messages = messages,
+                )
+            }
+        },
+    )
 
     companion object {
 

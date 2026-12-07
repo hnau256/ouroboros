@@ -7,8 +7,7 @@ import org.hnau.bagent.dialog.impl.DialogDependencies
 import org.hnau.bagent.dialog.impl.InProgressCall
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
 import org.hnau.bagent.dialog.impl.utils.DBToolState
-import org.hnau.bagent.dialog.impl.utils.executeJson
-import org.hnau.bagent.dialog.impl.utils.reduceDialogState
+import org.hnau.bagent.dialog.impl.utils.execute
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
 
 internal fun <S> CoroutineScope.handleTools(
@@ -35,18 +34,17 @@ private suspend fun <S> executeCall(
     storage: DialogStorage<S>,
     dependencies: DialogDependencies<S>,
 ) {
-    val tools = dependencies.getTools(storage.record.value.state)
-    val result = tools[call.toolId]
-        ?.tool
-        ?.executeJson(
+    val result = dependencies
+        .getTools(storage.record.value.state)[call.toolId]
+        ?.execute(
             arguments = call.arguments,
             initialState = call.state,
+            context = storage.dialogState,
             onStateChanged = { state -> storage.updateToolProgress(call.callId, state) },
         )
         ?: DBToolState.SystemError("Unknown tool: ${call.toolId.id}")
     storage.completeToolCall(
         callId = call.callId,
         result = result,
-        reduceDialogState = { dialogState, message -> message.reduceDialogState(dialogState, tools) },
     )
 }

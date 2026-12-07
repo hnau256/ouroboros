@@ -13,33 +13,34 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.hnau.bagent.dialog.api.llm.ToolDescriptor
-import org.hnau.bagent.dialog.api.tool.DialogTool
-import org.hnau.bagent.dialog.api.tool.Tool
+import org.hnau.bagent.dialog.api.tool.LLMBinding
+import org.hnau.bagent.dialog.api.tool.StateAccess
+import org.hnau.bagent.dialog.api.tool.ToolDefinition
 import org.hnau.bagent.dialog.api.tool.ToolId
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.KeyValue
 
-internal fun Tool<*, *, *, *>.toDescriptor(
+internal fun ToolDefinition<*, *, *, *, *, *>.toDescriptor(
     id: ToolId,
 ): ToolDescriptor = ToolDescriptor(
     id = id,
-    description = description,
-    parameters = arguments.toJsonSchema(),
+    description = llm.description,
+    parameters = llm.arguments.toJsonSchema(),
 )
 
-private fun Tool.Arguments<*>.toList(): List<Tool.Argument<*>> = when (this) {
-    Tool.Arguments.Zero -> emptyList()
-    is Tool.Arguments.One -> listOf(first)
-    is Tool.Arguments.Two<*, *, *> -> listOf(first, second)
+private fun LLMBinding.Arguments<*>.toList(): List<LLMBinding.Argument<*>> = when (this) {
+    LLMBinding.Arguments.Zero -> emptyList()
+    is LLMBinding.Arguments.One -> listOf(first)
+    is LLMBinding.Arguments.Two<*, *, *> -> listOf(first, second)
 }
 
-private fun Tool.Arguments<*>.toJsonSchema(): JsonObject {
+private fun LLMBinding.Arguments<*>.toJsonSchema(): JsonObject {
     val arguments = toList()
     return buildJsonObject {
         put("type", "object")
@@ -63,38 +64,48 @@ private fun Tool.Arguments<*>.toJsonSchema(): JsonObject {
     }
 }
 
-internal fun <I, S, E, O> Tool<I, S, E, O>.start(
+internal fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.start(
     arguments: String,
-): DBToolState = decodeArguments(arguments).fold(
+): DBToolState = llm.arguments.decode(arguments).fold(
     ifLeft = DBToolState::SystemError,
-    ifRight = { inProgress(createInitialState()) },
+    ifRight = { inProgress(tool.createInitialState()) },
 )
 
 internal fun jsonBlock(
     json: String,
 ): MarkDown = MarkDown("```json\n$json\n```")
 
-internal fun <I, S, E, O> Tool<I, S, E, O>.describeArgumentsJson(
+internal fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.describeArgumentsJson(
     arguments: String,
-): MarkDown = decodeArguments(arguments).fold(
+): MarkDown = llm.arguments.decode(arguments).fold(
     ifLeft = { jsonBlock(arguments) },
-    ifRight = describeArguments,
+    ifRight = view.describeArguments,
 )
 
-internal fun <I, S, E, O> Tool<I, S, E, O>.describeStateJson(
+internal fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.describeStateJson(
     state: DBToolState,
-): MarkDown = when (state) {
-    is DBToolState.InProgress -> describeJson(stateSerializer, state.state, describeState)
-    is DBToolState.Success -> describeJson(resultSerializer, state.result, describeResult)
-    is DBToolState.Error -> describeJson(errorSerializer, state.error, describeError)
-    is DBToolState.SystemError -> MarkDown(state.message)
-}
+): MarkDown = state.fold(
+    ifInProgress = { json -> describeJson(serialization.state, json, view.describeState) },
+    ifSuccess = { json -> describeJson(serialization.result, json, view.describeResult) },
+    ifError = { json -> describeJson(serialization.error, json, view.describeError) },
+    ifSystemError = ::MarkDown,
+)
 
-internal fun <I, S, E, O> Tool<I, S, E, O>.errorToLLMJson(
+internal fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.resultToLLMJson(
+    result: JsonElement,
+): String = convertJson(serialization.result, result, llm.resultToLLM)
+
+internal fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.errorToLLMJson(
     error: JsonElement,
+): String = convertJson(serialization.error, error, llm.errorToLLM)
+
+private fun <T> convertJson(
+    serializer: KSerializer<T>,
+    json: JsonElement,
+    convert: (T) -> String,
 ): String = Either
-    .catch { errorToLLM(DialogJson.decodeFromJsonElement(errorSerializer, error)) }
-    .getOrElse { error.toString() }
+    .catch { convert(DialogJson.decodeFromJsonElement(serializer, json)) }
+    .getOrElse { json.toString() }
 
 private fun <T> describeJson(
     serializer: KSerializer<T>,
@@ -104,16 +115,16 @@ private fun <T> describeJson(
     .catch { describe(DialogJson.decodeFromJsonElement(serializer, json)) }
     .getOrElse { jsonBlock(json.toString()) }
 
-private fun <I, S, E, O> Tool<I, S, E, O>.inProgress(
+private fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.inProgress(
     state: S,
 ): DBToolState.InProgress = DBToolState.InProgress(
-    state = DialogJson.encodeToJsonElement(stateSerializer, state),
+    state = DialogJson.encodeToJsonElement(serialization.state, state),
 )
 
-private fun <I, S, E, O> Tool<I, S, E, O>.decodeArguments(
+private fun <A> LLMBinding.Arguments<A>.decode(
     arguments: String,
-): Either<String, I> = Either
-    .catch { this.arguments.decode(parseArguments(arguments)) }
+): Either<String, A> = Either
+    .catch { decode(parseArguments(arguments)) }
     .mapLeft { error -> "Invalid arguments: ${error.message}" }
 
 private fun parseArguments(
@@ -124,71 +135,63 @@ private fun parseArguments(
 }
 
 @Suppress("UNCHECKED_CAST")
-private fun <I> Tool.Arguments<I>.decode(
+private fun <A> LLMBinding.Arguments<A>.decode(
     arguments: JsonObject,
-): I = when (this) {
-    Tool.Arguments.Zero -> Unit as I
-    is Tool.Arguments.One -> first.decode(arguments)
-    is Tool.Arguments.Two<*, *, I> -> decodeTwo(arguments)
+): A = when (this) {
+    LLMBinding.Arguments.Zero -> Unit as A
+    is LLMBinding.Arguments.One -> first.decode(arguments)
+    is LLMBinding.Arguments.Two<*, *, A> -> decodeTwo(arguments)
 }
 
-private fun <A, B, R> Tool.Arguments.Two<A, B, R>.decodeTwo(
+private fun <A, B, R> LLMBinding.Arguments.Two<A, B, R>.decodeTwo(
     arguments: JsonObject,
 ): R = build(
     first.decode(arguments),
     second.decode(arguments),
 )
 
-private fun <T> Tool.Argument<T>.decode(
+private fun <T> LLMBinding.Argument<T>.decode(
     arguments: JsonObject,
 ): T = DialogJson.decodeFromJsonElement(
     serializer,
     arguments[name] ?: JsonNull,
 )
 
-internal suspend fun <I, S, E, O> Tool<I, S, E, O>.executeJson(
+internal suspend fun <A, C, I, S, E, O> ToolDefinition<A, C, I, S, E, O>.execute(
     arguments: String,
     initialState: JsonElement,
+    context: StateAccess<C>,
     onStateChanged: suspend (DBToolState.InProgress) -> Unit,
 ): DBToolState {
-    val decodedArguments = decodeArguments(arguments).getOrElse { error ->
+    val decodedArguments = llm.arguments.decode(arguments).getOrElse { error ->
         return DBToolState.SystemError(error)
     }
     val state = Either
-        .catch { DialogJson.decodeFromJsonElement(stateSerializer, initialState) }
+        .catch { DialogJson.decodeFromJsonElement(serialization.state, initialState) }
         .getOrElse { error -> return DBToolState.SystemError("Invalid state: ${error.message}") }
         .let(::MutableStateFlow)
+    val input = buildInput(decodedArguments, context)
     val result = coroutineScope {
         val saving = launch {
             state
                 .drop(1)
                 .collect { newState -> onStateChanged(inProgress(newState)) }
         }
-        execute(decodedArguments, state).also { saving.cancelAndJoin() }
+        tool.execute(input, state).also { saving.cancelAndJoin() }
     }
     return result.fold(
         ifLeft = { error ->
             DBToolState.Error(
-                error = DialogJson.encodeToJsonElement(errorSerializer, error),
+                error = DialogJson.encodeToJsonElement(serialization.error, error),
             )
         },
         ifRight = { output ->
             DBToolState.Success(
-                result = DialogJson.encodeToJsonElement(resultSerializer, output),
+                result = DialogJson.encodeToJsonElement(serialization.result, output),
             )
         },
     )
 }
 
-internal fun <D, I, S, E, O> DialogTool<D, I, S, E, O>.reduceDialogState(
-    dialogState: D,
-    result: JsonElement,
-): D = updateDialogState
-    ?.invoke(dialogState, DialogJson.decodeFromJsonElement(tool.resultSerializer, result))
-    ?: dialogState
-
-internal fun <S> List<KeyValue<ToolId, DialogTool<S, *, *, *, *>>>.toToolsMap(): Map<ToolId, DialogTool<S, *, *, *, *>> =
+internal fun <S> List<KeyValue<ToolId, ToolDefinition<*, S, *, *, *, *>>>.toToolsMap(): Map<ToolId, ToolDefinition<*, S, *, *, *, *>> =
     associate { (toolId, tool) -> toolId to tool }
-
-internal fun Map<ToolId, DialogTool<*, *, *, *, *>>.toTools(): Map<ToolId, Tool<*, *, *, *>> =
-    mapValues { (_, dialogTool) -> dialogTool.tool }

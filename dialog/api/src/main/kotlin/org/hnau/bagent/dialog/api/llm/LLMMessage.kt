@@ -18,19 +18,14 @@ sealed interface LLMMessage {
 
     data class ToolResult(
         val callId: ToolCallId,
-        val result: Result,
+        val content: String,
+        val type: Type,
     ) : LLMMessage {
 
         @Fold
-        sealed interface Result {
-
-            data class Success(
-                val output: String,
-            ) : Result
-
-            data class Error(
-                val error: String,
-            ) : Result
+        enum class Type {
+            Success,
+            Error,
         }
     }
 }

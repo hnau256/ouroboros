@@ -10,31 +10,25 @@ import org.hnau.commons.gen.fold.annotations.Fold
 interface ActiveDialogProcessor<S> {
 
     @Fold
-    sealed interface State<out S> {
+    sealed interface State {
 
-        data object LLM : State<Nothing>
+        data object LLM : State
 
         data class LLMFailed(
             val error: MarkDown,
             val retry: suspend () -> Unit,
-        ) : State<Nothing>
+        ) : State
 
-        data object ToolsExecuting : State<Nothing>
+        data object ToolsExecuting : State
 
-        data class UserInput<S>(
-            val input: suspend (Result<S>) -> Unit,
-        ) : State<S> {
-
-            data class Result<S>(
-                val messages: NonEmptyList<RequestMessage>,
-                val updateState: (S) -> S,
-            )
-        }
+        data class UserInput(
+            val input: suspend (messages: NonEmptyList<RequestMessage>) -> Unit,
+        ) : State
     }
 
     val terminate: StateFlow<(suspend () -> Unit)?>
 
-    val state: StateFlow<Pair<S, State<S>>>
+    val state: StateFlow<Pair<S, State>>
 
     suspend fun getMessages(
         scope: CoroutineScope

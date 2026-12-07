@@ -12,11 +12,11 @@ import kotlinx.serialization.UseSerializers
 import org.hnau.bagent.dialog.api.DialogMessage
 import org.hnau.bagent.dialog.api.llm.LLMAnswerPart
 import org.hnau.bagent.dialog.api.llm.LLMMessage
+import org.hnau.bagent.dialog.api.llm.fold
 import org.hnau.bagent.dialog.api.message.Message
 import org.hnau.bagent.dialog.api.message.ReasoningInfo
 import org.hnau.bagent.dialog.api.message.RequestMessage
-import org.hnau.bagent.dialog.api.tool.DialogTool
-import org.hnau.bagent.dialog.api.tool.Tool
+import org.hnau.bagent.dialog.api.tool.ToolDefinition
 import org.hnau.bagent.dialog.api.tool.ToolCallId
 import org.hnau.bagent.dialog.api.tool.ToolId
 import org.hnau.bagent.dialog.api.tool.ToolState
@@ -68,170 +68,149 @@ sealed interface DBMessage {
 }
 
 internal fun DBMessage.toDialogMessage(
-    tools: Map<ToolId, Tool<*, *, *, *>>,
-): DialogMessage = when (this) {
-    is DBMessage.Request -> DialogMessage.Request(
-        message = message,
-    )
+    tools: Map<ToolId, ToolDefinition<*, *, *, *, *, *>>,
+): DialogMessage = fold(
+    ifRequest = DialogMessage::Request,
+    ifAssistant = { parts ->
+        DialogMessage.Assistant(
+            parts = parts.map { part -> part.toDialogMessagePart(tools) },
+        )
+    },
+)
 
-    is DBMessage.Assistant -> DialogMessage.Assistant(
-        parts = parts.map { part ->
-            when (part) {
-                is DBMessage.Assistant.Part.Text -> DialogMessage.Assistant.Part.Text(
-                    message = part.message,
-                )
-
-                is DBMessage.Assistant.Part.Reasoning -> DialogMessage.Assistant.Part.Reasoning(
-                    reasoning = part.reasoning,
-                )
-
-                is DBMessage.Assistant.Part.Tool -> {
-                    val tool = tools[part.id]
-                    DialogMessage.Assistant.Part.Tool(
-                        callId = part.callId,
-                        id = part.id,
-                        arguments = tool
-                            ?.describeArgumentsJson(part.arguments)
-                            ?: jsonBlock(part.arguments),
-                        state = part.state.toToolState(tool),
-                    )
-                }
-            }
-        },
-    )
-}
+private fun DBMessage.Assistant.Part.toDialogMessagePart(
+    tools: Map<ToolId, ToolDefinition<*, *, *, *, *, *>>,
+): DialogMessage.Assistant.Part = fold(
+    ifText = DialogMessage.Assistant.Part::Text,
+    ifReasoning = DialogMessage.Assistant.Part::Reasoning,
+    ifTool = { callId, id, arguments, state ->
+        val tool = tools[id]
+        DialogMessage.Assistant.Part.Tool(
+            callId = callId,
+            id = id,
+            arguments = tool
+                ?.describeArgumentsJson(arguments)
+                ?: jsonBlock(arguments),
+            state = state.toToolState(tool),
+        )
+    },
+)
 
 internal fun DBMessage.toLLMMessages(
-    tools: Map<ToolId, Tool<*, *, *, *>>,
-): List<LLMMessage> = when (this) {
-    is DBMessage.Request -> listOf(
-        LLMMessage.Request(
-            message = message,
-        )
-    )
-
-    is DBMessage.Assistant -> {
+    tools: Map<ToolId, ToolDefinition<*, *, *, *, *, *>>,
+): List<LLMMessage> = fold(
+    ifRequest = { message -> listOf(LLMMessage.Request(message)) },
+    ifAssistant = { parts ->
         val assistant = LLMMessage.Assistant(
-            parts = parts.map { part ->
-                when (part) {
-                    is DBMessage.Assistant.Part.Text -> LLMAnswerPart.Text(
-                        message = part.message,
-                    )
-
-                    is DBMessage.Assistant.Part.Reasoning -> LLMAnswerPart.Reasoning(
-                        reasoning = part.reasoning,
-                    )
-
-                    is DBMessage.Assistant.Part.Tool -> LLMAnswerPart.ToolCall(
-                        callId = part.callId,
-                        toolId = part.id,
-                        arguments = part.arguments,
-                    )
-                }
-            },
+            parts = parts.map(DBMessage.Assistant.Part::toLLMAnswerPart),
         )
         val results = parts
-            .filterIsInstance<DBMessage.Assistant.Part.Tool>()
-            .mapNotNull { part ->
-                part.state.toLLMToolResult(tools[part.id])?.let { result ->
-                    LLMMessage.ToolResult(
-                        callId = part.callId,
-                        result = result,
-                    )
-                }
-            }
+            .mapNotNull(DBMessage.Assistant.Part::toolOrNull)
+            .mapNotNull { part -> part.toLLMToolResult(tools[part.id]) }
         listOf(assistant) + results
-    }
-}
+    },
+)
+
+private fun DBMessage.Assistant.Part.toLLMAnswerPart(): LLMAnswerPart = fold(
+    ifText = LLMAnswerPart::Text,
+    ifReasoning = LLMAnswerPart::Reasoning,
+    ifTool = { callId, id, arguments, _ ->
+        LLMAnswerPart.ToolCall(
+            callId = callId,
+            toolId = id,
+            arguments = arguments,
+        )
+    },
+)
+
+internal fun DBMessage.Assistant.Part.toolOrNull(): DBMessage.Assistant.Part.Tool? = foldRaw(
+    ifText = { null },
+    ifReasoning = { null },
+    ifTool = { tool -> tool },
+)
+
+internal fun DBMessage.assistantOrNull(): DBMessage.Assistant? = foldRaw(
+    ifRequest = { null },
+    ifAssistant = { assistant -> assistant },
+)
 
 private fun DBToolState.toToolState(
-    tool: Tool<*, *, *, *>?,
-): ToolState {
-    val description = tool?.describeStateJson(this) ?: describeWithoutTool()
-    return when (this) {
-        is DBToolState.InProgress -> ToolState.InProgress(description)
-        is DBToolState.Success -> ToolState.Success(description)
-        is DBToolState.Error, is DBToolState.SystemError -> ToolState.Error(description)
-    }
-}
+    tool: ToolDefinition<*, *, *, *, *, *>?,
+): ToolState = ToolState(
+    description = tool?.describeStateJson(this) ?: describeWithoutTool(),
+    type = fold(
+        ifInProgress = { ToolState.Type.InProgress },
+        ifSuccess = { ToolState.Type.Success },
+        ifError = { ToolState.Type.Error },
+        ifSystemError = { ToolState.Type.Error },
+    ),
+)
 
-private fun DBToolState.describeWithoutTool(): MarkDown = when (this) {
-    is DBToolState.InProgress -> jsonBlock(state.toString())
-    is DBToolState.Success -> jsonBlock(result.toString())
-    is DBToolState.Error -> jsonBlock(error.toString())
-    is DBToolState.SystemError -> MarkDown(message)
-}
+private fun DBToolState.describeWithoutTool(): MarkDown = fold(
+    ifInProgress = { state -> jsonBlock(state.toString()) },
+    ifSuccess = { result -> jsonBlock(result.toString()) },
+    ifError = { error -> jsonBlock(error.toString()) },
+    ifSystemError = ::MarkDown,
+)
 
-private fun DBToolState.toLLMToolResult(
-    tool: Tool<*, *, *, *>?,
-): LLMMessage.ToolResult.Result? = when (this) {
-    is DBToolState.InProgress -> null
-    is DBToolState.Success -> LLMMessage.ToolResult.Result.Success(
-        output = result.toString(),
-    )
-
-    is DBToolState.Error -> LLMMessage.ToolResult.Result.Error(
-        error = tool?.errorToLLMJson(error) ?: error.toString(),
-    )
-
-    is DBToolState.SystemError -> LLMMessage.ToolResult.Result.Error(
-        error = message,
-    )
-}
+private fun DBMessage.Assistant.Part.Tool.toLLMToolResult(
+    tool: ToolDefinition<*, *, *, *, *, *>?,
+): LLMMessage.ToolResult? = state.fold(
+    ifInProgress = { null },
+    ifSuccess = { result ->
+        LLMMessage.ToolResult(
+            callId = callId,
+            content = tool?.resultToLLMJson(result) ?: result.toString(),
+            type = LLMMessage.ToolResult.Type.Success,
+        )
+    },
+    ifError = { error ->
+        LLMMessage.ToolResult(
+            callId = callId,
+            content = tool?.errorToLLMJson(error) ?: error.toString(),
+            type = LLMMessage.ToolResult.Type.Error,
+        )
+    },
+    ifSystemError = { message ->
+        LLMMessage.ToolResult(
+            callId = callId,
+            content = message,
+            type = LLMMessage.ToolResult.Type.Error,
+        )
+    },
+)
 
 internal fun DBMessage.Assistant.withToolState(
     callId: ToolCallId,
     state: DBToolState,
 ): DBMessage.Assistant? = parts
-    .any { part -> part is DBMessage.Assistant.Part.Tool && part.callId == callId }
+    .any { part -> part.toolOrNull()?.callId == callId }
     .takeIf { it }
     ?.let {
         copy(
             parts = parts.map { part ->
-                when {
-                    part is DBMessage.Assistant.Part.Tool && part.callId == callId -> part.copy(state = state)
-                    else -> part
-                }
+                part
+                    .toolOrNull()
+                    ?.takeIf { tool -> tool.callId == callId }
+                    ?.copy(state = state)
+                    ?: part
             }
         )
     }
 
-internal fun DBMessage.Assistant.isAllToolsCompleted(): Boolean = parts
-    .filterIsInstance<DBMessage.Assistant.Part.Tool>()
-    .none { part -> part.state is DBToolState.InProgress }
-
-internal fun <S> DBMessage.Assistant.reduceDialogState(
-    dialogState: S,
-    tools: Map<ToolId, DialogTool<S, *, *, *, *>>,
-): S = parts
-    .filterIsInstance<DBMessage.Assistant.Part.Tool>()
-    .fold(dialogState) { dialogState, part ->
-        val success = part.state as? DBToolState.Success
-        val tool = tools[part.id]
-        when {
-            success == null || tool == null -> dialogState
-            else -> tool.reduceDialogState(dialogState, success.result)
-        }
-    }
-
 internal fun LLMAnswerPart.toDBPart(
-    tools: Map<ToolId, DialogTool<*, *, *, *, *>>,
-): DBMessage.Assistant.Part = when (this) {
-    is LLMAnswerPart.Text -> DBMessage.Assistant.Part.Text(
-        message = message,
-    )
-
-    is LLMAnswerPart.Reasoning -> DBMessage.Assistant.Part.Reasoning(
-        reasoning = reasoning,
-    )
-
-    is LLMAnswerPart.ToolCall -> DBMessage.Assistant.Part.Tool(
-        callId = callId,
-        id = toolId,
-        arguments = arguments,
-        state = tools[toolId]
-            ?.tool
-            ?.start(arguments)
-            ?: DBToolState.SystemError("Unknown tool: ${toolId.id}"),
-    )
-}
+    tools: Map<ToolId, ToolDefinition<*, *, *, *, *, *>>,
+): DBMessage.Assistant.Part = fold(
+    ifText = DBMessage.Assistant.Part::Text,
+    ifReasoning = DBMessage.Assistant.Part::Reasoning,
+    ifToolCall = { callId, toolId, arguments ->
+        DBMessage.Assistant.Part.Tool(
+            callId = callId,
+            id = toolId,
+            arguments = arguments,
+            state = tools[toolId]
+                ?.start(arguments)
+                ?: DBToolState.SystemError("Unknown tool: ${toolId.id}"),
+        )
+    },
+)

@@ -13,7 +13,6 @@ import org.hnau.bagent.dialog.impl.storage.DialogStorage
 import org.hnau.bagent.dialog.impl.utils.toDBPart
 import org.hnau.bagent.dialog.impl.utils.toDescriptor
 import org.hnau.bagent.dialog.impl.utils.toLLMMessages
-import org.hnau.bagent.dialog.impl.utils.toTools
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
@@ -48,8 +47,8 @@ private fun <S> CoroutineScope.requestLLM(
     val messages = storage.messages.first()
     dependencies
         .llm(
-            messages.flatMap { message -> message.toLLMMessages(tools.toTools()) },
-            tools.map { (toolId, dialogTool) -> dialogTool.tool.toDescriptor(toolId) },
+            messages.flatMap { message -> message.toLLMMessages(tools) },
+            tools.map { (toolId, tool) -> tool.toDescriptor(toolId) },
         )
         .fold(
             ifLeft = { error -> emit(LLMFailure(error, retry)) },

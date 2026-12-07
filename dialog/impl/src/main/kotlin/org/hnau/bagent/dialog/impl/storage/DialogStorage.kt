@@ -5,7 +5,6 @@ import arrow.core.None
 import arrow.core.Option
 import arrow.core.Some
 import arrow.core.getOrElse
-import arrow.core.toOption
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,11 +18,12 @@ import org.hnau.bagent.db.utils.WhileSubscribedCache
 import org.hnau.bagent.db.utils.inTransaction
 import org.hnau.bagent.dialog.api.DialogId
 import org.hnau.bagent.dialog.api.message.RequestMessage
+import org.hnau.bagent.dialog.api.tool.StateAccess
 import org.hnau.bagent.dialog.api.tool.ToolCallId
 import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.DBToolState
 import org.hnau.bagent.dialog.impl.utils.DialogJson
-import org.hnau.bagent.dialog.impl.utils.isAllToolsCompleted
+import org.hnau.bagent.dialog.impl.utils.assistantOrNull
 import org.hnau.bagent.dialog.impl.utils.readDialogMessages
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
 import org.hnau.bagent.dialog.impl.utils.updateDialogState
@@ -42,6 +42,8 @@ internal class DialogStorage<S>(
 ) {
 
     private val mutex = Mutex()
+
+    private val stateQueue = Mutex()
 
     val record: StateFlow<DialogRecord<S>>
         field = MutableStateFlow(initialRecord)
@@ -87,35 +89,42 @@ internal class DialogStorage<S>(
     suspend fun completeToolCall(
         callId: ToolCallId,
         result: DBToolState,
-        reduceDialogState: (S, DBMessage.Assistant) -> S,
     ) {
         update { record ->
             record
                 .updateTool(callId, result)
-                ?.let { message ->
+                ?.let { message -> Update(messages = listOf(message)) }
+        }
+    }
+
+    val dialogState: StateAccess<S> = object : StateAccess<S> {
+
+        override suspend fun <R> access(
+            block: suspend (S) -> Pair<S, R>,
+        ): R = stateQueue.withLock {
+            val current = record.value.state
+            val (newState, result) = block(current)
+            if (newState != current) {
+                update {
                     Update(
-                        state = message
-                            .value
-                            .takeIf(DBMessage.Assistant::isAllToolsCompleted)
-                            .toOption()
-                            .map { completed -> reduceDialogState(record.state, completed) },
-                        messages = listOf(message),
+                        state = Some(newState),
+                        messages = emptyList(),
                     )
                 }
+            }
+            result
         }
     }
 
     suspend fun addUserInput(
         afterIndex: Int,
         messages: NonEmptyList<RequestMessage>,
-        updateState: (S) -> S,
     ) {
         update { record ->
             record
                 .takeIf { record.lastMessage.index == afterIndex }
                 ?.let {
                     Update(
-                        state = Some(updateState(record.state)),
                         messages = messages.mapIndexed { offset, message ->
                             IndexedValue(
                                 index = afterIndex + 1 + offset,
@@ -130,7 +139,9 @@ internal class DialogStorage<S>(
     private fun DialogRecord<S>.updateTool(
         callId: ToolCallId,
         state: DBToolState,
-    ): IndexedValue<DBMessage.Assistant>? = (lastMessage.value as? DBMessage.Assistant)
+    ): IndexedValue<DBMessage.Assistant>? = lastMessage
+        .value
+        .assistantOrNull()
         ?.withToolState(callId, state)
         ?.let { message -> IndexedValue(lastMessage.index, message) }
 

@@ -6,26 +6,22 @@ import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.gen.fold.annotations.Fold
 
 @Serializable
-@Fold
-sealed interface ToolState {
-
-    val description: MarkDown
-
-    @Serializable
-    @SerialName("in_progress")
-    data class InProgress(
-        override val description: MarkDown,
-    ) : ToolState
+data class ToolState(
+    val description: MarkDown,
+    val type: Type,
+) {
 
     @Serializable
-    @SerialName("success")
-    data class Success(
-        override val description: MarkDown,
-    ) : ToolState
+    @Fold
+    enum class Type {
 
-    @Serializable
-    @SerialName("error")
-    data class Error(
-        override val description: MarkDown,
-    ) : ToolState
+        @SerialName("in_progress")
+        InProgress,
+
+        @SerialName("success")
+        Success,
+
+        @SerialName("error")
+        Error,
+    }
 }

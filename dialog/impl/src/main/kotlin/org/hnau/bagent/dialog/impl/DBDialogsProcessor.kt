@@ -19,7 +19,7 @@ import org.hnau.bagent.dialog.api.llm.LLMAnswerPart
 import org.hnau.bagent.dialog.api.llm.LLMMessage
 import org.hnau.bagent.dialog.api.llm.ToolDescriptor
 import org.hnau.bagent.dialog.api.message.RequestMessage
-import org.hnau.bagent.dialog.api.tool.DialogTool
+import org.hnau.bagent.dialog.api.tool.ToolDefinition
 import org.hnau.bagent.dialog.api.tool.ToolId
 import org.hnau.bagent.dialog.impl.storage.DialogRecord
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
@@ -39,7 +39,7 @@ suspend fun <S> createDBDialogsProcessor(
     dbAccessor: DBAccessor,
     stateSerializer: KSerializer<S>,
     llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
-    getToolsForDialog: suspend (S) -> List<KeyValue<ToolId, DialogTool<S, *, *, *, *>>>,
+    getToolsForDialog: suspend (S) -> List<KeyValue<ToolId, ToolDefinition<*, S, *, *, *, *>>>,
     getIsDialogTerminatable: (S) -> Boolean,
 ): DialogsProcessor<S> {
     val processor = DBDialogsProcessor(

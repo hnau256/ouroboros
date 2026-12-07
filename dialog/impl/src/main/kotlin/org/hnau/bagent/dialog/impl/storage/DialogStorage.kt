@@ -13,8 +13,8 @@ import kotlinx.coroutines.withContext
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.db.utils.WhileSubscribedCache
 import org.hnau.bagent.db.utils.inTransaction
-import org.hnau.bagent.dialog.api.message.RequestMessage
-import org.hnau.bagent.dialog.api.tool.ToolCallId
+import org.hnau.bagent.llm.api.message.RequestMessage
+import org.hnau.bagent.llm.api.tool.ToolCallId
 import org.hnau.bagent.dialog.impl.utils.DBDialogKey
 import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.DBToolState

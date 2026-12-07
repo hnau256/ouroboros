@@ -2,7 +2,7 @@
     NonEmptyListSerializer::class,
 )
 
-package org.hnau.bagent.dialog.api.message
+package org.hnau.bagent.llm.api.message
 
 import arrow.core.NonEmptyList
 import arrow.core.serialization.NonEmptyListSerializer

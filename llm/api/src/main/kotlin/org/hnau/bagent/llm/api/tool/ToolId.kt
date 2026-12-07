@@ -1,4 +1,4 @@
-package org.hnau.bagent.dialog.api.tool
+package org.hnau.bagent.llm.api.tool
 
 import kotlinx.serialization.Serializable
 import org.hnau.commons.kotlin.mapper.Mapper

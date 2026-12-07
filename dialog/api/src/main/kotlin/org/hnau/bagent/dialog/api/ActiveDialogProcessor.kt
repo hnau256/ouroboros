@@ -3,7 +3,7 @@ package org.hnau.bagent.dialog.api
 import arrow.core.NonEmptyList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import org.hnau.bagent.dialog.api.message.RequestMessage
+import org.hnau.bagent.llm.api.message.RequestMessage
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.gen.fold.annotations.Fold
 

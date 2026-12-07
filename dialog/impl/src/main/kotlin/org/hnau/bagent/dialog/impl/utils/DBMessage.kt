@@ -10,15 +10,15 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import org.hnau.bagent.dialog.api.DialogMessage
-import org.hnau.bagent.dialog.api.llm.LLMAnswerPart
-import org.hnau.bagent.dialog.api.llm.LLMMessage
-import org.hnau.bagent.dialog.api.llm.fold
-import org.hnau.bagent.dialog.api.message.Message
-import org.hnau.bagent.dialog.api.message.ReasoningInfo
-import org.hnau.bagent.dialog.api.message.RequestMessage
-import org.hnau.bagent.dialog.api.tool.ToolCallId
+import org.hnau.bagent.llm.api.LLMAnswerPart
+import org.hnau.bagent.llm.api.LLMMessage
+import org.hnau.bagent.llm.api.fold
+import org.hnau.bagent.llm.api.message.Message
+import org.hnau.bagent.llm.api.message.ReasoningInfo
+import org.hnau.bagent.llm.api.message.RequestMessage
+import org.hnau.bagent.llm.api.tool.ToolCallId
 import org.hnau.bagent.dialog.api.tool.ToolDefinition
-import org.hnau.bagent.dialog.api.tool.ToolId
+import org.hnau.bagent.llm.api.tool.ToolId
 import org.hnau.bagent.dialog.api.tool.ToolState
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.gen.fold.annotations.Fold
@@ -166,6 +166,7 @@ private fun DBMessage.Assistant.Part.Tool.toLLMToolResult(
     ifSuccess = { result ->
         LLMMessage.ToolResult(
             callId = callId,
+            toolId = id,
             content = tool.foldNullable(
                 ifNull = { result.toString() },
                 ifNotNull = { tool -> tool.resultToLLMJson(result) },
@@ -176,6 +177,7 @@ private fun DBMessage.Assistant.Part.Tool.toLLMToolResult(
     ifError = { error ->
         LLMMessage.ToolResult(
             callId = callId,
+            toolId = id,
             content = tool.foldNullable(
                 ifNull = { error.toString() },
                 ifNotNull = { tool -> tool.errorToLLMJson(error) },
@@ -186,6 +188,7 @@ private fun DBMessage.Assistant.Part.Tool.toLLMToolResult(
     ifSystemError = { message ->
         LLMMessage.ToolResult(
             callId = callId,
+            toolId = id,
             content = message,
             type = LLMMessage.ToolResult.Type.Error,
         )

@@ -1,9 +1,9 @@
-package org.hnau.bagent.dialog.api.llm
+package org.hnau.bagent.llm.api
 
-import org.hnau.bagent.dialog.api.message.Message
-import org.hnau.bagent.dialog.api.message.ReasoningInfo
-import org.hnau.bagent.dialog.api.tool.ToolCallId
-import org.hnau.bagent.dialog.api.tool.ToolId
+import org.hnau.bagent.llm.api.message.Message
+import org.hnau.bagent.llm.api.message.ReasoningInfo
+import org.hnau.bagent.llm.api.tool.ToolCallId
+import org.hnau.bagent.llm.api.tool.ToolId
 import org.hnau.commons.gen.fold.annotations.Fold
 
 @Fold

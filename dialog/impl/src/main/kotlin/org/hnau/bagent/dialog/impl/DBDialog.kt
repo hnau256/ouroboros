@@ -9,11 +9,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.hnau.bagent.dialog.api.ActiveDialogProcessor
 import org.hnau.bagent.dialog.api.DialogMessage
-import org.hnau.bagent.dialog.api.llm.LLMAnswerPart
-import org.hnau.bagent.dialog.api.llm.LLMMessage
-import org.hnau.bagent.dialog.api.llm.ToolDescriptor
+import org.hnau.bagent.llm.api.LLMAnswerPart
+import org.hnau.bagent.llm.api.LLMMessage
+import org.hnau.bagent.llm.api.ToolDescriptor
 import org.hnau.bagent.dialog.api.tool.ToolDefinition
-import org.hnau.bagent.dialog.api.tool.ToolId
+import org.hnau.bagent.llm.api.tool.ToolId
 import org.hnau.bagent.dialog.impl.handlers.handleLLM
 import org.hnau.bagent.dialog.impl.handlers.handleTools
 import org.hnau.bagent.dialog.impl.storage.DialogStorage

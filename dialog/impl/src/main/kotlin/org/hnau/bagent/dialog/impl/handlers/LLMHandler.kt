@@ -11,11 +11,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import org.hnau.bagent.dialog.api.llm.LLMAnswerPart
-import org.hnau.bagent.dialog.api.llm.LLMMessage
-import org.hnau.bagent.dialog.api.llm.ToolDescriptor
+import org.hnau.bagent.llm.api.LLMAnswerPart
+import org.hnau.bagent.llm.api.LLMMessage
+import org.hnau.bagent.llm.api.ToolDescriptor
 import org.hnau.bagent.dialog.api.tool.ToolDefinition
-import org.hnau.bagent.dialog.api.tool.ToolId
+import org.hnau.bagent.llm.api.tool.ToolId
 import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.toDBPart
 import org.hnau.bagent.dialog.impl.utils.toDescriptor

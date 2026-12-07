@@ -5,7 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import org.hnau.bagent.dialog.api.tool.ToolDefinition
-import org.hnau.bagent.dialog.api.tool.ToolId
+import org.hnau.bagent.llm.api.tool.ToolId
 import org.hnau.bagent.dialog.impl.ToolCall
 import org.hnau.bagent.dialog.impl.fold
 import org.hnau.bagent.dialog.impl.utils.DBToolState

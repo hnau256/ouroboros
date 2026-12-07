@@ -1,22 +1,23 @@
 package org.hnau.bagent.dialog.impl
 
 import arrow.core.Either
+import arrow.core.flatMap
 import arrow.core.NonEmptyList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.KSerializer
+import org.hnau.bagent.dto.llm.LLMConnectionConfig
+import org.hnau.bagent.dto.markdown.MarkDown
+import org.hnau.bagent.llm.api.LLM
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.db.utils.inTransaction
 import org.hnau.bagent.dialog.api.ActiveDialogProcessor
 import org.hnau.bagent.dialog.api.dialogs.DialogsProcessor
-import org.hnau.bagent.dialog.api.llm.LLMAnswerPart
-import org.hnau.bagent.dialog.api.llm.LLMMessage
-import org.hnau.bagent.dialog.api.llm.ToolDescriptor
-import org.hnau.bagent.dialog.api.message.RequestMessage
+import org.hnau.bagent.llm.api.message.RequestMessage
 import org.hnau.bagent.dialog.api.tool.ToolDefinition
-import org.hnau.bagent.dialog.api.tool.ToolId
+import org.hnau.bagent.llm.api.tool.ToolId
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
 import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.DialogJson
@@ -27,7 +28,6 @@ import org.hnau.bagent.dialog.impl.utils.readActiveDialogs
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
 import org.hnau.bagent.dialog.impl.utils.timestamped
 import org.hnau.bagent.dialog.impl.utils.toToolsMap
-import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
@@ -38,7 +38,8 @@ suspend fun <D> createDBDialogsProcessor(
     scope: CoroutineScope,
     dbAccessor: DBAccessor,
     descriptionSerializer: KSerializer<D>,
-    llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
+    llm: LLM,
+    getLLMConnectionConfig: suspend (D) -> Either<MarkDown, LLMConnectionConfig>,
     getToolsForDialog: suspend (D) -> List<KeyValue<ToolId, ToolDefinition<*, *, *, *, *>>>,
 ): DialogsProcessor<D> {
 
@@ -46,6 +47,7 @@ suspend fun <D> createDBDialogsProcessor(
         dbAccessor = dbAccessor,
         descriptionSerializer = descriptionSerializer,
         llm = llm,
+        getLLMConnectionConfig = getLLMConnectionConfig,
         getToolsForDialog = getToolsForDialog,
     )
 
@@ -104,7 +106,17 @@ private class DBDialogsProcessor<D>(
                 value = DBDialog(
                     scope = scope,
                     storage = storage,
-                    llm = environment.llm,
+                    llm = { messages, tools ->
+                        environment
+                            .getLLMConnectionConfig(description)
+                            .flatMap { config ->
+                                environment.llm.request(
+                                    config = config,
+                                    messages = messages,
+                                    tools = tools,
+                                )
+                            }
+                    },
                     loadTools = { environment.getToolsForDialog(description).toToolsMap() },
                 ),
             )

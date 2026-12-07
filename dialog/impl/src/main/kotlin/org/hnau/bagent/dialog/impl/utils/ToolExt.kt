@@ -18,10 +18,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import org.hnau.bagent.dialog.api.llm.ToolDescriptor
+import org.hnau.bagent.llm.api.ToolDescriptor
+import org.hnau.bagent.llm.api.ToolParameter
 import org.hnau.bagent.dialog.api.tool.LLMBinding
 import org.hnau.bagent.dialog.api.tool.ToolDefinition
-import org.hnau.bagent.dialog.api.tool.ToolId
+import org.hnau.bagent.llm.api.tool.ToolId
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.foldBoolean
@@ -29,11 +30,18 @@ import org.hnau.commons.kotlin.foldNullable
 
 internal fun ToolDefinition<*, *, *, *, *>.toDescriptor(
     id: ToolId,
-): ToolDescriptor = ToolDescriptor(
-    id = id,
-    description = llm.description,
-    parameters = llm.arguments.toJsonSchema(),
-)
+): ToolDescriptor {
+    val (optional, required) = llm
+        .arguments
+        .toList()
+        .partition { argument -> argument.serializer.descriptor.isNullable }
+    return ToolDescriptor(
+        id = id,
+        description = llm.description,
+        requiredParameters = required.map(LLMBinding.Argument<*>::toToolParameter),
+        optionalParameters = optional.map(LLMBinding.Argument<*>::toToolParameter),
+    )
+}
 
 private fun LLMBinding.Arguments<*>.toList(): List<LLMBinding.Argument<*>> = when (this) {
     LLMBinding.Arguments.Zero -> emptyList()
@@ -41,29 +49,11 @@ private fun LLMBinding.Arguments<*>.toList(): List<LLMBinding.Argument<*>> = whe
     is LLMBinding.Arguments.Two<*, *, *> -> listOf(first, second)
 }
 
-private fun LLMBinding.Arguments<*>.toJsonSchema(): JsonObject {
-    val arguments = toList()
-    return buildJsonObject {
-        put("type", "object")
-        putJsonObject("properties") {
-            arguments.forEach { argument ->
-                put(
-                    argument.name,
-                    JsonObject(
-                        argument.serializer.descriptor.toJsonSchema() +
-                                ("description" to JsonPrimitive(argument.description)),
-                    ),
-                )
-            }
-        }
-        putJsonArray("required") {
-            arguments
-                .filterNot { argument -> argument.serializer.descriptor.isNullable }
-                .forEach { argument -> add(argument.name) }
-        }
-        put("additionalProperties", false)
-    }
-}
+private fun LLMBinding.Argument<*>.toToolParameter(): ToolParameter = ToolParameter(
+    name = name,
+    description = description,
+    type = serializer.descriptor.toToolParameterType(),
+)
 
 internal fun <A, I, S, E, O> ToolDefinition<A, I, S, E, O>.start(
     arguments: String,

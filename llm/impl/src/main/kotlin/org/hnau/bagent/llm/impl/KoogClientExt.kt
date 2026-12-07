@@ -1,4 +1,4 @@
-package org.hnau.bagent.llm
+package org.hnau.bagent.llm.impl
 
 import ai.koog.prompt.executor.clients.LLMClient
 import ai.koog.prompt.executor.clients.deepseek.DeepSeekLLMClient

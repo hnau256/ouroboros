@@ -1,4 +1,4 @@
-package org.hnau.bagent.dialog.api.message
+package org.hnau.bagent.llm.api.message
 
 import kotlinx.serialization.Serializable
 

@@ -6,8 +6,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonElement
-import org.hnau.bagent.dialog.api.message.RequestMessage
-import org.hnau.bagent.dialog.api.tool.ToolId
+import org.hnau.bagent.llm.api.message.RequestMessage
+import org.hnau.bagent.llm.api.tool.ToolId
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
 import org.hnau.bagent.dialog.impl.storage.StoredToolCall
 import org.hnau.bagent.dialog.impl.storage.fold

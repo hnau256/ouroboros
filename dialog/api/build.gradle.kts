@@ -6,5 +6,6 @@ plugins {
 
 dependencies {
     api(project(":dto"))
+    api(project(":llm:api"))
     implementation(hnau.kotlinx.serialization.json)
 }

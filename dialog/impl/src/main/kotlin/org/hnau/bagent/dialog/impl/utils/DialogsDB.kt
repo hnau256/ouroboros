@@ -145,3 +145,35 @@ internal fun Connection.readDialogMessages(
                 }
             }
     }
+
+internal fun Connection.readLastDialogMessage(
+    id: DialogId,
+): IndexedValue<DBMessage>? = prepareStatement(
+    """
+    SELECT ${DialogsDBConstants.IndexColumn},
+           ${DialogsDBConstants.MessageColumn}
+    FROM ${DialogsDBConstants.MessagesTable}
+    WHERE ${DialogsDBConstants.DialogIdColumn} = ?
+    ORDER BY ${DialogsDBConstants.IndexColumn} DESC
+    LIMIT 1
+    """.trimIndent()
+)
+    .apply {
+        setString(1, id.let(DialogId.stringMapper.reverse))
+    }
+    .use { statement ->
+        statement
+            .executeQuery()
+            .use { resultSet ->
+                buildList(resultSet = resultSet) {
+                    IndexedValue(
+                        index = getInt(DialogsDBConstants.IndexColumn),
+                        value = DialogJson.decodeFromString(
+                            DBMessage.serializer(),
+                            getString(DialogsDBConstants.MessageColumn),
+                        ),
+                    )
+                }
+            }
+    }
+    .firstOrNull()

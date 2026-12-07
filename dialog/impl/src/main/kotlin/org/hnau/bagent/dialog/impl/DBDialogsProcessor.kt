@@ -2,13 +2,11 @@ package org.hnau.bagent.dialog.impl
 
 import arrow.core.Either
 import arrow.core.NonEmptyList
-import arrow.core.toNonEmptyListOrNull
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.KSerializer
@@ -23,16 +21,18 @@ import org.hnau.bagent.dialog.api.llm.ToolDescriptor
 import org.hnau.bagent.dialog.api.message.RequestMessage
 import org.hnau.bagent.dialog.api.tool.DialogTool
 import org.hnau.bagent.dialog.api.tool.ToolId
+import org.hnau.bagent.dialog.impl.storage.DialogRecord
+import org.hnau.bagent.dialog.impl.storage.DialogStorage
 import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.DialogJson
 import org.hnau.bagent.dialog.impl.utils.insertDialog
 import org.hnau.bagent.dialog.impl.utils.readActiveDialogs
-import org.hnau.bagent.dialog.impl.utils.readDialogMessages
+import org.hnau.bagent.dialog.impl.utils.readLastDialogMessage
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
 import org.hnau.bagent.dialog.impl.utils.setDialogTerminated
-import org.hnau.bagent.dialog.impl.utils.toToolsMap
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.KeyValue
+import org.hnau.commons.kotlin.coroutines.createChild
 
 suspend fun <S> createDBDialogsProcessor(
     scope: CoroutineScope,
@@ -44,7 +44,7 @@ suspend fun <S> createDBDialogsProcessor(
 ): DialogsProcessor<S> {
     val processor = DBDialogsProcessor(
         scope = scope,
-        dependencies = DBDialog.Dependencies(
+        dependencies = DialogDependencies(
             dbAccessor = dbAccessor,
             stateSerializer = stateSerializer,
             llm = llm,
@@ -58,36 +58,37 @@ suspend fun <S> createDBDialogsProcessor(
 
 private class DBDialogsProcessor<S>(
     private val scope: CoroutineScope,
-    private val dependencies: DBDialog.Dependencies<S>,
+    private val dependencies: DialogDependencies<S>,
 ) : DialogsProcessor<S> {
 
     private val mutex = Mutex()
 
-    private val jobs: MutableMap<DialogId, Job> = mutableMapOf()
+    private val dialogScopes: MutableMap<DialogId, CoroutineScope> = mutableMapOf()
 
     override val dialogs: StateFlow<List<KeyValue<DialogId, ActiveDialogProcessor<S>>>>
         field = MutableStateFlow<List<KeyValue<DialogId, ActiveDialogProcessor<S>>>>(emptyList())
 
     suspend fun restore() {
-        val restored = dependencies.dbAccessor.withConnection { connection ->
+        val records = dependencies.dbAccessor.withConnection { connection ->
             connection
                 .readActiveDialogs()
                 .mapNotNull { (id, state) ->
                     connection
-                        .readDialogMessages(id)
-                        .toNonEmptyListOrNull()
-                        ?.let { messages ->
-                            Triple(
-                                id,
-                                DialogJson.decodeFromString(dependencies.stateSerializer, state),
-                                messages,
+                        .readLastDialogMessage(id)
+                        ?.let { lastMessage ->
+                            KeyValue(
+                                key = id,
+                                value = DialogRecord(
+                                    state = DialogJson.decodeFromString(dependencies.stateSerializer, state),
+                                    lastMessage = lastMessage,
+                                ),
                             )
                         }
                 }
         }
         mutex.withLock {
-            restored.forEach { (id, state, messages) ->
-                launchLocked(id, state, messages)
+            records.forEach { (id, record) ->
+                launchLocked(id, record)
             }
         }
     }
@@ -114,25 +115,34 @@ private class DBDialogsProcessor<S>(
                     }
                 }
             }
-            launchLocked(id, initialState, messages)
+            launchLocked(
+                id = id,
+                record = DialogRecord(
+                    state = initialState,
+                    lastMessage = IndexedValue(messages.lastIndex, messages.last()),
+                ),
+            )
         }
         return id
     }
 
-    private suspend fun launchLocked(
+    private fun launchLocked(
         id: DialogId,
-        state: S,
-        messages: NonEmptyList<DBMessage>,
+        record: DialogRecord<S>,
     ) {
+        val dialogScope = scope.createChild()
         val dialog = DBDialog(
-            id = id,
-            initialState = state,
-            initialMessages = messages,
-            initialTools = dependencies.getToolsForDialog(state).toToolsMap(),
+            scope = dialogScope,
+            storage = DialogStorage(
+                id = id,
+                dbAccessor = dependencies.dbAccessor,
+                stateSerializer = dependencies.stateSerializer,
+                initialRecord = record,
+            ),
             dependencies = dependencies,
             terminateDialog = { terminate(id) },
         )
-        jobs[id] = scope.launch { dialog.run() }
+        dialogScopes[id] = dialogScope
         dialogs.update { dialogs -> dialogs + KeyValue(id, dialog) }
     }
 
@@ -140,12 +150,12 @@ private class DBDialogsProcessor<S>(
         id: DialogId,
     ) {
         mutex.withLock {
-            val job = jobs.remove(id) ?: return@withLock
+            val dialogScope = dialogScopes.remove(id) ?: return@withLock
             dependencies.dbAccessor.withConnection { connection ->
                 connection.setDialogTerminated(id)
             }
             dialogs.update { dialogs -> dialogs.filterNot { dialog -> dialog.key == id } }
-            job.cancel()
+            dialogScope.cancel()
         }
     }
 }

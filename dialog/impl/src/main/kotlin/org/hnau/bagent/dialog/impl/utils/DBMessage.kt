@@ -15,6 +15,7 @@ import org.hnau.bagent.dialog.api.llm.LLMMessage
 import org.hnau.bagent.dialog.api.message.Message
 import org.hnau.bagent.dialog.api.message.ReasoningInfo
 import org.hnau.bagent.dialog.api.message.RequestMessage
+import org.hnau.bagent.dialog.api.tool.DialogTool
 import org.hnau.bagent.dialog.api.tool.Tool
 import org.hnau.bagent.dialog.api.tool.ToolCallId
 import org.hnau.bagent.dialog.api.tool.ToolId
@@ -175,5 +176,62 @@ private fun DBToolState.toLLMToolResult(
 
     is DBToolState.SystemError -> LLMMessage.ToolResult.Result.Error(
         error = message,
+    )
+}
+
+internal fun DBMessage.Assistant.withToolState(
+    callId: ToolCallId,
+    state: DBToolState,
+): DBMessage.Assistant? = parts
+    .any { part -> part is DBMessage.Assistant.Part.Tool && part.callId == callId }
+    .takeIf { it }
+    ?.let {
+        copy(
+            parts = parts.map { part ->
+                when {
+                    part is DBMessage.Assistant.Part.Tool && part.callId == callId -> part.copy(state = state)
+                    else -> part
+                }
+            }
+        )
+    }
+
+internal fun DBMessage.Assistant.isAllToolsCompleted(): Boolean = parts
+    .filterIsInstance<DBMessage.Assistant.Part.Tool>()
+    .none { part -> part.state is DBToolState.InProgress }
+
+internal fun <S> DBMessage.Assistant.reduceDialogState(
+    dialogState: S,
+    tools: Map<ToolId, DialogTool<S, *, *, *, *>>,
+): S = parts
+    .filterIsInstance<DBMessage.Assistant.Part.Tool>()
+    .fold(dialogState) { dialogState, part ->
+        val success = part.state as? DBToolState.Success
+        val tool = tools[part.id]
+        when {
+            success == null || tool == null -> dialogState
+            else -> tool.reduceDialogState(dialogState, success.result)
+        }
+    }
+
+internal fun LLMAnswerPart.toDBPart(
+    tools: Map<ToolId, DialogTool<*, *, *, *, *>>,
+): DBMessage.Assistant.Part = when (this) {
+    is LLMAnswerPart.Text -> DBMessage.Assistant.Part.Text(
+        message = message,
+    )
+
+    is LLMAnswerPart.Reasoning -> DBMessage.Assistant.Part.Reasoning(
+        reasoning = reasoning,
+    )
+
+    is LLMAnswerPart.ToolCall -> DBMessage.Assistant.Part.Tool(
+        callId = callId,
+        id = toolId,
+        arguments = arguments,
+        state = tools[toolId]
+            ?.tool
+            ?.start(arguments)
+            ?: DBToolState.SystemError("Unknown tool: ${toolId.id}"),
     )
 }

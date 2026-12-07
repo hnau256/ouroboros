@@ -5,11 +5,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import org.hnau.bagent.dialog.api.tool.ToolDefinition
-import org.hnau.bagent.llm.api.tool.ToolId
 import org.hnau.bagent.dialog.impl.ToolCall
 import org.hnau.bagent.dialog.impl.fold
 import org.hnau.bagent.dialog.impl.utils.DBToolState
 import org.hnau.bagent.dialog.impl.utils.execute
+import org.hnau.bagent.llm.api.tool.ToolId
 import org.hnau.commons.kotlin.foldNullable
 
 internal fun CoroutineScope.handleTools(

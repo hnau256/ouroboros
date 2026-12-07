@@ -3,27 +3,6 @@ CREATE TABLE users (
     llm_connection_config TEXT
 );
 
-CREATE TABLE tasks (
-    task_id     TEXT NOT NULL PRIMARY KEY,
-    user_id     TEXT NOT NULL,
-    title       TEXT NOT NULL,
-    is_archived INTEGER NOT NULL DEFAULT 0,
-    CONSTRAINT tasks_user_id_fk
-        FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
-);
-
-CREATE INDEX tasks_user_id_index
-    ON tasks (user_id);
-
-CREATE TABLE messages (
-    task_id   TEXT NOT NULL,
-    timestamp INTEGER NOT NULL,
-    message   TEXT NOT NULL,
-    PRIMARY KEY (task_id, timestamp),
-    CONSTRAINT messages_task_id_fk
-        FOREIGN KEY (task_id) REFERENCES tasks (task_id) ON DELETE CASCADE
-);
-
 CREATE TABLE password_credentials (
     login         TEXT NOT NULL PRIMARY KEY,
     user_id       TEXT NOT NULL UNIQUE,

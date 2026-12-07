@@ -19,9 +19,5 @@ class LoggedPresenter(
 
     val state: LoggedState = LoggedState(
         logout = { logout() },
-        tasks = TasksPresenter(
-            scope = scope,
-            tasksStorage = dependencies.userStorage.tasks,
-        ).state,
     )
 }

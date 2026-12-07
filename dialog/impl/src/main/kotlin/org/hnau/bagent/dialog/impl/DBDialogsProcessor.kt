@@ -1,23 +1,18 @@
 package org.hnau.bagent.dialog.impl
 
 import arrow.core.Either
-import arrow.core.flatMap
 import arrow.core.NonEmptyList
+import arrow.core.flatMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.KSerializer
-import org.hnau.bagent.dto.llm.LLMConnectionConfig
-import org.hnau.bagent.dto.markdown.MarkDown
-import org.hnau.bagent.llm.api.LLM
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.db.utils.inTransaction
 import org.hnau.bagent.dialog.api.ActiveDialogProcessor
 import org.hnau.bagent.dialog.api.dialogs.DialogsProcessor
-import org.hnau.bagent.llm.api.message.RequestMessage
 import org.hnau.bagent.dialog.api.tool.ToolDefinition
-import org.hnau.bagent.llm.api.tool.ToolId
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
 import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.DialogJson
@@ -28,6 +23,11 @@ import org.hnau.bagent.dialog.impl.utils.readActiveDialogs
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
 import org.hnau.bagent.dialog.impl.utils.timestamped
 import org.hnau.bagent.dialog.impl.utils.toToolsMap
+import org.hnau.bagent.dto.llm.LLMConnectionConfig
+import org.hnau.bagent.dto.markdown.MarkDown
+import org.hnau.bagent.llm.api.LLM
+import org.hnau.bagent.llm.api.message.RequestMessage
+import org.hnau.bagent.llm.api.tool.ToolId
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable

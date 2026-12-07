@@ -7,4 +7,7 @@ data class ToolView<A, S, E, O>(
     val describeState: (S) -> MarkDown,
     val describeResult: (O) -> MarkDown,
     val describeError: (E) -> MarkDown,
-)
+) {
+
+    companion object
+}

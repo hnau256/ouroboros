@@ -13,7 +13,6 @@ import java.sql.PreparedStatement
 class UserStorage(
     private val dependencies: Dependencies,
     initialLLMConnectionConfig: LLMConnectionConfig?,
-    val tasks: TasksStorage,
 ) {
 
     @Pipe
@@ -22,8 +21,6 @@ class UserStorage(
         val userId: UserId
 
         val dbAccessor: DBAccessor
-
-        fun tasks(): TasksStorage.Dependencies
     }
 
     val userId: UserId
@@ -52,9 +49,6 @@ class UserStorage(
         ): UserStorage = UserStorage(
             dependencies = dependencies,
             initialLLMConnectionConfig = llmConnectionConfig,
-            tasks = TasksStorage.create(
-                dependencies = dependencies.tasks(),
-            ),
         )
     }
 }

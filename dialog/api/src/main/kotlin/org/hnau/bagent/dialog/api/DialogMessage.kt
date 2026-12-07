@@ -9,13 +9,13 @@ import arrow.core.serialization.NonEmptyListSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import org.hnau.bagent.dialog.api.tool.ToolState
+import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.llm.api.message.Message
 import org.hnau.bagent.llm.api.message.ReasoningInfo
 import org.hnau.bagent.llm.api.message.RequestMessage
 import org.hnau.bagent.llm.api.tool.ToolCallId
 import org.hnau.bagent.llm.api.tool.ToolId
-import org.hnau.bagent.dialog.api.tool.ToolState
-import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.gen.fold.annotations.Fold
 
 @Fold

@@ -4,8 +4,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import org.hnau.bagent.app.utils.server.HandleUIServerDependencies
 import org.hnau.bagent.app.utils.server.handleUIServer
-import org.hnau.bagent.app.utils.tasks.HandleTasksDependencies
-import org.hnau.bagent.app.utils.tasks.handleTasks
 import org.hnau.bagent.db.UsersStorage
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.commons.gen.pipe.annotations.Pipe
@@ -19,10 +17,6 @@ interface AppDependencies {
     fun usersStorage(
         dbAccessor: DBAccessor,
     ): UsersStorage.Dependencies
-
-    fun handleTasks(
-        usersStorage: UsersStorage,
-    ): HandleTasksDependencies
 
     fun handleServer(
         dbAccessor: DBAccessor,
@@ -45,13 +39,6 @@ suspend fun App(
         dependencies = dependencies.usersStorage(
             dbAccessor = dbAccessor,
         )
-    )
-
-    handleTasks(
-        scope = scope,
-        dependencies = dependencies.handleTasks(
-            usersStorage = usersStorage,
-        ),
     )
 
     handleUIServer(

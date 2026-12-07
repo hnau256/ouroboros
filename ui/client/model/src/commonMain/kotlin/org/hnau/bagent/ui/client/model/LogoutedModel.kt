@@ -21,8 +21,8 @@ import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.flow.state.combineState
-import org.hnau.commons.kotlin.coroutines.fold
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
+import org.hnau.commons.kotlin.coroutines.fold
 import org.hnau.commons.kotlin.coroutines.map
 import org.hnau.commons.kotlin.coroutines.operationOrInProgressIfExecuting
 import org.hnau.remotestate.client.invokeCatching

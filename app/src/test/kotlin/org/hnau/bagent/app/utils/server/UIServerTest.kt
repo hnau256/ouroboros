@@ -1,5 +1,8 @@
 package org.hnau.bagent.app.utils.server
 
+import arrow.core.Either
+import arrow.core.left
+import arrow.core.right
 import at.favre.lib.crypto.bcrypt.BCrypt
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -16,9 +19,6 @@ import org.hnau.bagent.db.UsersStorage
 import org.hnau.bagent.db.UsersStorageDependenciesImpl
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.user.UserId
-import arrow.core.Either
-import arrow.core.left
-import arrow.core.right
 import org.hnau.bagent.ui.common.InstallationId
 import org.hnau.bagent.ui.common.LoggedState
 import org.hnau.bagent.ui.common.LogoutedState

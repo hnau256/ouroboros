@@ -6,4 +6,7 @@ data class ToolSerialization<S, E, O>(
     val state: KSerializer<S>,
     val error: KSerializer<E>,
     val result: KSerializer<O>,
-)
+) {
+
+    companion object
+}

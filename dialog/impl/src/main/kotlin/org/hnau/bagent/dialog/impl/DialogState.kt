@@ -6,8 +6,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonElement
-import org.hnau.bagent.llm.api.message.RequestMessage
-import org.hnau.bagent.llm.api.tool.ToolId
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
 import org.hnau.bagent.dialog.impl.storage.StoredToolCall
 import org.hnau.bagent.dialog.impl.storage.fold
@@ -16,6 +14,8 @@ import org.hnau.bagent.dialog.impl.utils.DBToolState
 import org.hnau.bagent.dialog.impl.utils.combineAll
 import org.hnau.bagent.dialog.impl.utils.fold
 import org.hnau.bagent.dialog.impl.utils.inProgressOrNull
+import org.hnau.bagent.llm.api.message.RequestMessage
+import org.hnau.bagent.llm.api.tool.ToolId
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState

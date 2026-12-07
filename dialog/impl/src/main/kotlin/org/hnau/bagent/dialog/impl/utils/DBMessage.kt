@@ -180,15 +180,14 @@ private fun DBMessage.Assistant.Part.Tool.toLLMToolResult(
     },
 )
 
-internal fun DBMessage.Assistant.withToolState(
+internal fun DBMessage.withToolState(
     callId: ToolCallId,
     state: DBToolState,
-): DBMessage.Assistant? = parts
-    .any { part -> part.toolOrNull()?.callId == callId }
-    .takeIf { it }
-    ?.let {
-        copy(
-            parts = parts.map { part ->
+): DBMessage = foldRaw(
+    ifRequest = { request -> request },
+    ifAssistant = { assistant ->
+        assistant.copy(
+            parts = assistant.parts.map { part ->
                 part
                     .toolOrNull()
                     ?.takeIf { tool -> tool.callId == callId }
@@ -196,7 +195,8 @@ internal fun DBMessage.Assistant.withToolState(
                     ?: part
             }
         )
-    }
+    },
+)
 
 internal fun LLMAnswerPart.toDBPart(
     tools: Map<ToolId, ToolDefinition<*, *, *, *, *>>,
@@ -214,13 +214,6 @@ internal fun LLMAnswerPart.toDBPart(
         )
     },
 )
-
-internal fun DBMessage.toolStateOrNull(
-    callId: ToolCallId,
-): DBToolState? = assistantOrNull()
-    ?.parts
-    ?.firstNotNullOfOrNull { part -> part.toolOrNull()?.takeIf { tool -> tool.callId == callId } }
-    ?.state
 
 internal fun DBToolState.inProgressOrNull(): DBToolState.InProgress? = foldRaw(
     ifInProgress = { inProgress -> inProgress },

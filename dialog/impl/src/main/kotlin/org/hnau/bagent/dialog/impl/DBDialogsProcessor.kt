@@ -3,7 +3,6 @@ package org.hnau.bagent.dialog.impl
 import arrow.core.Either
 import arrow.core.NonEmptyList
 import arrow.core.left
-import arrow.core.nonEmptyListOf
 import arrow.core.right
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,14 +20,12 @@ import org.hnau.bagent.dialog.api.message.RequestMessage
 import org.hnau.bagent.dialog.api.tool.ToolDefinition
 import org.hnau.bagent.dialog.api.tool.ToolId
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
-import org.hnau.bagent.dialog.impl.utils.DBMessage
 import org.hnau.bagent.dialog.impl.utils.DialogJson
-import org.hnau.bagent.dialog.impl.utils.TimedMessage
-import org.hnau.bagent.dialog.impl.utils.nextTimestamp
 import org.hnau.bagent.dialog.impl.utils.combineAll
 import org.hnau.bagent.dialog.impl.utils.insertDialog
-import org.hnau.bagent.dialog.impl.utils.readAllDialogs
+import org.hnau.bagent.dialog.impl.utils.readActiveDialogs
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
+import org.hnau.bagent.dialog.impl.utils.toTimedMessages
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
@@ -41,7 +38,6 @@ suspend fun <D> createDBDialogsProcessor(
     descriptionSerializer: KSerializer<D>,
     llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
     getToolsForDialog: suspend (D) -> List<KeyValue<ToolId, ToolDefinition<*, *, *, *, *>>>,
-    isDialogTerminated: (D) -> StateFlow<Boolean>,
 ): DialogsProcessor<D> {
     val dependencies = DialogDependencies(
         dbAccessor = dbAccessor,
@@ -50,7 +46,7 @@ suspend fun <D> createDBDialogsProcessor(
         getToolsForDialog = getToolsForDialog,
     )
     val storages = dbAccessor
-        .withConnection { connection -> connection.readAllDialogs() }
+        .withConnection { connection -> connection.readActiveDialogs() }
         .map { row ->
             DialogStorage(
                 key = row.key,
@@ -62,7 +58,6 @@ suspend fun <D> createDBDialogsProcessor(
     return DBDialogsProcessor(
         scope = scope,
         dependencies = dependencies,
-        isDialogTerminated = isDialogTerminated,
         initialStorages = storages,
     )
 }
@@ -70,7 +65,6 @@ suspend fun <D> createDBDialogsProcessor(
 private class DBDialogsProcessor<D>(
     scope: CoroutineScope,
     private val dependencies: DialogDependencies<D>,
-    isDialogTerminated: (D) -> StateFlow<Boolean>,
     initialStorages: List<DialogStorage<D>>,
 ) : DialogsProcessor<D> {
 
@@ -81,7 +75,8 @@ private class DBDialogsProcessor<D>(
         .flatMapWithScope(scope) { scope, storages ->
             storages
                 .map { storage ->
-                    isDialogTerminated(storage.description)
+                    storage
+                        .isTerminated
                         .mapState(scope) { isTerminated ->
                             storage.takeIf { !isTerminated }
                         }
@@ -107,19 +102,7 @@ private class DBDialogsProcessor<D>(
         description: D,
         initialMessages: NonEmptyList<RequestMessage>,
     ): Either<DialogsProcessor.DialogAlreadyExists, Unit> {
-        val messages = initialMessages.tail.fold(
-            nonEmptyListOf(
-                TimedMessage(
-                    timestamp = nextTimestamp(null),
-                    message = DBMessage.Request(initialMessages.head),
-                )
-            )
-        ) { added, message ->
-            added + TimedMessage(
-                timestamp = nextTimestamp(added.last().timestamp),
-                message = DBMessage.Request(message),
-            )
-        }
+        val messages = initialMessages.toTimedMessages(after = null)
         val key = dependencies.dbAccessor.withConnection { connection ->
             connection.inTransaction {
                 insertDialog(

@@ -19,7 +19,6 @@ import org.hnau.bagent.dialog.impl.utils.inProgressOrNull
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
-import kotlin.time.Instant
 
 @Fold
 sealed interface DialogState {
@@ -34,6 +33,7 @@ sealed interface DialogState {
 
     data class UserInput(
         val addInput: suspend (messages: NonEmptyList<RequestMessage>) -> Unit,
+        val terminate: suspend () -> Unit,
     ) : DialogState
 }
 
@@ -57,13 +57,8 @@ sealed interface ToolCallState {
 
 internal fun <D> DialogStorage<D>.dialogState(
     scope: CoroutineScope,
-): StateFlow<DialogState> = lastMessage.flatMapWithScope(scope) { messageScope, lastMessage ->
-    val llm = DialogState.LLM { parts ->
-        addAssistantMessage(
-            after = lastMessage.timestamp,
-            parts = parts,
-        )
-    }
+): StateFlow<DialogState> = lastMessage.flatMapWithScope(scope) { scope, lastMessage ->
+    val llm = DialogState.LLM(addAnswer = ::addAssistantMessage)
     lastMessage.value.fold(
         ifRequest = { MutableStateFlow(llm) },
         ifAssistant = { toolCalls ->
@@ -71,13 +66,13 @@ internal fun <D> DialogStorage<D>.dialogState(
                 .toNonEmptyListOrNull()
                 ?.let { calls ->
                     val tools = DialogState.Tools(
-                        calls = calls.map { call -> call.toToolCall(messageScope, lastMessage.timestamp, this) },
+                        calls = calls.map { call -> call.toToolCall(scope, this) },
                     )
                     calls
                         .map(StoredToolCall::state)
-                        .combineAll(messageScope)
-                        .mapState(messageScope) { states -> states.any { state -> state.inProgressOrNull() != null } }
-                        .mapState(messageScope) { hasInProgress ->
+                        .combineAll(scope)
+                        .mapState(scope) { states -> states.any { state -> state.inProgressOrNull() != null } }
+                        .mapState(scope) { hasInProgress ->
                             when (hasInProgress) {
                                 true -> tools
                                 false -> llm
@@ -85,12 +80,10 @@ internal fun <D> DialogStorage<D>.dialogState(
                         }
                 }
                 ?: MutableStateFlow(
-                    DialogState.UserInput { messages ->
-                        addUserInput(
-                            after = lastMessage.timestamp,
-                            messages = messages,
-                        )
-                    }
+                    DialogState.UserInput(
+                        addInput = ::addUserInput,
+                        terminate = ::terminate,
+                    )
                 )
         },
     )
@@ -98,7 +91,6 @@ internal fun <D> DialogStorage<D>.dialogState(
 
 private fun <D> StoredToolCall.toToolCall(
     scope: CoroutineScope,
-    messageTimestamp: Instant,
     storage: DialogStorage<D>,
 ): ToolCall = ToolCall(
     toolId = toolId,
@@ -110,14 +102,12 @@ private fun <D> StoredToolCall.toToolCall(
                     progress = progress,
                     updateProgress = { state ->
                         storage.setToolState(
-                            messageTimestamp = messageTimestamp,
                             callId = callId,
                             state = state,
                         )
                     },
                     complete = { result ->
                         storage.setToolState(
-                            messageTimestamp = messageTimestamp,
                             callId = callId,
                             state = result,
                         )

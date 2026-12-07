@@ -1,5 +1,8 @@
 package org.hnau.bagent.dialog.impl.utils
 
+import arrow.core.NonEmptyList
+import arrow.core.nonEmptyListOf
+import org.hnau.bagent.dialog.api.message.RequestMessage
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Instant
@@ -26,4 +29,20 @@ internal fun nextTimestamp(
     return after
         ?.let { after -> maxOf(now, after + 1.microseconds) }
         ?: now
+}
+
+internal fun NonEmptyList<RequestMessage>.toTimedMessages(
+    after: Instant?,
+): NonEmptyList<TimedMessage> = tail.fold(
+    nonEmptyListOf(
+        TimedMessage(
+            timestamp = nextTimestamp(after),
+            message = DBMessage.Request(head),
+        )
+    )
+) { added, message ->
+    added + TimedMessage(
+        timestamp = nextTimestamp(added.last().timestamp),
+        message = DBMessage.Request(message),
+    )
 }

@@ -10,6 +10,7 @@ private object DialogsDBConstants {
     const val DialogsTable = "dialogs"
     const val IdColumn = "id"
     const val DescriptionColumn = "description"
+    const val IsTerminatedColumn = "is_terminated"
 
     const val MessagesTable = "dialog_messages"
     const val DialogIdColumn = "dialog_id"
@@ -46,6 +47,22 @@ internal fun Connection.insertDialog(
     }
     .firstOrNull()
 
+internal fun Connection.setDialogTerminated(
+    key: DBDialogKey,
+) {
+    prepareStatement(
+        """
+        UPDATE ${DialogsDBConstants.DialogsTable}
+            SET ${DialogsDBConstants.IsTerminatedColumn} = 1
+        WHERE ${DialogsDBConstants.IdColumn} = ?
+        """.trimIndent()
+    )
+        .apply {
+            setLong(1, key.id)
+        }
+        .use(PreparedStatement::executeUpdate)
+}
+
 internal fun Connection.saveDialogMessage(
     key: DBDialogKey,
     message: TimedMessage,
@@ -76,7 +93,7 @@ internal data class DBDialogRow(
     val lastMessage: TimedMessage,
 )
 
-internal fun Connection.readAllDialogs(): List<DBDialogRow> = prepareStatement(
+internal fun Connection.readActiveDialogs(): List<DBDialogRow> = prepareStatement(
     """
     SELECT d.${DialogsDBConstants.IdColumn},
            d.${DialogsDBConstants.DescriptionColumn},
@@ -85,7 +102,8 @@ internal fun Connection.readAllDialogs(): List<DBDialogRow> = prepareStatement(
     FROM ${DialogsDBConstants.DialogsTable} d
     JOIN ${DialogsDBConstants.MessagesTable} m
         ON m.${DialogsDBConstants.DialogIdColumn} = d.${DialogsDBConstants.IdColumn}
-    WHERE m.${DialogsDBConstants.TimestampColumn} = (
+    WHERE d.${DialogsDBConstants.IsTerminatedColumn} = 0
+      AND m.${DialogsDBConstants.TimestampColumn} = (
         SELECT MAX(${DialogsDBConstants.TimestampColumn})
         FROM ${DialogsDBConstants.MessagesTable}
         WHERE ${DialogsDBConstants.DialogIdColumn} = d.${DialogsDBConstants.IdColumn}

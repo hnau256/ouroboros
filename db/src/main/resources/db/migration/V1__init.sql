@@ -41,8 +41,9 @@ CREATE TABLE sessions (
 );
 
 CREATE TABLE dialogs (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    description TEXT NOT NULL UNIQUE
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    description   TEXT NOT NULL UNIQUE,
+    is_terminated INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE dialog_messages (

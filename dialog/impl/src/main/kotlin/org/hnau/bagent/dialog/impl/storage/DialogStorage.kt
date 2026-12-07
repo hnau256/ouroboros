@@ -1,6 +1,7 @@
 package org.hnau.bagent.dialog.impl.storage
 
 import arrow.core.NonEmptyList
+import arrow.core.nonEmptyListOf
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,14 +21,13 @@ import org.hnau.bagent.dialog.impl.utils.DBToolState
 import org.hnau.bagent.dialog.impl.utils.TimedMessage
 import org.hnau.bagent.dialog.impl.utils.assistantOrNull
 import org.hnau.bagent.dialog.impl.utils.fold
-import org.hnau.bagent.dialog.impl.utils.inProgressOrNull
 import org.hnau.bagent.dialog.impl.utils.nextTimestamp
 import org.hnau.bagent.dialog.impl.utils.readDialogMessages
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
+import org.hnau.bagent.dialog.impl.utils.setDialogTerminated
+import org.hnau.bagent.dialog.impl.utils.toTimedMessages
 import org.hnau.bagent.dialog.impl.utils.toolOrNull
-import org.hnau.bagent.dialog.impl.utils.toolStateOrNull
 import org.hnau.bagent.dialog.impl.utils.withToolState
-import kotlin.time.Instant
 
 internal class DialogStorage<D>(
     private val key: DBDialogKey,
@@ -46,6 +46,9 @@ internal class DialogStorage<D>(
     val lastMessage: StateFlow<LastMessage>
         field = MutableStateFlow(initialLastMessage.toLastMessage(toolStates))
 
+    val isTerminated: StateFlow<Boolean>
+        field = MutableStateFlow(false)
+
     private val messagesCache: WhileSubscribedCache<List<TimedMessage>> = WhileSubscribedCache(
         mutex = mutex,
         load = {
@@ -61,64 +64,64 @@ internal class DialogStorage<D>(
             .map { messages -> messages.map(TimedMessage::message) }
 
     suspend fun addAssistantMessage(
-        after: Instant,
         parts: NonEmptyList<DBMessage.Assistant.Part>,
     ) {
         update { lastMessage ->
-            lastMessage
-                .takeIf { lastMessage.timestamp == after }
-                ?.let {
-                    listOf(
-                        TimedMessage(
-                            timestamp = nextTimestamp(after),
-                            message = DBMessage.Assistant(parts),
-                        )
-                    )
-                }
+            nonEmptyListOf(
+                TimedMessage(
+                    timestamp = nextTimestamp(lastMessage.timestamp),
+                    message = DBMessage.Assistant(parts),
+                )
+            )
         }
     }
 
     suspend fun setToolState(
-        messageTimestamp: Instant,
         callId: ToolCallId,
         state: DBToolState,
     ) {
         update { lastMessage ->
-            lastMessage
-                .takeIf { lastMessage.timestamp == messageTimestamp }
-                ?.message
-                ?.toolStateOrNull(callId)
-                ?.inProgressOrNull()
-                ?.let { lastMessage.message.assistantOrNull() }
-                ?.withToolState(callId, state)
-                ?.let { message -> listOf(TimedMessage(messageTimestamp, message)) }
+            nonEmptyListOf(
+                TimedMessage(
+                    timestamp = lastMessage.timestamp,
+                    message = lastMessage.message.withToolState(callId, state),
+                )
+            )
         }
     }
 
     suspend fun addUserInput(
-        after: Instant,
         messages: NonEmptyList<RequestMessage>,
     ) {
         update { lastMessage ->
-            lastMessage
-                .takeIf { lastMessage.timestamp == after }
-                ?.let {
-                    messages.fold(emptyList<TimedMessage>()) { added, message ->
-                        added + TimedMessage(
-                            timestamp = nextTimestamp(added.lastOrNull()?.timestamp ?: after),
-                            message = DBMessage.Request(message),
-                        )
-                    }
-                }
+            messages.toTimedMessages(after = lastMessage.timestamp)
+        }
+    }
+
+    suspend fun terminate() {
+        locked {
+            dbAccessor.withConnection { connection ->
+                connection.setDialogTerminated(key)
+            }
+            isTerminated.value = true
+        }
+    }
+
+    private suspend fun locked(
+        block: suspend () -> Unit,
+    ) {
+        withContext(NonCancellable) {
+            mutex.withLock {
+                block()
+            }
         }
     }
 
     private suspend fun update(
-        build: (TimedMessage) -> List<TimedMessage>?,
+        build: (TimedMessage) -> NonEmptyList<TimedMessage>,
     ) {
-        withContext(NonCancellable) {
-            mutex.withLock {
-                val messages = build(current) ?: return@withLock
+        locked {
+            build(current).let { messages ->
                 dbAccessor.withConnection { connection ->
                     connection.inTransaction {
                         messages.forEach { message ->
@@ -129,7 +132,7 @@ internal class DialogStorage<D>(
                         }
                     }
                 }
-                messages.lastOrNull()?.let(::setCurrent)
+                setCurrent(messages.last())
                 messagesCache.updateIfLoadedLocked { cached ->
                     messages.fold(cached) { cached, message -> cached.upsert(message) }
                 }

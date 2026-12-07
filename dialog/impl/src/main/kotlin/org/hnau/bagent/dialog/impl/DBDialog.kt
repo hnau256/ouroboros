@@ -51,8 +51,8 @@ internal class DBDialog<D>(
                     )
                     MutableStateFlow(ActiveDialogProcessor.State.ToolsExecuting)
                 },
-                ifUserInput = { addInput ->
-                    MutableStateFlow(ActiveDialogProcessor.State.UserInput(addInput))
+                ifUserInput = { addInput, terminate ->
+                    MutableStateFlow(ActiveDialogProcessor.State.UserInput(addInput, terminate))
                 },
             )
         }

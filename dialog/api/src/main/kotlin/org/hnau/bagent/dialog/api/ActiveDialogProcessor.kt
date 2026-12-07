@@ -23,6 +23,7 @@ interface ActiveDialogProcessor {
 
         data class UserInput(
             val input: suspend (messages: NonEmptyList<RequestMessage>) -> Unit,
+            val terminate: suspend () -> Unit,
         ) : State
     }
 

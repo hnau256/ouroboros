@@ -1,12 +1,14 @@
 package org.hnau.bagent.dialog.impl
 
-import kotlinx.serialization.json.JsonElement
-import org.hnau.commons.gen.fold.annotations.Fold
+import arrow.core.NonEmptyList
+import arrow.core.toNonEmptyListOrNull
 import org.hnau.bagent.dialog.api.tool.ToolCallId
 import org.hnau.bagent.dialog.api.tool.ToolId
 import org.hnau.bagent.dialog.impl.utils.DBMessage
+import org.hnau.bagent.dialog.impl.utils.DBToolState
 import org.hnau.bagent.dialog.impl.utils.fold
 import org.hnau.bagent.dialog.impl.utils.toolOrNull
+import org.hnau.commons.gen.fold.annotations.Fold
 
 @Fold
 sealed interface DialogStep {
@@ -19,7 +21,7 @@ sealed interface DialogStep {
 
     data class Tools(
         override val messageIndex: Int,
-        val calls: List<InProgressCall>,
+        val calls: NonEmptyList<ToolCallInfo>,
     ) : DialogStep
 
     data class UserInput(
@@ -27,11 +29,10 @@ sealed interface DialogStep {
     ) : DialogStep
 }
 
-data class InProgressCall(
+data class ToolCallInfo(
     val callId: ToolCallId,
     val toolId: ToolId,
     val arguments: String,
-    val state: JsonElement,
 )
 
 internal fun IndexedValue<DBMessage>.toDialogStep(): DialogStep = value.fold(
@@ -41,33 +42,33 @@ internal fun IndexedValue<DBMessage>.toDialogStep(): DialogStep = value.fold(
 
 private fun List<DBMessage.Assistant.Part>.toDialogStep(
     index: Int,
-): DialogStep {
-    val tools = mapNotNull(DBMessage.Assistant.Part::toolOrNull)
-    val inProgress = tools.mapNotNull { part -> part.toInProgressCall() }
-    return when {
-        tools.isEmpty() -> DialogStep.UserInput(index)
-        inProgress.isEmpty() -> DialogStep.LLM(index)
-        else -> DialogStep.Tools(index, inProgress)
-    }
+): DialogStep = this
+    .mapNotNull(DBMessage.Assistant.Part::toolOrNull)
+    .toNonEmptyListOrNull()
+    ?.toDialogStep(index)
+    ?: DialogStep.UserInput(index)
+
+private fun NonEmptyList<DBMessage.Assistant.Part.Tool>.toDialogStep(
+    index: Int,
+): DialogStep = when (any { tool -> tool.state.isInProgress }) {
+    true -> DialogStep.Tools(
+        messageIndex = index,
+        calls = map { tool ->
+            ToolCallInfo(
+                callId = tool.callId,
+                toolId = tool.id,
+                arguments = tool.arguments,
+            )
+        },
+    )
+
+    false -> DialogStep.LLM(index)
 }
 
-private fun DBMessage.Assistant.Part.Tool.toInProgressCall(): InProgressCall? = state.fold(
-    ifInProgress = { state ->
-        InProgressCall(
-            callId = callId,
-            toolId = id,
-            arguments = arguments,
-            state = state,
-        )
-    },
-    ifSuccess = { null },
-    ifError = { null },
-    ifSystemError = { null },
-)
-
-internal val DialogStep.toolCalls: List<InProgressCall>
+private val DBToolState.isInProgress: Boolean
     get() = fold(
-        ifLLM = { emptyList() },
-        ifTools = { _, calls -> calls },
-        ifUserInput = { emptyList() },
+        ifInProgress = { true },
+        ifSuccess = { false },
+        ifError = { false },
+        ifSystemError = { false },
     )

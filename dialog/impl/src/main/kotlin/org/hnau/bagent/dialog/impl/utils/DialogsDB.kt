@@ -2,7 +2,6 @@ package org.hnau.bagent.dialog.impl.utils
 
 import org.hnau.bagent.db.utils.buildList
 import org.hnau.bagent.dialog.api.DialogId
-import org.hnau.commons.kotlin.KeyValue
 import java.sql.Connection
 import java.sql.PreparedStatement
 
@@ -11,7 +10,6 @@ private object DialogsDBConstants {
     const val DialogsTable = "dialogs"
     const val IdColumn = "id"
     const val StateColumn = "state"
-    const val IsTerminatedColumn = "is_terminated"
 
     const val MessagesTable = "dialog_messages"
     const val DialogIdColumn = "dialog_id"
@@ -27,10 +25,9 @@ internal fun Connection.insertDialog(
         """
         INSERT INTO ${DialogsDBConstants.DialogsTable} (
             ${DialogsDBConstants.IdColumn},
-            ${DialogsDBConstants.StateColumn},
-            ${DialogsDBConstants.IsTerminatedColumn}
+            ${DialogsDBConstants.StateColumn}
         )
-        VALUES (?, ?, 0)
+        VALUES (?, ?)
         """.trimIndent()
     )
         .apply {
@@ -54,22 +51,6 @@ internal fun Connection.updateDialogState(
         .apply {
             setString(1, state)
             setString(2, id.let(DialogId.stringMapper.reverse))
-        }
-        .use(PreparedStatement::executeUpdate)
-}
-
-internal fun Connection.setDialogTerminated(
-    id: DialogId,
-) {
-    prepareStatement(
-        """
-        UPDATE ${DialogsDBConstants.DialogsTable}
-            SET ${DialogsDBConstants.IsTerminatedColumn} = 1
-        WHERE ${DialogsDBConstants.IdColumn} = ?
-        """.trimIndent()
-    )
-        .apply {
-            setString(1, id.let(DialogId.stringMapper.reverse))
         }
         .use(PreparedStatement::executeUpdate)
 }
@@ -99,12 +80,26 @@ internal fun Connection.saveDialogMessage(
         .use(PreparedStatement::executeUpdate)
 }
 
-internal fun Connection.readActiveDialogs(): List<KeyValue<DialogId, String>> = prepareStatement(
+internal data class DBDialogRow(
+    val id: DialogId,
+    val state: String,
+    val lastMessage: IndexedValue<DBMessage>,
+)
+
+internal fun Connection.readAllDialogs(): List<DBDialogRow> = prepareStatement(
     """
-    SELECT ${DialogsDBConstants.IdColumn},
-           ${DialogsDBConstants.StateColumn}
-    FROM ${DialogsDBConstants.DialogsTable}
-    WHERE ${DialogsDBConstants.IsTerminatedColumn} = 0
+    SELECT d.${DialogsDBConstants.IdColumn},
+           d.${DialogsDBConstants.StateColumn},
+           m.${DialogsDBConstants.IndexColumn},
+           m.${DialogsDBConstants.MessageColumn}
+    FROM ${DialogsDBConstants.DialogsTable} d
+    JOIN ${DialogsDBConstants.MessagesTable} m
+        ON m.${DialogsDBConstants.DialogIdColumn} = d.${DialogsDBConstants.IdColumn}
+    WHERE m.${DialogsDBConstants.IndexColumn} = (
+        SELECT MAX(${DialogsDBConstants.IndexColumn})
+        FROM ${DialogsDBConstants.MessagesTable}
+        WHERE ${DialogsDBConstants.DialogIdColumn} = d.${DialogsDBConstants.IdColumn}
+    )
     """.trimIndent()
 )
     .use { statement ->
@@ -112,9 +107,16 @@ internal fun Connection.readActiveDialogs(): List<KeyValue<DialogId, String>> = 
             .executeQuery()
             .use { resultSet ->
                 buildList(resultSet = resultSet) {
-                    KeyValue(
-                        key = getString(DialogsDBConstants.IdColumn).let(DialogId.stringMapper.direct),
-                        value = getString(DialogsDBConstants.StateColumn),
+                    DBDialogRow(
+                        id = getString(DialogsDBConstants.IdColumn).let(DialogId.stringMapper.direct),
+                        state = getString(DialogsDBConstants.StateColumn),
+                        lastMessage = IndexedValue(
+                            index = getInt(DialogsDBConstants.IndexColumn),
+                            value = DialogJson.decodeFromString(
+                                DBMessage.serializer(),
+                                getString(DialogsDBConstants.MessageColumn),
+                            ),
+                        ),
                     )
                 }
             }
@@ -145,35 +147,3 @@ internal fun Connection.readDialogMessages(
                 }
             }
     }
-
-internal fun Connection.readLastDialogMessage(
-    id: DialogId,
-): IndexedValue<DBMessage>? = prepareStatement(
-    """
-    SELECT ${DialogsDBConstants.IndexColumn},
-           ${DialogsDBConstants.MessageColumn}
-    FROM ${DialogsDBConstants.MessagesTable}
-    WHERE ${DialogsDBConstants.DialogIdColumn} = ?
-    ORDER BY ${DialogsDBConstants.IndexColumn} DESC
-    LIMIT 1
-    """.trimIndent()
-)
-    .apply {
-        setString(1, id.let(DialogId.stringMapper.reverse))
-    }
-    .use { statement ->
-        statement
-            .executeQuery()
-            .use { resultSet ->
-                buildList(resultSet = resultSet) {
-                    IndexedValue(
-                        index = getInt(DialogsDBConstants.IndexColumn),
-                        value = DialogJson.decodeFromString(
-                            DBMessage.serializer(),
-                            getString(DialogsDBConstants.MessageColumn),
-                        ),
-                    )
-                }
-            }
-    }
-    .firstOrNull()

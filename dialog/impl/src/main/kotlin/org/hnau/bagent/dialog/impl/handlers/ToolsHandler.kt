@@ -1,36 +1,58 @@
 package org.hnau.bagent.dialog.impl.handlers
 
+import arrow.core.NonEmptyList
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
 import org.hnau.bagent.dialog.impl.DialogDependencies
-import org.hnau.bagent.dialog.impl.InProgressCall
+import org.hnau.bagent.dialog.impl.ToolCallInfo
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
 import org.hnau.bagent.dialog.impl.utils.DBToolState
+import org.hnau.bagent.dialog.impl.utils.assistantOrNull
 import org.hnau.bagent.dialog.impl.utils.execute
-import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
+import org.hnau.bagent.dialog.impl.utils.fold
+import org.hnau.bagent.dialog.impl.utils.toolOrNull
 
 internal fun <S> CoroutineScope.handleTools(
-    calls: StateFlow<List<InProgressCall>>,
+    calls: NonEmptyList<ToolCallInfo>,
     storage: DialogStorage<S>,
     dependencies: DialogDependencies<S>,
 ) {
-    calls.mapListReusable(
-        scope = this,
-        extractKey = InProgressCall::callId,
-    ) { callScope, call ->
-        callScope.launch {
-            executeCall(
-                call = call,
-                storage = storage,
-                dependencies = dependencies,
+    calls.forEach { call ->
+        storage
+            .currentToolState(call)
+            ?.fold(
+                ifInProgress = { state ->
+                    launch {
+                        executeCall(
+                            call = call,
+                            initialState = state,
+                            storage = storage,
+                            dependencies = dependencies,
+                        )
+                    }
+                },
+                ifSuccess = {},
+                ifError = {},
+                ifSystemError = {},
             )
-        }
     }
 }
 
+private fun DialogStorage<*>.currentToolState(
+    call: ToolCallInfo,
+): DBToolState? = record
+    .value
+    .lastMessage
+    .value
+    .assistantOrNull()
+    ?.parts
+    ?.firstNotNullOfOrNull { part -> part.toolOrNull()?.takeIf { tool -> tool.callId == call.callId } }
+    ?.state
+
 private suspend fun <S> executeCall(
-    call: InProgressCall,
+    call: ToolCallInfo,
+    initialState: JsonElement,
     storage: DialogStorage<S>,
     dependencies: DialogDependencies<S>,
 ) {
@@ -38,7 +60,7 @@ private suspend fun <S> executeCall(
         .getTools(storage.record.value.state)[call.toolId]
         ?.execute(
             arguments = call.arguments,
-            initialState = call.state,
+            initialState = initialState,
             context = storage.dialogState,
             onStateChanged = { state -> storage.updateToolProgress(call.callId, state) },
         )

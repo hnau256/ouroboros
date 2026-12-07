@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.hnau.bagent.dialog.api.ActiveDialogProcessor
 import org.hnau.bagent.dialog.api.DialogMessage
-import org.hnau.bagent.dialog.impl.handlers.LLMFailure
 import org.hnau.bagent.dialog.impl.handlers.handleLLM
 import org.hnau.bagent.dialog.impl.handlers.handleTools
 import org.hnau.bagent.dialog.impl.storage.DialogStorage
@@ -23,43 +22,49 @@ internal class DBDialog<S>(
     scope: CoroutineScope,
     private val storage: DialogStorage<S>,
     private val dependencies: DialogDependencies<S>,
-    terminateDialog: suspend () -> Unit,
 ) : ActiveDialogProcessor<S> {
 
     private val step: StateFlow<DialogStep> = storage
         .record
         .mapState(scope) { record -> record.lastMessage.toDialogStep() }
 
-    private val llmFailure: StateFlow<LLMFailure?> = step
+    private val processorState: StateFlow<ActiveDialogProcessor.State> = step
         .mapWithScope(scope) { stepScope, step ->
             step.fold(
-                ifLLM = { stepScope.handleLLM(storage, dependencies) },
-                ifTools = { _, _ -> NoFailure },
-                ifUserInput = { NoFailure },
+                ifLLM = {
+                    stepScope
+                        .handleLLM(storage, dependencies)
+                        .mapState(stepScope) { failure ->
+                            failure
+                                ?.let { failure -> ActiveDialogProcessor.State.LLMFailed(failure.error, failure.retry) }
+                                ?: ActiveDialogProcessor.State.LLM
+                        }
+                },
+                ifTools = { _, calls ->
+                    stepScope.handleTools(calls, storage, dependencies)
+                    MutableStateFlow(ActiveDialogProcessor.State.ToolsExecuting)
+                },
+                ifUserInput = { messageIndex ->
+                    MutableStateFlow(
+                        ActiveDialogProcessor.State.UserInput { messages ->
+                            storage.addUserInput(
+                                afterIndex = messageIndex,
+                                messages = messages,
+                            )
+                        }
+                    )
+                },
             )
         }
-        .flatMapState(scope) { failure -> failure }
-
-    init {
-        scope.handleTools(
-            calls = step.mapState(scope, DialogStep::toolCalls),
-            storage = storage,
-            dependencies = dependencies,
-        )
-    }
+        .flatMapState(scope) { state -> state }
 
     override val state: StateFlow<Pair<S, ActiveDialogProcessor.State>> = combineState(
         scope = scope,
         first = storage.record,
-        second = llmFailure,
-    ) { record, failure ->
-        record.state to record.lastMessage.toDialogStep().toState(failure)
+        second = processorState,
+    ) { record, processorState ->
+        record.state to processorState
     }
-
-    override val terminate: StateFlow<(suspend () -> Unit)?> = state
-        .mapState(scope) { (dialogState, _) ->
-            terminateDialog.takeIf { dependencies.getIsDialogTerminatable(dialogState) }
-        }
 
     override suspend fun getMessages(
         scope: CoroutineScope,
@@ -73,28 +78,4 @@ internal class DBDialog<S>(
     ) { messages, tools ->
         messages.map { message -> message.toDialogMessage(tools) }
     }.stateIn(scope)
-
-    private fun DialogStep.toState(
-        failure: LLMFailure?,
-    ): ActiveDialogProcessor.State = fold(
-        ifLLM = {
-            failure
-                ?.let { failure -> ActiveDialogProcessor.State.LLMFailed(failure.error, failure.retry) }
-                ?: ActiveDialogProcessor.State.LLM
-        },
-        ifTools = { _, _ -> ActiveDialogProcessor.State.ToolsExecuting },
-        ifUserInput = { messageIndex ->
-            ActiveDialogProcessor.State.UserInput { messages ->
-                storage.addUserInput(
-                    afterIndex = messageIndex,
-                    messages = messages,
-                )
-            }
-        },
-    )
-
-    companion object {
-
-        private val NoFailure: StateFlow<LLMFailure?> = MutableStateFlow(null)
-    }
 }

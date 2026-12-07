@@ -18,7 +18,6 @@ internal class DialogDependencies<S>(
     val stateSerializer: KSerializer<S>,
     val llm: suspend (messages: List<LLMMessage>, tools: List<ToolDescriptor>) -> Either<MarkDown, NonEmptyList<LLMAnswerPart>>,
     private val getToolsForDialog: suspend (S) -> List<KeyValue<ToolId, ToolDefinition<*, S, *, *, *, *>>>,
-    val getIsDialogTerminatable: (S) -> Boolean,
 ) {
 
     suspend fun getTools(

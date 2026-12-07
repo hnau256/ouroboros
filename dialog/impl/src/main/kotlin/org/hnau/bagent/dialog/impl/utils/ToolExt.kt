@@ -18,7 +18,6 @@ import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.llm.api.ToolDescriptor
 import org.hnau.bagent.llm.api.ToolParameter
 import org.hnau.bagent.llm.api.tool.ToolId
-import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.foldNullable
 
@@ -52,7 +51,7 @@ private fun LLMBinding.Argument<*>.toToolParameter(): ToolParameter = ToolParame
 internal fun <A, I, S, E, O> ToolDefinition<A, I, S, E, O>.start(
     arguments: String,
 ): DBToolState = llm.arguments.decode(arguments).fold(
-    ifLeft = DBToolState::SystemError,
+    ifLeft = { error -> DBToolState.Completed(DBToolResult.SystemError(error)) },
     ifRight = { inProgress(tool.createInitialState()) },
 )
 
@@ -71,6 +70,12 @@ internal fun <A, I, S, E, O> ToolDefinition<A, I, S, E, O>.describeStateJson(
     state: DBToolState,
 ): MarkDown = state.fold(
     ifInProgress = { json -> describeJson(serialization.state, json, view.describeState) },
+    ifCompleted = { result -> describeResultJson(result) },
+)
+
+private fun <A, I, S, E, O> ToolDefinition<A, I, S, E, O>.describeResultJson(
+    result: DBToolResult,
+): MarkDown = result.fold(
     ifSuccess = { json -> describeJson(serialization.result, json, view.describeResult) },
     ifError = { json -> describeJson(serialization.error, json, view.describeError) },
     ifSystemError = ::MarkDown,
@@ -149,13 +154,13 @@ internal suspend fun <A, I, S, E, O> ToolDefinition<A, I, S, E, O>.execute(
     arguments: String,
     initialState: JsonElement,
     onStateChanged: suspend (DBToolState.InProgress) -> Unit,
-): DBToolState {
+): DBToolResult {
     val decodedArguments = llm.arguments.decode(arguments).getOrElse { error ->
-        return DBToolState.SystemError(error)
+        return DBToolResult.SystemError(error)
     }
     val state = Either
         .catch { DialogJson.decodeFromJsonElement(serialization.state, initialState) }
-        .getOrElse { error -> return DBToolState.SystemError("Invalid state: ${error.message}") }
+        .getOrElse { error -> return DBToolResult.SystemError("Invalid state: ${error.message}") }
         .let(::MutableStateFlow)
     val input = buildInput(decodedArguments)
     val result = coroutineScope {
@@ -168,17 +173,14 @@ internal suspend fun <A, I, S, E, O> ToolDefinition<A, I, S, E, O>.execute(
     }
     return result.fold(
         ifLeft = { error ->
-            DBToolState.Error(
+            DBToolResult.Error(
                 error = DialogJson.encodeToJsonElement(serialization.error, error),
             )
         },
         ifRight = { output ->
-            DBToolState.Success(
+            DBToolResult.Success(
                 result = DialogJson.encodeToJsonElement(serialization.result, output),
             )
         },
     )
 }
-
-internal fun List<KeyValue<ToolId, ToolDefinition<*, *, *, *, *>>>.toToolsMap(): Map<ToolId, ToolDefinition<*, *, *, *, *>> =
-    associate { (toolId, tool) -> toolId to tool }

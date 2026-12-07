@@ -110,7 +110,12 @@ internal fun DBMessage.toLLMMessages(
         )
         val results = parts
             .mapNotNull(DBMessage.Assistant.Part::toolOrNull)
-            .mapNotNull { part -> part.toLLMToolResult(tools[part.id]) }
+            .mapNotNull { part ->
+                part.state.fold(
+                    ifInProgress = { null },
+                    ifCompleted = { result -> part.toLLMToolResult(result, tools[part.id]) },
+                )
+            }
         nonEmptyListOf<LLMMessage>(assistant) + results
     },
 )
@@ -147,23 +152,31 @@ private fun DBToolState.toToolState(
     ),
     type = fold(
         ifInProgress = { ToolState.Type.InProgress },
-        ifSuccess = { ToolState.Type.Success },
-        ifError = { ToolState.Type.Error },
-        ifSystemError = { ToolState.Type.Error },
+        ifCompleted = { result ->
+            result.fold(
+                ifSuccess = { ToolState.Type.Success },
+                ifError = { ToolState.Type.Error },
+                ifSystemError = { ToolState.Type.Error },
+            )
+        },
     ),
 )
 
 private fun DBToolState.describeWithoutTool(): MarkDown = fold(
     ifInProgress = { state -> jsonBlock(state.toString()) },
-    ifSuccess = { result -> jsonBlock(result.toString()) },
-    ifError = { error -> jsonBlock(error.toString()) },
-    ifSystemError = ::MarkDown,
+    ifCompleted = { result ->
+        result.fold(
+            ifSuccess = { result -> jsonBlock(result.toString()) },
+            ifError = { error -> jsonBlock(error.toString()) },
+            ifSystemError = ::MarkDown,
+        )
+    },
 )
 
 private fun DBMessage.Assistant.Part.Tool.toLLMToolResult(
+    result: DBToolResult,
     tool: ToolDefinition<*, *, *, *, *>?,
-): LLMMessage.ToolResult? = state.fold(
-    ifInProgress = { null },
+): LLMMessage.ToolResult = result.fold(
     ifSuccess = { result ->
         LLMMessage.ToolResult(
             callId = callId,
@@ -230,7 +243,7 @@ internal fun LLMAnswerPart.toDBPart(
             id = toolId,
             arguments = arguments,
             state = tools[toolId].foldNullable(
-                ifNull = { DBToolState.SystemError("Unknown tool: ${toolId.id}") },
+                ifNull = { DBToolState.Completed(DBToolResult.SystemError("Unknown tool: ${toolId.id}")) },
                 ifNotNull = { tool -> tool.start(arguments) },
             ),
         )
@@ -239,7 +252,5 @@ internal fun LLMAnswerPart.toDBPart(
 
 internal fun DBToolState.inProgressOrNull(): DBToolState.InProgress? = foldRaw(
     ifInProgress = { inProgress -> inProgress },
-    ifSuccess = { null },
-    ifError = { null },
-    ifSystemError = { null },
+    ifCompleted = { null },
 )

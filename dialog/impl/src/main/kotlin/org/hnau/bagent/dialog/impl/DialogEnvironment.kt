@@ -8,12 +8,11 @@ import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.llm.api.LLM
 import org.hnau.bagent.llm.api.tool.ToolId
-import org.hnau.commons.kotlin.KeyValue
 
 internal class DialogEnvironment<D>(
     val dbAccessor: DBAccessor,
     val descriptionSerializer: KSerializer<D>,
     val llm: LLM,
     val getLLMConnectionConfig: suspend (D) -> Either<MarkDown, LLMConnectionConfig>,
-    val getToolsForDialog: suspend (D) -> List<KeyValue<ToolId, ToolDefinition<*, *, *, *, *>>>,
+    val getToolsForDialog: suspend (D) -> Map<ToolId, ToolDefinition<*, *, *, *, *>>,
 )

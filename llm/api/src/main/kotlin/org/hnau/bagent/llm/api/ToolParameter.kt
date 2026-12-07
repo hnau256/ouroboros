@@ -33,10 +33,20 @@ sealed interface ToolParameterType {
     data class Object(
         val requiredProperties: List<ToolParameter>,
         val optionalProperties: List<ToolParameter>,
-        val additionalProperties: ToolParameterType?,
+        val additionalProperties: AdditionalProperties,
     ) : ToolParameterType
 
     data class AnyOf(
         val variants: NonEmptyList<ToolParameterType>,
     ) : ToolParameterType
+}
+
+@Fold
+sealed interface AdditionalProperties {
+
+    data object Forbidden : AdditionalProperties
+
+    data class Typed(
+        val type: ToolParameterType,
+    ) : AdditionalProperties
 }

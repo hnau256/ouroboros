@@ -1,5 +1,6 @@
 package org.hnau.bagent.dialog.impl.storage
 
+import arrow.core.NonEmptyList
 import kotlinx.coroutines.flow.StateFlow
 import org.hnau.bagent.dialog.impl.utils.DBToolState
 import org.hnau.bagent.llm.api.tool.ToolCallId
@@ -17,8 +18,10 @@ data class LastMessage(
 
         data object Request : Value
 
-        data class Assistant(
-            val toolCalls: List<StoredToolCall>,
+        data object Answer : Value
+
+        data class ToolCalls(
+            val calls: NonEmptyList<StoredToolCall>,
         ) : Value
     }
 }

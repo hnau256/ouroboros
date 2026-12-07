@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonElement
 import org.hnau.bagent.dialog.api.tool.ToolDefinition
 import org.hnau.bagent.dialog.impl.ToolCall
 import org.hnau.bagent.dialog.impl.fold
+import org.hnau.bagent.dialog.impl.utils.DBToolResult
 import org.hnau.bagent.dialog.impl.utils.DBToolState
 import org.hnau.bagent.dialog.impl.utils.execute
 import org.hnau.bagent.llm.api.tool.ToolId
@@ -40,8 +41,8 @@ private suspend fun executeCall(
     progress: JsonElement,
     updateProgress: suspend (DBToolState.InProgress) -> Unit,
     getTools: suspend () -> Map<ToolId, ToolDefinition<*, *, *, *, *>>,
-): DBToolState = getTools()[call.toolId].foldNullable(
-    ifNull = { DBToolState.SystemError("Unknown tool: ${call.toolId.id}") },
+): DBToolResult = getTools()[call.toolId].foldNullable(
+    ifNull = { DBToolResult.SystemError("Unknown tool: ${call.toolId.id}") },
     ifNotNull = { tool ->
         tool.execute(
             arguments = call.arguments,

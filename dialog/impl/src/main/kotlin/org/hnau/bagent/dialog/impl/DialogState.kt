@@ -1,7 +1,6 @@
 package org.hnau.bagent.dialog.impl
 
 import arrow.core.NonEmptyList
-import arrow.core.toNonEmptyListOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,6 +9,7 @@ import org.hnau.bagent.dialog.impl.storage.DialogStorage
 import org.hnau.bagent.dialog.impl.storage.StoredToolCall
 import org.hnau.bagent.dialog.impl.storage.fold
 import org.hnau.bagent.dialog.impl.utils.DBMessage
+import org.hnau.bagent.dialog.impl.utils.DBToolResult
 import org.hnau.bagent.dialog.impl.utils.DBToolState
 import org.hnau.bagent.dialog.impl.utils.combineAll
 import org.hnau.bagent.dialog.impl.utils.fold
@@ -20,7 +20,6 @@ import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.foldBoolean
-import org.hnau.commons.kotlin.foldNullable
 
 @Fold
 sealed interface DialogState {
@@ -51,7 +50,7 @@ sealed interface ToolCallState {
     data class Executing(
         val progress: JsonElement,
         val updateProgress: suspend (state: DBToolState.InProgress) -> Unit,
-        val complete: suspend (result: DBToolState) -> Unit,
+        val complete: suspend (result: DBToolResult) -> Unit,
     ) : ToolCallState
 
     data object Completed : ToolCallState
@@ -63,34 +62,28 @@ internal fun DialogStorage.dialogState(
     val llm = DialogState.LLM(addAnswer = ::addAssistantMessage)
     lastMessage.value.fold(
         ifRequest = { MutableStateFlow(llm) },
-        ifAssistant = { toolCalls ->
-            toolCalls
-                .toNonEmptyListOrNull()
-                .foldNullable(
-                    ifNull = {
-                        MutableStateFlow(
-                            DialogState.UserInput(
-                                addInput = ::addUserInput,
-                                terminate = ::terminate,
-                            )
-                        )
-                    },
-                    ifNotNull = { calls ->
-                    val tools = DialogState.Tools(
-                        calls = calls.map { call -> call.toToolCall(scope, this) },
-                    )
-                    calls
-                        .map(StoredToolCall::state)
-                        .combineAll(scope)
-                        .mapState(scope) { states -> states.any { state -> state.inProgressOrNull() != null } }
-                        .mapState(scope) { hasInProgress ->
-                            hasInProgress.foldBoolean(
-                                ifTrue = { tools },
-                                ifFalse = { llm },
-                            )
-                        }
-                    },
+        ifAnswer = {
+            MutableStateFlow(
+                DialogState.UserInput(
+                    addInput = ::addUserInput,
+                    terminate = ::terminate,
                 )
+            )
+        },
+        ifToolCalls = { calls ->
+            val tools = DialogState.Tools(
+                calls = calls.map { call -> call.toToolCall(scope, this) },
+            )
+            calls
+                .map(StoredToolCall::state)
+                .combineAll(scope)
+                .mapState(scope) { states -> states.any { state -> state.inProgressOrNull() != null } }
+                .mapState(scope) { hasInProgress ->
+                    hasInProgress.foldBoolean(
+                        ifTrue = { tools },
+                        ifFalse = { llm },
+                    )
+                }
         },
     )
 }
@@ -115,14 +108,12 @@ private fun StoredToolCall.toToolCall(
                     complete = { result ->
                         storage.setToolState(
                             callId = callId,
-                            state = result,
+                            state = DBToolState.Completed(result),
                         )
                     },
                 )
             },
-            ifSuccess = { ToolCallState.Completed },
-            ifError = { ToolCallState.Completed },
-            ifSystemError = { ToolCallState.Completed },
+            ifCompleted = { ToolCallState.Completed },
         )
     },
 )

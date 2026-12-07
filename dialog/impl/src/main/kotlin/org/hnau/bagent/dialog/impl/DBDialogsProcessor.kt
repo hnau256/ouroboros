@@ -22,7 +22,6 @@ import org.hnau.bagent.dialog.impl.utils.map
 import org.hnau.bagent.dialog.impl.utils.readActiveDialogs
 import org.hnau.bagent.dialog.impl.utils.saveDialogMessage
 import org.hnau.bagent.dialog.impl.utils.timestamped
-import org.hnau.bagent.dialog.impl.utils.toToolsMap
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.llm.api.LLM
@@ -40,7 +39,7 @@ suspend fun <D> createDBDialogsProcessor(
     descriptionSerializer: KSerializer<D>,
     llm: LLM,
     getLLMConnectionConfig: suspend (D) -> Either<MarkDown, LLMConnectionConfig>,
-    getToolsForDialog: suspend (D) -> List<KeyValue<ToolId, ToolDefinition<*, *, *, *, *>>>,
+    getToolsForDialog: suspend (D) -> Map<ToolId, ToolDefinition<*, *, *, *, *>>,
 ): DialogsProcessor<D> {
 
     val environment = DialogEnvironment(
@@ -80,7 +79,7 @@ private class DBDialogsProcessor<D>(
     private val storages: MutableStateFlow<List<KeyValue<D, DialogStorage>>> =
         MutableStateFlow(initialStorages)
 
-    override val dialogs: StateFlow<List<KeyValue<D, ActiveDialogProcessor>>> = storages
+    override val dialogs: StateFlow<Map<D, ActiveDialogProcessor>> = storages
         .flatMapWithScope(scope) { scope, storages ->
             storages
                 .map { storage ->
@@ -117,10 +116,11 @@ private class DBDialogsProcessor<D>(
                                 )
                             }
                     },
-                    loadTools = { environment.getToolsForDialog(description).toToolsMap() },
+                    loadTools = { environment.getToolsForDialog(description) },
                 ),
             )
         }
+        .mapState(scope) { dialogs -> dialogs.associate { (description, dialog) -> description to dialog } }
 
     override suspend fun startNewDialog(
         description: D,

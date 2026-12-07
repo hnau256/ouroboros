@@ -16,20 +16,31 @@ sealed interface DBToolState {
     ) : DBToolState
 
     @Serializable
+    @SerialName("completed")
+    data class Completed(
+        val result: DBToolResult,
+    ) : DBToolState
+}
+
+@Serializable
+@Fold
+sealed interface DBToolResult {
+
+    @Serializable
     @SerialName("success")
     data class Success(
         val result: JsonElement,
-    ) : DBToolState
+    ) : DBToolResult
 
     @Serializable
     @SerialName("error")
     data class Error(
         val error: JsonElement,
-    ) : DBToolState
+    ) : DBToolResult
 
     @Serializable
     @SerialName("system_error")
     data class SystemError(
         val message: String,
-    ) : DBToolState
+    ) : DBToolResult
 }

@@ -5,7 +5,6 @@ import org.hnau.bagent.llm.api.ToolDescriptor
 import org.hnau.bagent.llm.api.ToolParameter
 import org.hnau.bagent.llm.api.ToolParameterType
 import org.hnau.bagent.llm.api.fold
-import org.hnau.commons.kotlin.foldNullable
 import ai.koog.agents.core.tools.ToolDescriptor as KoogToolDescriptor
 import ai.koog.agents.core.tools.ToolParameterType as KoogToolParameterType
 
@@ -34,10 +33,13 @@ private fun ToolParameterType.toKoogType(): KoogToolParameterType = fold(
         KoogToolParameterType.Object(
             properties = (requiredProperties + optionalProperties).map(ToolParameter::toKoogParameter),
             requiredProperties = requiredProperties.map(ToolParameter::name),
-            additionalProperties = additionalProperties != null,
-            additionalPropertiesType = additionalProperties.foldNullable(
-                ifNull = { null },
-                ifNotNull = { type -> type.toKoogType() },
+            additionalProperties = additionalProperties.fold(
+                ifForbidden = { false },
+                ifTyped = { true },
+            ),
+            additionalPropertiesType = additionalProperties.fold(
+                ifForbidden = { null },
+                ifTyped = { type -> type.toKoogType() },
             ),
         )
     },

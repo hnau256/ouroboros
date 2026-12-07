@@ -1,5 +1,7 @@
 package org.hnau.bagent.dialog.impl.storage
 
+import org.hnau.commons.kotlin.foldNullable
+import arrow.core.toNonEmptyListOrNull
 import arrow.core.NonEmptyList
 import arrow.core.nonEmptyListOf
 import kotlinx.coroutines.NonCancellable
@@ -172,18 +174,21 @@ private fun Timestamped<DBMessage>.toLastMessage(
     value = value.fold(
         ifRequest = { LastMessage.Value.Request },
         ifAssistant = { parts ->
-            LastMessage.Value.Assistant(
-                toolCalls = parts
-                    .mapNotNull(DBMessage.Assistant.Part::toolOrNull)
-                    .zip(toolStates) { tool, state ->
-                        StoredToolCall(
-                            callId = tool.callId,
-                            toolId = tool.id,
-                            arguments = tool.arguments,
-                            state = state,
-                        )
-                    },
-            )
+            parts
+                .mapNotNull(DBMessage.Assistant.Part::toolOrNull)
+                .zip(toolStates) { tool, state ->
+                    StoredToolCall(
+                        callId = tool.callId,
+                        toolId = tool.id,
+                        arguments = tool.arguments,
+                        state = state,
+                    )
+                }
+                .toNonEmptyListOrNull()
+                .foldNullable(
+                    ifNull = { LastMessage.Value.Answer },
+                    ifNotNull = { calls -> LastMessage.Value.ToolCalls(calls) },
+                )
         },
     ),
 )

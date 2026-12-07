@@ -10,6 +10,7 @@ import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.StructureKind
 import kotlinx.serialization.descriptors.elementDescriptors
 import kotlinx.serialization.descriptors.elementNames
+import org.hnau.bagent.llm.api.AdditionalProperties
 import org.hnau.bagent.llm.api.ToolParameter
 import org.hnau.bagent.llm.api.ToolParameterType
 import org.hnau.commons.kotlin.foldBoolean
@@ -21,7 +22,7 @@ internal fun SerialDescriptor.toToolParameterType(): ToolParameterType =
 private val anyObject: ToolParameterType = ToolParameterType.Object(
     requiredProperties = emptyList(),
     optionalProperties = emptyList(),
-    additionalProperties = null,
+    additionalProperties = AdditionalProperties.Forbidden,
 )
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -55,7 +56,7 @@ private fun SerialDescriptor.buildType(
     StructureKind.MAP -> ToolParameterType.Object(
         requiredProperties = emptyList(),
         optionalProperties = emptyList(),
-        additionalProperties = getElementDescriptor(1).toToolParameterType(nested),
+        additionalProperties = AdditionalProperties.Typed(getElementDescriptor(1).toToolParameterType(nested)),
     )
 
     StructureKind.CLASS -> isInline.foldBoolean(
@@ -110,6 +111,6 @@ private fun SerialDescriptor.objectType(
             },
         ) + required.map(toProperty),
         optionalProperties = optional.map(toProperty),
-        additionalProperties = null,
+        additionalProperties = AdditionalProperties.Forbidden,
     )
 }

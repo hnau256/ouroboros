@@ -1,13 +1,12 @@
 package org.hnau.bagent.processor
 
-import arrow.core.NonEmptyList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import org.hnau.bagent.db.UserStorage
 import org.hnau.bagent.db.UsersStorage
 import org.hnau.bagent.db.utils.DBAccessor
-import org.hnau.bagent.dto.markdown.MarkDown
-import org.hnau.bagent.dto.time.Timestamped
+import org.hnau.bagent.dialog.api.CircleConfig
+import org.hnau.bagent.dialog.api.CircleStrings
 import org.hnau.bagent.dto.user.UserId
 import org.hnau.bagent.memory.api.MemoryStorage
 import org.hnau.bagent.memory.impl.createDBMemoryStorages
@@ -19,7 +18,8 @@ class UsersProcessor private constructor(
     scope: CoroutineScope,
     private val usersStorage: UsersStorage,
     getMemory: (UserId) -> MemoryStorage,
-    private val strings: Strings,
+    private val strings: CircleStrings,
+    private val circleConfig: CircleConfig,
 ) {
 
     @Pipe
@@ -27,16 +27,12 @@ class UsersProcessor private constructor(
 
         val dbAccessor: DBAccessor
 
-        val strings: Strings
+        val strings: CircleStrings
+
+        val circleConfig: CircleConfig
 
         fun usersStorage(): UsersStorage.Dependencies
     }
-
-    data class Strings(
-        val llmNotConfigured: String,
-        val mainCircleSystemPrompt: String,
-        val mainCircleMemory: (old: List<Timestamped<MarkDown>>, new: NonEmptyList<Timestamped<MarkDown>>) -> String,
-    )
 
     val users: StateFlow<Map<UserId, UserProcessor>> = usersStorage
         .users
@@ -49,6 +45,7 @@ class UsersProcessor private constructor(
                 storage = storage,
                 memory = getMemory(storage.userId),
                 strings = strings,
+                circleConfig = circleConfig,
             )
         }
         .mapState(scope) { users -> users.toMap() }
@@ -76,6 +73,7 @@ class UsersProcessor private constructor(
                     ownerSerializer = UserId.serializer(),
                 ),
                 strings = dependencies.strings,
+                circleConfig = dependencies.circleConfig,
             )
         }
     }

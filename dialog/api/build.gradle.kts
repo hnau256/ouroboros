@@ -3,5 +3,6 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":dto"))
     implementation(libs.koog.agents)
 }

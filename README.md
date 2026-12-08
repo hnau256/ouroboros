@@ -61,6 +61,7 @@ BAgent — это персональный агент для каждого по
   - все старые записи;
   - все новые записи (батч).
 - Внутри круга записи нумеруются **индексами, начиная с 1**, в порядке возрастания `timestamp`.
+- **Модуль памяти не знает про индексы.** Индексация — забота круга: он оборачивает записи в `IndexedValue<Timestamped<MarkDown>>`.
 - Соответствие `index ↔ timestamp` хранится на время круга.
 - Добавленные в круге записи получают следующие индексы (`N+1`, `N+2`, …).
 - Индексы стабильны в пределах круга: удаление записи не перенумеровывает остальные.
@@ -225,6 +226,17 @@ ReduceInput(
 - для защиты от зацикливания хранится версия staging (`version` / `lastReviewedVersion`): повторный `finish` без изменений считается подтверждением;
 - есть общий лимит итераций круга на случай, если модель бесконечно «работает дальше»;
 - `finish` перехватывается стратегией и не исполняется как обычный инструмент.
+
+Абстракция отложенных изменений — интерфейс `DeferredChanges`:
+
+```kotlin
+interface DeferredChanges {
+    fun getNotReviewedUpdates(): MarkDown?
+    suspend fun applyUpdates()
+}
+```
+
+`finish` получает список `DeferredChanges`: если хотя бы один вернул непросмотренную сводку — изменения не применяются, модели возвращается сводка; если все вернули `null` — вызывается `applyUpdates()` у каждого. Сейчас есть одна реализация — `CircleMemoryDeferredChanges` (память круга); позже сюда же добавятся отложенные асинхронности.
 
 ## 8. Коммит и атомарность
 
@@ -441,11 +453,14 @@ interface Connection {
 На момент написания README код частично опережает/отстаёт от целевой архитектуры:
 
 - `llm/api` удалён; `llm/impl` содержит `ConfigurablePromptExecutor` и `KoogClientExt`.
-- `dialog/api` содержит только `ActiveDialogProcessor` (`state`, `send`) и `DialogTools = ToolRegistry`.
-- `dialog/impl` строит Koog-агента через `singleRunStrategy` и **временно использует `ChatMemory`** — это противоречит концепции изоляции и должно быть удалено.
-- `MainCircleIteration` сейчас сразу помечает новые записи старыми после создания диалога, а не при успешном коммите круга — это нужно перенести на коммит.
-- Инструменты памяти (`add/replace/delete`), staging правок/эффектов и протокол `finish` ещё не реализованы.
-- Реестр асинхронностей в полёте и его попадание в контекст круга ещё не реализованы.
+- `dialog/api` содержит только `DialogTools = ToolRegistry` и `EmptyDialogTools`.
+- `dialog/impl` содержит `runCircle`: изолированный круг на Koog `functionalStrategy`, без `ChatMemory` и без накопления состояния между кругами.
+- `CircleMemory` — immutable снимок + append-only список `MemoryUpdate`; записи индексируются как `IndexedValue<Timestamped<MarkDown>>` (модуль памяти об индексах не знает). Всё производное состояние вычисляется свёрткой. Двухфазность вынесена в `CircleMemoryDeferredChanges`, реализующий `DeferredChanges`.
+- `finish` работает со списком `DeferredChanges`: `getNotReviewedUpdates()` → сводка/подтверждение, `applyUpdates()` → атомарное применение.
+- Все строки круга вынесены в древовидный `CircleStrings` (`prompt` / `memory.tools` / `memory.review` / `finish`) как билдеры `MarkDown` (`i18n.Strings.processor`).
+- Лимит итераций круга вынесен в `CircleConfig` и прокидывается через `Dependencies` (в `Main` задано `40`).
+- Инструменты памяти (`memory_add`/`memory_replace`/`memory_delete`) и `finish` реализованы как Koog `SimpleTool`; описания и сообщения берутся из `CircleStrings`.
+- Реестр асинхронностей в полёте, отложенные асинхронные инструменты и сабагенты ещё не реализованы.
 - Персистентные job'ы (круг/асинхронные инструменты/сабагенты) и перезапуск после рестарта ещё не реализованы.
 - Универсальный API подключений (`EventSource`/`ToolProvider`/`Connection`), классификация `Safety`, pending-подтверждения и UI подтверждения ещё не реализованы.
 - Slack-интеграция (user token, OAuth, scopes, курсоры `last_ts`, pull по каналам/тредам) ещё не реализована.

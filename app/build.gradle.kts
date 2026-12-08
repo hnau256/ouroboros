@@ -10,6 +10,7 @@ dependencies {
     implementation(project(":dto"))
     implementation(project(":db"))
     implementation(project(":i18n"))
+    implementation(project(":dialog:api"))
     implementation(project(":processor"))
     implementation(project(":ui:common"))
     implementation(project(":ui:server"))

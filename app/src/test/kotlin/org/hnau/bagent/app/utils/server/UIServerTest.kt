@@ -16,7 +16,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.hnau.bagent.db.utils.DBAccessor
+import org.hnau.bagent.dialog.api.CircleConfig
 import org.hnau.bagent.dto.user.UserId
+import org.hnau.bagent.i18n.Strings
 import org.hnau.bagent.processor.UsersProcessor
 import org.hnau.bagent.processor.UsersProcessorDependenciesImpl
 import org.hnau.bagent.ui.common.InstallationId
@@ -104,11 +106,8 @@ class UIServerTest {
                     scope = scope,
                     dependencies = UsersProcessorDependenciesImpl(
                         dbAccessor = dbAccessor,
-                        strings = UsersProcessor.Strings(
-                            llmNotConfigured = "LLM is not configured",
-                            mainCircleSystemPrompt = "Test assistant",
-                            mainCircleMemory = { _, _ -> "Test memory" },
-                        ),
+                        strings = Strings().processor,
+                        circleConfig = CircleConfig(maxIterations = 40),
                     ),
                 )
                 dbAccessor.addPasswordCredentials(

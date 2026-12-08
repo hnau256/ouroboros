@@ -5,6 +5,8 @@ import kotlinx.coroutines.awaitCancellation
 import org.hnau.bagent.app.utils.server.HandleUIServerDependencies
 import org.hnau.bagent.app.utils.server.handleUIServer
 import org.hnau.bagent.db.utils.DBAccessor
+import org.hnau.bagent.dialog.api.CircleConfig
+import org.hnau.bagent.dialog.api.CircleStrings
 import org.hnau.bagent.i18n.Strings
 import org.hnau.bagent.processor.UsersProcessor
 import org.hnau.commons.gen.pipe.annotations.Pipe
@@ -17,9 +19,11 @@ interface AppDependencies {
 
     val strings: Strings
 
+    val circleConfig: CircleConfig
+
     fun usersProcessor(
         dbAccessor: DBAccessor,
-        strings: UsersProcessor.Strings,
+        strings: CircleStrings,
     ): UsersProcessor.Dependencies
 
     fun handleServer(

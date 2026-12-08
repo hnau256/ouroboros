@@ -1,7 +1,6 @@
 package org.hnau.bagent.app.utils.server
 
 import arrow.core.Either
-import arrow.core.NonEmptyList
 import arrow.core.left
 import arrow.core.right
 import at.favre.lib.crypto.bcrypt.BCrypt
@@ -17,13 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.hnau.bagent.db.utils.DBAccessor
-import org.hnau.bagent.dto.llm.LLMConnectionConfig
-import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.dto.user.UserId
-import org.hnau.bagent.llm.api.LLM
-import org.hnau.bagent.llm.api.LLMAnswerPart
-import org.hnau.bagent.llm.api.LLMMessage
-import org.hnau.bagent.llm.api.ToolDescriptor
 import org.hnau.bagent.processor.UsersProcessor
 import org.hnau.bagent.processor.UsersProcessorDependenciesImpl
 import org.hnau.bagent.ui.common.InstallationId
@@ -111,10 +104,8 @@ class UIServerTest {
                     scope = scope,
                     dependencies = UsersProcessorDependenciesImpl(
                         dbAccessor = dbAccessor,
-                        llm = UnavailableLLM,
                         strings = UsersProcessor.Strings(
                             llmNotConfigured = "LLM is not configured",
-                            userNotFound = "User is not found",
                             mainCircleSystemPrompt = "Test assistant",
                             mainCircleMemory = { _, _ -> "Test memory" },
                         ),
@@ -174,13 +165,4 @@ class UIServerTest {
             dbFile.delete()
         }
     }
-}
-
-private object UnavailableLLM : LLM {
-
-    override suspend fun request(
-        config: LLMConnectionConfig,
-        messages: NonEmptyList<LLMMessage>,
-        tools: List<ToolDescriptor>,
-    ): Either<MarkDown, NonEmptyList<LLMAnswerPart>> = MarkDown("LLM is not available in tests").left()
 }

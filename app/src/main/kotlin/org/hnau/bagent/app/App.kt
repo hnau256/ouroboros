@@ -6,8 +6,6 @@ import org.hnau.bagent.app.utils.server.HandleUIServerDependencies
 import org.hnau.bagent.app.utils.server.handleUIServer
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.i18n.Strings
-import org.hnau.bagent.llm.api.LLM
-import org.hnau.bagent.llm.impl.KoogLLM
 import org.hnau.bagent.processor.UsersProcessor
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import java.io.File
@@ -19,13 +17,8 @@ interface AppDependencies {
 
     val strings: Strings
 
-    fun koogLLM(
-        strings: KoogLLM.Strings,
-    ): KoogLLM.Dependencies
-
     fun usersProcessor(
         dbAccessor: DBAccessor,
-        llm: LLM,
         strings: UsersProcessor.Strings,
     ): UsersProcessor.Dependencies
 
@@ -42,12 +35,6 @@ suspend fun App(
     dependencies: AppDependencies,
 ): Nothing {
 
-    val llm: LLM = KoogLLM(
-        dependencies = dependencies.koogLLM(
-            strings = dependencies.strings.koog,
-        ),
-    )
-
     val dbAccessor = DBAccessor.create(
         databaseFile = dependencies.dbFile,
     )
@@ -56,7 +43,6 @@ suspend fun App(
         scope = scope,
         dependencies = dependencies.usersProcessor(
             dbAccessor = dbAccessor,
-            llm = llm,
             strings = dependencies.strings.processor,
         ),
     )

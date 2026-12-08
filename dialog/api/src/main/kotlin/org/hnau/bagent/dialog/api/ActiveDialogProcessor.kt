@@ -1,35 +1,24 @@
 package org.hnau.bagent.dialog.api
 
-import arrow.core.NonEmptyList
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import org.hnau.bagent.dto.markdown.MarkDown
-import org.hnau.bagent.llm.api.message.RequestMessage
-import org.hnau.commons.gen.fold.annotations.Fold
 
 interface ActiveDialogProcessor {
 
-    @Fold
-    sealed interface State {
-
-        data object LLM : State
-
-        data class LLMFailed(
-            val error: MarkDown,
-            val retry: suspend () -> Unit,
-        ) : State
-
-        data object ToolsExecuting : State
-
-        data class UserInput(
-            val input: suspend (messages: NonEmptyList<RequestMessage>) -> Unit,
-            val terminate: suspend () -> Unit,
-        ) : State
-    }
-
     val state: StateFlow<State>
 
-    suspend fun getMessages(
-        scope: CoroutineScope
-    ): StateFlow<List<DialogMessage>>
+    suspend fun send(
+        input: String,
+    )
+
+    sealed interface State {
+
+        data object Idle : State
+
+        data object Running : State
+
+        data class Failed(
+            val message: String,
+            val retry: suspend () -> Unit,
+        ) : State
+    }
 }

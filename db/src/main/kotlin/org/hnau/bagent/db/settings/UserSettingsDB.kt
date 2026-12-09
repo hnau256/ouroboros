@@ -2,19 +2,14 @@ package org.hnau.bagent.db.settings
 
 import org.hnau.bagent.db.UsersDBConstants
 import org.hnau.bagent.dto.user.UserId
-import org.hnau.commons.kotlin.ifTrue
+import org.hnau.commons.kotlin.ifFalse
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.Types
 
-internal data class UserSettingsRow(
-    val llmConnectionConfig: String?,
-    val memory: String?,
-)
-
 internal fun Connection.readUserSettingsRow(
     userId: UserId,
-): UserSettingsRow? {
+): UserSettingsColumnValues<String?> {
     return prepareStatement(
         """
         SELECT ${UserSettingsColumn.LLMConnectionConfig.columnName},
@@ -30,15 +25,9 @@ internal fun Connection.readUserSettingsRow(
             statement
                 .executeQuery()
                 .use { resultSet ->
-                    resultSet.next().ifTrue {
-                        UserSettingsRow(
-                            llmConnectionConfig = resultSet.getString(
-                                UserSettingsColumn.LLMConnectionConfig.columnName,
-                            ),
-                            memory = resultSet.getString(
-                                UserSettingsColumn.Memory.columnName,
-                            ),
-                        )
+                    resultSet.next().ifFalse { error("User $userId not found") }
+                    UserSettingsColumnValues.create { column ->
+                        resultSet.getString(column.columnName)
                     }
                 }
         }

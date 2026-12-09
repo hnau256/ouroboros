@@ -6,10 +6,8 @@ plugins {
 dependencies {
     implementation(project(":dto"))
     implementation(project(":db"))
-    implementation(project(":dialog:api"))
-    implementation(project(":dialog:impl"))
-    implementation(project(":memory:api"))
-    implementation(project(":memory:impl"))
+    implementation(project(":i18n"))
+    implementation(project(":koog"))
     implementation(libs.koog.agents)
     implementation(hnau.kotlinx.serialization.json)
 }

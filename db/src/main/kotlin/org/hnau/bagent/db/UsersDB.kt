@@ -1,13 +1,22 @@
 package org.hnau.bagent.db
 
+import org.hnau.bagent.db.settings.UserSettingsColumn
+import org.hnau.bagent.db.settings.UserSettingsColumnValues
 import org.hnau.bagent.db.utils.buildList
 import org.hnau.bagent.dto.user.UserId
 import java.sql.Connection
 import java.sql.PreparedStatement
 
-fun Connection.readUserIds(): List<UserId> = prepareStatement(
+data class UserWithSettings(
+    val userId: UserId,
+    val settingsValues: UserSettingsColumnValues<String?>,
+)
+
+fun Connection.readUsersWithSettings(): List<UserWithSettings> = prepareStatement(
     """
-    SELECT ${UsersDBConstants.UserIdColumn}
+    SELECT ${UsersDBConstants.UserIdColumn},
+           ${UserSettingsColumn.LLMConnectionConfig.columnName},
+           ${UserSettingsColumn.Memory.columnName}
     FROM ${UsersDBConstants.UsersTable}
     """.trimIndent()
 )
@@ -16,8 +25,13 @@ fun Connection.readUserIds(): List<UserId> = prepareStatement(
             .executeQuery()
             .use { resultSet ->
                 buildList(resultSet = resultSet) {
-                    getString(UsersDBConstants.UserIdColumn)
-                        .let(UserId.stringMapper.direct)
+                    UserWithSettings(
+                        userId = getString(UsersDBConstants.UserIdColumn)
+                            .let(UserId.stringMapper.direct),
+                        settingsValues = UserSettingsColumnValues.create { column ->
+                            getString(column.columnName)
+                        },
+                    )
                 }
             }
     }

@@ -1,7 +1,7 @@
 package org.hnau.bagent.app
 
 import kotlinx.coroutines.runBlocking
-import org.hnau.bagent.dialog.api.CircleConfig
+import org.hnau.bagent.processor.circle.CircleConfig
 import org.hnau.bagent.i18n.Strings
 import java.io.File
 import kotlin.time.Duration.Companion.days

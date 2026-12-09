@@ -465,11 +465,7 @@ interface Setting<S, T> {
 |---|---|
 | `dto` | Общие DTO: `MarkDown`, `UserDialog`, `LLMConnectionConfig`, `Timestamped`, `UserId`. |
 | `db` | Доступ к БД, миграции, пользователи, сессии, персистентные job'ы, `Settings`. |
-| `memory:api` | Интерфейс памяти: записи, правки, снимок. |
-| `memory:impl` | SQLite-реализация памяти, `read_up_to`, правки. |
-| `llm:impl` | `ConfigurablePromptExecutor` — per-user конфиг LLM. |
-| `dialog:api` | Минимальный интерфейс диалога/круга (если сохраняется). |
-| `dialog:impl` | Koog-агент и стратегия круга, `finish`, инструменты. |
+| `koog` | Клиенты Koog и `withAIAgentBuilder` — настройка `AIAgent` из `LLMConnectionConfig`. |
 | `connections` | Универсальный API подключений: `EventSource`, `ToolProvider`, `Connection`, `Safety`. |
 | `connections:slack` | Slack на user token: OAuth, scopes, курсоры, pull, raw API. |
 | `processor` | Главный цикл пользователя, batch, staging, коммит, запуск кругов. |
@@ -480,13 +476,12 @@ interface Setting<S, T> {
 
 На момент написания README код частично опережает/отстаёт от целевой архитектуры:
 
-- `llm/api` удалён; `llm/impl` содержит `ConfigurablePromptExecutor` и `KoogClientExt`.
-- `dialog/api` содержит только `DialogTools = ToolRegistry` и `EmptyDialogTools`.
-- `dialog/impl` содержит `runCircle`: изолированный круг на Koog `functionalStrategy`, без `ChatMemory` и без накопления состояния между кругами.
-- `CircleMemory` хранит immutable снимок и **текущее состояние** записей (`entries` + `nextIndex` + `revision`); правки (`AdvanceReadUpTo`/`Delete`/`Change`/`Add`) вычисляются diff'ом на этапе подтверждения/применения. Записи индексируются как `IndexedValue<Timestamped<MarkDown>>` (модуль памяти об индексах не знает). Двухфазность вынесена в `CircleMemoryDeferredChanges`, реализующий `DeferredChanges`.
+- Модуль `koog` содержит `withAIAgentBuilder`: конфигурирует `AIAgentBuilder` из `LLMConnectionConfig` и сам закрывает `PromptExecutor` после блока; модули `dialog:*`, `memory:*` и `llm:*` удалены.
+- Круг реализован в `processor` на Koog `functionalStrategy`, без `ChatMemory` и без накопления состояния между кругами.
+- `CircleMemory` хранит immutable снимок и **текущее состояние** записей (`entries` + `nextIndex` + `revision`); правки (`AdvanceReadUpTo`/`Delete`/`Replace`/`Add`) вычисляются diff'ом на этапе подтверждения/применения. Записи индексируются как `IndexedValue<Timestamped<MarkDown>>` (модуль памяти об индексах не знает). Двухфазность вынесена в `CircleMemoryDeferredChanges`, реализующий `DeferredChanges`.
 - `finish` работает со списком `DeferredChanges`: `getNotReviewedUpdates()` → сводка/подтверждение, `applyUpdates()` → атомарное применение.
-- Все строки круга вынесены в древовидный `CircleStrings` (`prompt` / `memory.tools` / `memory.review` / `finish`) как билдеры `MarkDown` (`i18n.Strings.processor`).
-- Лимит итераций круга вынесен в `CircleConfig` и прокидывается через `Dependencies` (в `Main` задано `40`).
+- Все строки круга вынесены в древовидный `CircleStrings` (`prompt` / `memory.tools` / `memory.review` / `finish`) как билдеры `MarkDown` (`i18n.CircleStrings`).
+- Лимит итераций круга вынесен в `CircleConfig` (`processor`) и прокидывается через `Dependencies` (в `Main` задано `40`).
 - Инструменты памяти (`memory_add`/`memory_replace`/`memory_delete`) и `finish` реализованы как Koog `SimpleTool`; описания и сообщения берутся из `CircleStrings`.
 - Реестр асинхронностей в полёте, отложенные асинхронные инструменты и сабагенты ещё не реализованы.
 - Персистентные job'ы (круг/асинхронные инструменты/сабагенты) и перезапуск после рестарта ещё не реализованы.

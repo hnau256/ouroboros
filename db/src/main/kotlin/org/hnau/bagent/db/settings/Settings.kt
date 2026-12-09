@@ -8,6 +8,7 @@ import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.dto.memory.MemoryState
 import org.hnau.bagent.dto.user.UserId
+import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.ifNull
 import org.hnau.commons.kotlin.mapper.Mapper
@@ -23,45 +24,65 @@ class Settings private constructor(
 
     companion object {
 
+        @Pipe
+        interface Dependencies {
+
+            val userId: UserId
+
+            val dbAccessor: DBAccessor
+        }
+
         suspend fun create(
-            dbAccessor: DBAccessor,
-            userId: UserId,
-        ): Settings = dbAccessor
+            dependencies: Dependencies,
+        ): Settings = dependencies
+            .dbAccessor
             .withConnection { connection ->
-                connection.readUserSettingsRow(userId)
+                connection.readUserSettingsRow(dependencies.userId)
             }
             .let { valuesFromDB ->
+                create(
+                    userId = dependencies.userId,
+                    dbAccessor = dependencies.dbAccessor,
+                    valuesFromDB = valuesFromDB,
+                )
+            }
 
-                val writeToDB: suspend (UserSettingsColumn, String) -> Unit = { column, value ->
-                    dbAccessor.withConnection { connection ->
+        fun create(
+            userId: UserId,
+            dbAccessor: DBAccessor,
+            valuesFromDB: UserSettingsColumnValues<String?>,
+        ): Settings {
+            val writeToDB: suspend (UserSettingsColumn, String) -> Unit = { column, value ->
+                dbAccessor
+                    .withConnection { connection ->
                         connection.updateUserSetting(
                             userId = userId,
                             column = column,
                             value = value,
                         )
                     }
-                }
-
-                Settings(
-                    llmConfig = createSetting(
-                        column = UserSettingsColumn.LLMConnectionConfig,
-                        valuesFromDB = valuesFromDB,
-                        mapper = Mapper.takeIf(
-                            predicate = String::isNotEmpty,
-                            restore = { "" }
-                        ) + Json.toMapper(LLMConnectionConfig.serializer()).nullable,
-                        createDefaultValue = { null },
-                        writeToDB = writeToDB,
-                    ),
-                    memory = createSetting(
-                        column = UserSettingsColumn.Memory,
-                        valuesFromDB = valuesFromDB,
-                        mapper = Json.toMapper(MemoryState.serializer()),
-                        createDefaultValue = { MemoryState.Empty },
-                        writeToDB = writeToDB,
-                    ),
-                )
             }
+
+            return Settings(
+                llmConfig = createSetting(
+                    column = UserSettingsColumn.LLMConnectionConfig,
+                    valuesFromDB = valuesFromDB,
+                    mapper = Mapper.takeIf(
+                        predicate = String::isNotEmpty,
+                        restore = { "" }
+                    ) + Json.toMapper(LLMConnectionConfig.serializer()).nullable,
+                    createDefaultValue = { null },
+                    writeToDB = writeToDB,
+                ),
+                memory = createSetting(
+                    column = UserSettingsColumn.Memory,
+                    valuesFromDB = valuesFromDB,
+                    mapper = Json.toMapper(MemoryState.serializer()),
+                    createDefaultValue = { MemoryState.Empty },
+                    writeToDB = writeToDB,
+                ),
+            )
+        }
 
 
         private inline fun <T> createSetting(

@@ -3,7 +3,5 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":dialog:api"))
-    implementation(project(":memory:api"))
     implementation(project(":dto"))
 }

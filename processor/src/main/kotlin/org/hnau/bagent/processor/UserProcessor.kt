@@ -1,89 +1,34 @@
 package org.hnau.bagent.processor
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import org.hnau.bagent.db.settings.Settings
-import org.hnau.bagent.dialog.api.CircleConfig
-import org.hnau.bagent.dialog.api.CircleStrings
-import org.hnau.bagent.dialog.api.EmptyDialogTools
-import org.hnau.bagent.dto.llm.LLMConnectionConfig
-import org.hnau.bagent.memory.api.MemoryStorage
-import org.hnau.commons.kotlin.foldNullable
-import kotlin.time.Duration.Companion.seconds
-
-private val RetryDelay = 5.seconds
+import org.hnau.bagent.i18n.CircleStrings
+import org.hnau.bagent.i18n.Strings
+import org.hnau.bagent.processor.circle.MainCircle
+import org.hnau.commons.gen.pipe.annotations.Pipe
 
 class UserProcessor internal constructor(
     scope: CoroutineScope,
-    private val createSettings: suspend () -> Settings,
-    private val createMemory: suspend (Settings) -> MemoryStorage,
-    private val strings: CircleStrings,
-    private val circleConfig: CircleConfig,
+    dependencies: Dependencies,
 ) {
 
-    private val settings: Deferred<Settings> = scope.async { createSettings() }
+    @Pipe
+    interface Dependencies {
 
-    private val llmConnectionConfigState: MutableStateFlow<LLMConnectionConfig?> =
-        MutableStateFlow(null)
+        val strings: Strings
 
-    val llmConnectionConfig: StateFlow<LLMConnectionConfig?> = llmConnectionConfigState
+        fun mainCircle(
+            circleStrings: CircleStrings,
+        ): MainCircle.Dependencies
+    }
 
     init {
-        scope.initialize()
-    }
-
-    private fun CoroutineScope.initialize() {
-        launch {
-            val llmConnectionConfig = settings.await().llmConfig
-            llmConnectionConfigState.value = llmConnectionConfig.value.value
-            llmConnectionConfig.value.collect { config ->
-                llmConnectionConfigState.value = config
-            }
-        }
-        launch {
-            val memory = createMemory(settings.await())
-            keepMainCircleAlive(memory)
-        }
-    }
-
-    suspend fun setLLMConnectionConfig(
-        config: LLMConnectionConfig?,
-    ) {
-        settings.await().llmConfig.update { config to Unit }
-    }
-
-    private fun CoroutineScope.keepMainCircleAlive(
-        memory: MemoryStorage,
-    ) {
-        launch {
-            while (true) {
-                llmConnectionConfig.value.foldNullable(
-                    ifNull = {
-                        delay(RetryDelay)
-                    },
-                    ifNotNull = {
-                        try {
-                            runMainCircleIteration(
-                                memory = memory,
-                                strings = strings,
-                                circleConfig = circleConfig,
-                                tools = EmptyDialogTools,
-                                getLLMConnectionConfig = { llmConnectionConfig.value },
-                            )
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (error: Throwable) {
-                            delay(RetryDelay)
-                        }
-                    },
-                )
-            }
+        scope.launch {
+            MainCircle.launch(
+                dependencies = dependencies.mainCircle(
+                    circleStrings = dependencies.strings.circle,
+                ),
+            )
         }
     }
 }

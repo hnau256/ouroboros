@@ -1,7 +1,9 @@
 package org.hnau.bagent.dto.time
 
+import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
+@Serializable
 data class Timestamped<out T>(
     val timestamp: Instant,
     val value: T,

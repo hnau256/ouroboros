@@ -54,8 +54,6 @@ class UsersProcessor private constructor(
                 createMemory = { settings ->
                     createDBMemoryStorage(
                         scope = scope,
-                        owner = owner,
-                        dbAccessor = dbAccessor,
                         settings = settings,
                     )
                 },

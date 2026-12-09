@@ -6,6 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.hnau.bagent.db.UserStorage
+import org.hnau.bagent.db.settings.Settings
 import org.hnau.bagent.dialog.api.CircleConfig
 import org.hnau.bagent.dialog.api.CircleStrings
 import org.hnau.bagent.dialog.api.EmptyDialogTools
@@ -19,16 +20,30 @@ private val RetryDelay = 5.seconds
 class UserProcessor internal constructor(
     scope: CoroutineScope,
     private val storage: UserStorage,
-    val memory: MemoryStorage,
+    private val createSettings: suspend () -> Settings,
+    private val createMemory: suspend (Settings) -> MemoryStorage,
     private val strings: CircleStrings,
     private val circleConfig: CircleConfig,
 ) {
+
+    private lateinit var memory: MemoryStorage
+
+    private lateinit var settings: Settings
 
     val llmConnectionConfig: StateFlow<LLMConnectionConfig?>
         get() = storage.llmConnectionConfig
 
     init {
-        scope.keepMainCircleAlive()
+        scope.initialize()
+    }
+
+    private fun CoroutineScope.initialize() {
+        launch {
+            val createdSettings = createSettings()
+            settings = createdSettings
+            memory = createMemory(createdSettings)
+            keepMainCircleAlive()
+        }
     }
 
     suspend fun setLLMConnectionConfig(

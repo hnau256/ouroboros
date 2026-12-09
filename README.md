@@ -55,7 +55,7 @@ BAgent — это персональный агент для каждого по
 Память — это и состояние агента, и журнал событий.
 
 - Запись памяти: `timestamp`, `content` (`MarkDown`).
-- Для каждого владельца хранится одно значение `read_up_to` (timestamp). Записи с `timestamp > read_up_to` считаются новыми, остальные — прочитанными.
+- Для каждого владельца хранится одно значение `memory_read_up_to` (timestamp) в таблице `settings`. Записи с `timestamp > read_up_to` считаются новыми, остальные — прочитанными.
 - **Записи не типизируются семантически.** Содержимое — свободный текст; `read_up_to` — это только состояние доставки, а не тип события.
 - Новые записи — это события, которые ещё не обработаны.
 - Каждый круг получает **снимок памяти**:
@@ -434,12 +434,32 @@ interface Connection {
 - Edits/deletes курсором не ловятся (`message_changed` / `message_deleted` приходят с тем же `ts`); если нужны — отдельная обработка, если нет — игнорируем.
 - Rate limits — per-user; поллить только активные каналы/треды с разумным интервалом.
 
+### 12.5. Settings
+
+Пользовательские скалярные значения хранятся в таблице `settings` (`owner`, `name`, `value`). Поверх неё — `Settings`, создаваемый для каждого пользователя асинхронно: при создании читаются все строки пользователя и складываются в кеш из `MutableStateFlow<Option<String>>`.
+
+```kotlin
+data class Setting<S, T>(
+    val value: StateFlow<S>,
+    val update: suspend (T) -> Unit,
+)
+```
+
+`Settings[key]` возвращает `Setting<Option<String>, String>`. Есть расширения:
+
+- `withDefault(scope, getDefault)` — `Setting<Option<T>, T> -> Setting<T, T>`;
+- `map(scope, Mapper<I, O>)` — для `Setting<Option<I>, I>` и `Setting<I, I>`.
+
+Расширения принимают `CoroutineScope` и используют `mapState` из `commons`.
+
+`memory_read_up_to` — обычный ключ в `Settings`, отображённый через `Mapper<String, Instant>` в `Setting<Option<Instant>, Instant>`. `UserProcessor` создаёт `Settings` и память пользователя асинхронно при инициализации.
+
 ## 13. Роли модулей (целевое состояние)
 
 | Модуль | Ответственность |
 |---|---|
 | `dto` | Общие DTO: `MarkDown`, `UserDialog`, `LLMConnectionConfig`, `Timestamped`, `UserId`. |
-| `db` | Доступ к БД, миграции, пользователи, сессии, персистентные job'ы (круги, асинхронные инструменты, сабагенты). |
+| `db` | Доступ к БД, миграции, пользователи, сессии, персистентные job'ы, `Settings`. |
 | `memory:api` | Интерфейс памяти: записи, правки, снимок. |
 | `memory:impl` | SQLite-реализация памяти, `read_up_to`, правки. |
 | `llm:impl` | `ConfigurablePromptExecutor` — per-user конфиг LLM. |
@@ -467,6 +487,7 @@ interface Connection {
 - Персистентные job'ы (круг/асинхронные инструменты/сабагенты) и перезапуск после рестарта ещё не реализованы.
 - Универсальный API подключений (`EventSource`/`ToolProvider`/`Connection`), классификация `Safety`, pending-подтверждения и UI подтверждения ещё не реализованы.
 - Slack-интеграция (user token, OAuth, scopes, курсоры `last_ts`, pull по каналам/тредам) ещё не реализована.
+- `Settings` и хранение `memory_read_up_to` в `settings` реализованы; `UserProcessor` создаёт их асинхронно.
 - Чтение диалога пользователем/UI-стриминг отложены; `ChatMemory`/история для UI не нужны.
 
 ## 15. Открытые вопросы

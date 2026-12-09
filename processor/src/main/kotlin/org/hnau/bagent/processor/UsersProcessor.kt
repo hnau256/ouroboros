@@ -2,14 +2,15 @@ package org.hnau.bagent.processor
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.Json
 import org.hnau.bagent.db.UserStorage
 import org.hnau.bagent.db.UsersStorage
+import org.hnau.bagent.db.settings.Settings
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dialog.api.CircleConfig
 import org.hnau.bagent.dialog.api.CircleStrings
 import org.hnau.bagent.dto.user.UserId
-import org.hnau.bagent.memory.api.MemoryStorage
-import org.hnau.bagent.memory.impl.createDBMemoryStorages
+import org.hnau.bagent.memory.impl.createDBMemoryStorage
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapListReusable
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
@@ -17,7 +18,7 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 class UsersProcessor private constructor(
     scope: CoroutineScope,
     private val usersStorage: UsersStorage,
-    getMemory: (UserId) -> MemoryStorage,
+    private val dbAccessor: DBAccessor,
     private val strings: CircleStrings,
     private val circleConfig: CircleConfig,
 ) {
@@ -40,10 +41,24 @@ class UsersProcessor private constructor(
             scope = scope,
             extractKey = UserStorage::userId,
         ) { scope, storage ->
+            val owner = Json.encodeToString(UserId.serializer(), storage.userId)
             storage.userId to UserProcessor(
                 scope = scope,
                 storage = storage,
-                memory = getMemory(storage.userId),
+                createSettings = {
+                    Settings.create(
+                        dbAccessor = dbAccessor,
+                        owner = owner,
+                    )
+                },
+                createMemory = { settings ->
+                    createDBMemoryStorage(
+                        scope = scope,
+                        owner = owner,
+                        dbAccessor = dbAccessor,
+                        settings = settings,
+                    )
+                },
                 strings = strings,
                 circleConfig = circleConfig,
             )
@@ -68,10 +83,7 @@ class UsersProcessor private constructor(
             return UsersProcessor(
                 scope = scope,
                 usersStorage = usersStorage,
-                getMemory = createDBMemoryStorages(
-                    dbAccessor = dependencies.dbAccessor,
-                    ownerSerializer = UserId.serializer(),
-                ),
+                dbAccessor = dependencies.dbAccessor,
                 strings = dependencies.strings,
                 circleConfig = dependencies.circleConfig,
             )

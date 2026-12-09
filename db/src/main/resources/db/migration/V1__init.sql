@@ -1,5 +1,7 @@
 CREATE TABLE users (
-    user_id TEXT NOT NULL PRIMARY KEY
+    user_id               TEXT NOT NULL PRIMARY KEY,
+    llm_connection_config TEXT,
+    memory                TEXT
 );
 
 CREATE TABLE password_credentials (
@@ -33,9 +35,3 @@ CREATE TABLE messages (
         FOREIGN KEY (dialog_id) REFERENCES dialogs (id) ON DELETE CASCADE
 );
 
-CREATE TABLE settings (
-    owner TEXT NOT NULL,
-    name  TEXT NOT NULL,
-    value TEXT NOT NULL,
-    PRIMARY KEY (owner, name)
-);

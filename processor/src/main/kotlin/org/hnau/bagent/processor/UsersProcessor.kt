@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.json.Json
 import org.hnau.bagent.db.insertUser
 import org.hnau.bagent.db.readUserIds
 import org.hnau.bagent.db.settings.Settings
@@ -48,18 +47,16 @@ class UsersProcessor private constructor(
             scope = scope,
             extractKey = { userId -> userId },
         ) { scope, userId ->
-            val owner = Json.encodeToString(UserId.serializer(), userId)
             userId to UserProcessor(
                 scope = scope,
                 createSettings = {
                     Settings.create(
                         dbAccessor = dbAccessor,
-                        owner = owner,
+                        userId = userId,
                     )
                 },
                 createMemory = { settings ->
                     createDBMemoryStorage(
-                        scope = scope,
                         settings = settings,
                     )
                 },

@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.first
 import org.hnau.bagent.db.settings.Setting
 import org.hnau.bagent.db.utils.nextTimestamp
 import org.hnau.bagent.dto.markdown.MarkDown
+import org.hnau.bagent.dto.memory.MemoryState
 import org.hnau.bagent.dto.time.Timestamped
 import org.hnau.bagent.memory.api.MemoryEdit
 import org.hnau.bagent.memory.api.MemoryRecordsWithNew
@@ -16,7 +17,7 @@ import org.hnau.commons.kotlin.foldNullable
 import kotlin.time.Instant
 
 internal class DBMemoryStorage(
-    private val state: Setting<MemoryState, MemoryState>,
+    private val state: Setting<MemoryState>,
 ) : MemoryStorage {
 
     override suspend fun getRecordsWithNew(): MemoryRecordsWithNew {
@@ -35,7 +36,7 @@ internal class DBMemoryStorage(
     override suspend fun edit(
         edits: NonEmptyList<MemoryEdit>,
     ) {
-        state.access { current ->
+        state.update { current ->
             val updated = edits.fold(current) { acc, edit -> acc.apply(edit) }
             updated to Unit
         }

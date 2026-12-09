@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     implementation(project(":dto"))
+    implementation(hnau.kotlinx.serialization.json)
     implementation(libs.sqlite.jdbc)
     implementation(libs.flyway.core)
 }

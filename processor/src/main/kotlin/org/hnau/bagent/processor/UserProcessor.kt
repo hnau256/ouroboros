@@ -8,10 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import org.hnau.bagent.db.settings.Setting
 import org.hnau.bagent.db.settings.Settings
-import org.hnau.bagent.db.settings.map
-import org.hnau.bagent.db.settings.withDefault
 import org.hnau.bagent.dialog.api.CircleConfig
 import org.hnau.bagent.dialog.api.CircleStrings
 import org.hnau.bagent.dialog.api.EmptyDialogTools
@@ -32,13 +29,6 @@ class UserProcessor internal constructor(
 
     private val settings: Deferred<Settings> = scope.async { createSettings() }
 
-    private val llmConnectionConfigSetting: Deferred<Setting<LLMConnectionConfig?, LLMConnectionConfig?>> =
-        scope.async {
-            settings.await()[LLMConnectionConfigKey]
-                .map(scope, llmConnectionConfigMapper)
-                .withDefault(scope) { null }
-        }
-
     private val llmConnectionConfigState: MutableStateFlow<LLMConnectionConfig?> =
         MutableStateFlow(null)
 
@@ -50,9 +40,9 @@ class UserProcessor internal constructor(
 
     private fun CoroutineScope.initialize() {
         launch {
-            val llmConnectionConfigSetting = llmConnectionConfigSetting.await()
-            llmConnectionConfigState.value = llmConnectionConfigSetting.value.value
-            llmConnectionConfigSetting.value.collect { config ->
+            val llmConnectionConfig = settings.await().llmConfig
+            llmConnectionConfigState.value = llmConnectionConfig.value.value
+            llmConnectionConfig.value.collect { config ->
                 llmConnectionConfigState.value = config
             }
         }
@@ -65,7 +55,7 @@ class UserProcessor internal constructor(
     suspend fun setLLMConnectionConfig(
         config: LLMConnectionConfig?,
     ) {
-        llmConnectionConfigSetting.await().access { config to Unit }
+        settings.await().llmConfig.update { config to Unit }
     }
 
     private fun CoroutineScope.keepMainCircleAlive(

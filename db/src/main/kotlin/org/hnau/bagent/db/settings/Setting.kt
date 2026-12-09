@@ -2,12 +2,11 @@ package org.hnau.bagent.db.settings
 
 import kotlinx.coroutines.flow.StateFlow
 
-interface Setting<S, T> {
+interface Setting<T> {
 
-    val value: StateFlow<S>
+    val value: StateFlow<T>
 
-    suspend fun <R> access(
-        block: suspend (S) -> Pair<T, R>,
+    suspend fun <R> update(
+        block: suspend (T) -> Pair<T, R>,
     ): R
 }
-

@@ -11,4 +11,5 @@ dependencies {
     implementation(project(":memory:api"))
     implementation(project(":memory:impl"))
     implementation(libs.koog.agents)
+    implementation(hnau.kotlinx.serialization.json)
 }

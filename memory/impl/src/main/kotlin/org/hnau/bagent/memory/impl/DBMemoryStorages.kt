@@ -13,16 +13,17 @@ suspend fun <O> createDBMemoryStorages(
     val rows = dbAccessor
         .withConnection { connection -> connection.readMemoryRows() }
         .groupBy(MemoryRow::owner)
+    val readUpTo = dbAccessor
+        .withConnection { connection -> connection.readMemoryReadUpTo() }
     val storages = ConcurrentHashMap<String, MemoryStorage>()
     return { owner ->
         val key = Json.encodeToString(ownerSerializer, owner)
         storages.computeIfAbsent(key) { key ->
-            val (new, old) = rows[key].orEmpty().partition(MemoryRow::isNew)
             DBMemoryStorage(
                 owner = key,
                 dbAccessor = dbAccessor,
-                initialOld = old.map(MemoryRow::record),
-                initialNew = new.map(MemoryRow::record),
+                initialRecords = rows[key].orEmpty().map(MemoryRow::record),
+                initialReadUpTo = readUpTo[key],
             )
         }
     }

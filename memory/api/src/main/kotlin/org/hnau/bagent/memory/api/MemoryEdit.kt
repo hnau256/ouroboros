@@ -9,7 +9,6 @@ sealed interface MemoryEdit {
 
     data class Add(
         val content: MarkDown,
-        val freshness: Freshness,
     ) : MemoryEdit
 
     data class Change(
@@ -21,13 +20,7 @@ sealed interface MemoryEdit {
         val timestamp: Instant,
     ) : MemoryEdit
 
-    data class MarkOld(
+    data class AdvanceReadUpTo(
         val timestamp: Instant,
     ) : MemoryEdit
-
-    @Fold
-    enum class Freshness {
-        New,
-        Old,
-    }
 }

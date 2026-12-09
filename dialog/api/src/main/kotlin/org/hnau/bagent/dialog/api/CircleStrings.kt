@@ -35,9 +35,12 @@ data class MemoryToolStrings(
 
 data class MemoryReviewStrings(
     val header: MarkDown,
-    val add: (index: Int, content: MarkDown) -> MarkDown,
-    val replace: (index: Int, content: MarkDown) -> MarkDown,
-    val delete: (index: Int) -> MarkDown,
+    val deletedHeader: MarkDown,
+    val addedHeader: MarkDown,
+    val changedHeader: MarkDown,
+    val deletedItem: (index: Int) -> MarkDown,
+    val addedItem: (index: Int, content: MarkDown) -> MarkDown,
+    val changedItem: (index: Int, content: MarkDown) -> MarkDown,
     val newRecordsWillBeMarkedRead: MarkDown,
 )
 

@@ -61,17 +61,17 @@ class CircleMemoryTest {
 
         assertEquals(
             expected = listOf(
-                MemoryEdit.MarkOld(record(3, "three").timestamp),
+                MemoryEdit.AdvanceReadUpTo(record(3, "three").timestamp),
                 MemoryEdit.Delete(record(1, "one").timestamp),
                 MemoryEdit.Change(record(3, "three").timestamp, MarkDown("three changed")),
-                MemoryEdit.Add(MarkDown("added changed"), MemoryEdit.Freshness.New),
+                MemoryEdit.Add(MarkDown("added changed")),
             ),
             actual = storage.edits,
         )
     }
 
     @Test
-    fun deletedNewRecordIsNotMarkedOld(): Unit = runBlocking {
+    fun allNewRecordsAreMarkedOld(): Unit = runBlocking {
         val storage = FakeMemoryStorage()
         val memory = CircleMemoryHolder(
             CircleMemory.from(
@@ -90,13 +90,16 @@ class CircleMemoryTest {
         deferred.applyUpdates()
 
         assertEquals(
-            expected = listOf<MemoryEdit>(MemoryEdit.Delete(record(1, "event").timestamp)),
+            expected = listOf<MemoryEdit>(
+                MemoryEdit.AdvanceReadUpTo(record(1, "event").timestamp),
+                MemoryEdit.Delete(record(1, "event").timestamp),
+            ),
             actual = storage.edits,
         )
     }
 
     @Test
-    fun finishWithoutChangesAppliesOnlyMarkOld(): Unit = runBlocking {
+    fun finishWithoutChangesOnlyAdvancesReadUpTo(): Unit = runBlocking {
         val storage = FakeMemoryStorage()
         val memory = CircleMemoryHolder(
             CircleMemory.from(
@@ -112,7 +115,7 @@ class CircleMemoryTest {
         deferred.applyUpdates()
 
         assertEquals(
-            expected = listOf<MemoryEdit>(MemoryEdit.MarkOld(record(1, "event").timestamp)),
+            expected = listOf<MemoryEdit>(MemoryEdit.AdvanceReadUpTo(record(1, "event").timestamp)),
             actual = storage.edits,
         )
     }
@@ -186,9 +189,12 @@ class CircleMemoryTest {
                 ),
                 review = MemoryReviewStrings(
                     header = MarkDown("Pending memory changes:"),
-                    add = { index, content -> MarkDown("- add (index $index): ${content.text}") },
-                    replace = { index, content -> MarkDown("- replace (index $index): ${content.text}") },
-                    delete = { index -> MarkDown("- delete (index $index)") },
+                    deletedHeader = MarkDown("Deleted records:"),
+                    addedHeader = MarkDown("Added records:"),
+                    changedHeader = MarkDown("Changed records:"),
+                    deletedItem = { index -> MarkDown("- $index") },
+                    addedItem = { index, content -> MarkDown("- $index: ${content.text}") },
+                    changedItem = { index, content -> MarkDown("- $index: ${content.text}") },
                     newRecordsWillBeMarkedRead = MarkDown(""),
                 ),
             ),

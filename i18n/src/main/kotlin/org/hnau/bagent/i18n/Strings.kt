@@ -50,9 +50,12 @@ data class Strings(
             ),
             review = MemoryReviewStrings(
                 header = MarkDown("Pending memory changes:"),
-                add = { index, content -> MarkDown("- add (index $index): ${content.text}") },
-                replace = { index, content -> MarkDown("- replace (index $index): ${content.text}") },
-                delete = { index -> MarkDown("- delete (index $index)") },
+                deletedHeader = MarkDown("Deleted records:"),
+                addedHeader = MarkDown("Added records:"),
+                changedHeader = MarkDown("Changed records:"),
+                deletedItem = { index -> MarkDown("- $index") },
+                addedItem = { index, content -> MarkDown("- $index: ${content.text}") },
+                changedItem = { index, content -> MarkDown("- $index: ${content.text}") },
                 newRecordsWillBeMarkedRead = MarkDown(
                     "New event records of this circle will be marked as read on commit."
                 ),

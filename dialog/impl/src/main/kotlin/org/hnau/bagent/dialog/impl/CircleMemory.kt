@@ -2,10 +2,10 @@ package org.hnau.bagent.dialog.impl
 
 import arrow.core.Either
 import arrow.core.NonEmptyList
-import arrow.core.toNonEmptyListOrNull
 import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
+import arrow.core.toNonEmptyListOrNull
 import org.hnau.bagent.dialog.api.CircleStrings
 import org.hnau.bagent.dialog.api.DeferredChanges
 import org.hnau.bagent.dto.markdown.MarkDown
@@ -31,21 +31,35 @@ sealed interface CircleMemoryError {
 }
 
 @Fold
-sealed interface MemoryUpdate {
+sealed interface MemoryEntryOrigin {
 
-    data class Add(
-        val index: Int,
-        val content: MarkDown,
-    ) : MemoryUpdate
+    data class Persisted(
+        val timestamp: Instant,
+    ) : MemoryEntryOrigin
 
-    data class Replace(
-        val index: Int,
-        val content: MarkDown,
-    ) : MemoryUpdate
+    data object Added : MemoryEntryOrigin
+}
 
-    data class Delete(
-        val index: Int,
-    ) : MemoryUpdate
+data class MemoryEntry(
+    val index: Int,
+    val content: MarkDown,
+    val origin: MemoryEntryOrigin,
+)
+
+private data class ChangedMemoryEntry(
+    val index: Int,
+    val timestamp: Instant,
+    val content: MarkDown,
+)
+
+private data class MemoryDiff(
+    val added: List<MemoryEntry>,
+    val changed: List<ChangedMemoryEntry>,
+    val deleted: List<IndexedValue<Timestamped<MarkDown>>>,
+) {
+
+    val hasChanges: Boolean
+        get() = added.isNotEmpty() || changed.isNotEmpty() || deleted.isNotEmpty()
 }
 
 internal data class CircleSnapshot(
@@ -69,12 +83,12 @@ internal data class CircleSnapshot(
 
             val old = records.old
                 .map { record -> record.withIndex(indexByTimestamp) }
-                .sortedBy({ record: IndexedValue<Timestamped<MarkDown>> -> record.index })
+                .sortedBy { record -> record.index }
 
             val new = records.new
                 .map { record -> record.withIndex(indexByTimestamp) }
                 .toList()
-                .sortedBy({ record: IndexedValue<Timestamped<MarkDown>> -> record.index })
+                .sortedBy { record -> record.index }
                 .toNonEmptyListOrNull()
                 ?: error("New memory records are expected to be non-empty")
 
@@ -93,25 +107,32 @@ internal data class CircleSnapshot(
     }
 }
 
-/**
- * Immutable memory of one circle.
- *
- * The only evolving part is [updates]: an append-only list of operations.
- * All derived state (pending additions/replacements/deletions, edits to commit,
- * summary, next index) is computed from [updates].
- */
 internal data class CircleMemory(
     val snapshot: CircleSnapshot,
-    val updates: List<MemoryUpdate> = emptyList(),
+    val entries: List<MemoryEntry>,
+    val nextIndex: Int,
+    val revision: Int,
 ) {
 
     companion object {
 
         fun from(
             records: MemoryRecordsWithNew,
-        ): CircleMemory = CircleMemory(
-            snapshot = CircleSnapshot.from(records),
-        )
+        ): CircleMemory {
+            val snapshot = CircleSnapshot.from(records)
+            return CircleMemory(
+                snapshot = snapshot,
+                entries = snapshot.all.map { record ->
+                    MemoryEntry(
+                        index = record.index,
+                        content = record.value.value,
+                        origin = MemoryEntryOrigin.Persisted(record.value.timestamp),
+                    )
+                },
+                nextIndex = snapshot.all.size + 1,
+                revision = 0,
+            )
+        }
     }
 
     val old: List<IndexedValue<Timestamped<MarkDown>>>
@@ -120,149 +141,149 @@ internal data class CircleMemory(
     val new: NonEmptyList<IndexedValue<Timestamped<MarkDown>>>
         get() = snapshot.new
 
-    private val nextIndex: Int
-        get() = snapshot.all.size + updates.count { update -> update.isAdd() } + 1
-
     fun add(
         content: MarkDown,
     ): Pair<CircleMemory, Int> {
         val index = nextIndex
-        return copy(updates = updates + MemoryUpdate.Add(index, content)) to index
+        return copy(
+            entries = entries + MemoryEntry(
+                index = index,
+                content = content,
+                origin = MemoryEntryOrigin.Added,
+            ),
+            nextIndex = nextIndex + 1,
+            revision = revision + 1,
+        ) to index
     }
 
     fun replace(
         index: Int,
         content: MarkDown,
     ): Either<CircleMemoryError, CircleMemory> = either {
-        ensureIndexValid(index)
-        copy(updates = updates + MemoryUpdate.Replace(index, content))
+        ensure(entries.any { entry -> entry.index == index }) { missingIndexError(index) }
+        copy(
+            entries = entries.map { entry ->
+                (entry.index == index).foldBoolean(
+                    ifTrue = { entry.copy(content = content) },
+                    ifFalse = { entry },
+                )
+            },
+            revision = revision + 1,
+        )
     }
 
     fun delete(
         index: Int,
     ): Either<CircleMemoryError, CircleMemory> = either {
-        ensureIndexValid(index)
-        copy(updates = updates + MemoryUpdate.Delete(index))
+        ensure(entries.any { entry -> entry.index == index }) { missingIndexError(index) }
+        copy(
+            entries = entries.filterNot { entry -> entry.index == index },
+            revision = revision + 1,
+        )
     }
 
-    fun hasPendingChanges(): Boolean = foldUpdates().hasChanges
+    fun hasPendingChanges(): Boolean = diff().hasChanges
 
     fun buildEdits(): List<MemoryEdit> {
-        val state = foldUpdates()
+        val diff = diff()
         return buildList {
-            new
-                .filterNot { record -> record.value.timestamp in state.deleted }
-                .forEach { record -> add(MemoryEdit.MarkOld(record.value.timestamp)) }
-            state.deleted.forEach { timestamp ->
-                add(MemoryEdit.Delete(timestamp))
-            }
-            state.changed.forEach { (timestamp, content) ->
-                add(MemoryEdit.Change(timestamp, content))
-            }
-            state.added.forEach { (_, content) ->
-                add(MemoryEdit.Add(content, MemoryEdit.Freshness.New))
-            }
+            add(MemoryEdit.AdvanceReadUpTo(snapshot.new.maxOf { record -> record.value.timestamp }))
+            diff.deleted.forEach { record -> add(MemoryEdit.Delete(record.value.timestamp)) }
+            diff.changed.forEach { record -> add(MemoryEdit.Change(record.timestamp, record.content)) }
+            diff.added.forEach { record -> add(MemoryEdit.Add(record.content)) }
         }
     }
 
     fun summary(
         strings: CircleStrings,
     ): MarkDown {
-        val state = foldUpdates()
+        val diff = diff()
         return MarkDown(
             buildString {
                 appendLine(strings.memory.review.header.text)
-                state.added.forEach { (index, content) ->
-                    appendLine(strings.memory.review.add(index, content).text)
-                }
-                state.changed.forEach { (timestamp, content) ->
-                    appendLine(strings.memory.review.replace(snapshot.indexByTimestamp.getValue(timestamp), content).text)
-                }
-                state.deleted.forEach { timestamp ->
-                    appendLine(strings.memory.review.delete(snapshot.indexByTimestamp.getValue(timestamp)).text)
-                }
+                diff.deleted.isNotEmpty().foldBoolean(
+                    ifTrue = {
+                        appendLine(strings.memory.review.deletedHeader.text)
+                        diff.deleted.forEach { record ->
+                            appendLine(strings.memory.review.deletedItem(record.index).text)
+                        }
+                    },
+                    ifFalse = {},
+                )
+                diff.added.isNotEmpty().foldBoolean(
+                    ifTrue = {
+                        appendLine(strings.memory.review.addedHeader.text)
+                        diff.added.forEach { record ->
+                            appendLine(strings.memory.review.addedItem(record.index, record.content).text)
+                        }
+                    },
+                    ifFalse = {},
+                )
+                diff.changed.isNotEmpty().foldBoolean(
+                    ifTrue = {
+                        appendLine(strings.memory.review.changedHeader.text)
+                        diff.changed.forEach { record ->
+                            appendLine(strings.memory.review.changedItem(record.index, record.content).text)
+                        }
+                    },
+                    ifFalse = {},
+                )
                 appendLine(strings.memory.review.newRecordsWillBeMarkedRead.text)
                 append(strings.finish.callAgain.text)
             }
         )
     }
 
-    private fun Raise<CircleMemoryError>.ensureIndexValid(
+    private fun missingIndexError(
         index: Int,
-    ) {
-        ensure(indexExists(index)) { CircleMemoryError.RecordNotFound(index) }
-        ensure(!indexIsDeleted(index)) { CircleMemoryError.RecordAlreadyDeleted(index) }
-    }
+    ): CircleMemoryError = (index > 0 && index < nextIndex).foldBoolean(
+        ifTrue = { CircleMemoryError.RecordAlreadyDeleted(index) },
+        ifFalse = { CircleMemoryError.RecordNotFound(index) },
+    )
 
-    private fun indexExists(
-        index: Int,
-    ): Boolean = index in snapshot.timestampByIndex ||
-        updates.any { update -> update.isAdd(index) }
+    private fun diff(): MemoryDiff {
+        val snapshotContentByTimestamp = snapshot.all.associate { record ->
+            record.value.timestamp to record.value.value
+        }
 
-    private fun indexIsDeleted(
-        index: Int,
-    ): Boolean = updates.any { update -> update.isDelete(index) }
+        val currentPersisted: Map<Instant, MarkDown> = entries.mapNotNull { entry ->
+            entry.origin.fold<Pair<Instant, MarkDown>?>(
+                ifPersisted = { timestamp -> timestamp to entry.content },
+                ifAdded = { null },
+            )
+        }.toMap()
 
-    private fun foldUpdates(): UpdatesState {
-        val added = linkedMapOf<Int, MarkDown>()
-        val changed = linkedMapOf<Instant, MarkDown>()
-        val deleted = linkedSetOf<Instant>()
+        val deleted = snapshot.all.filter { record ->
+            record.value.timestamp !in currentPersisted
+        }
 
-        updates.forEach { update ->
-            update.fold(
-                ifAdd = { index, content ->
-                    added[index] = content
-                },
-                ifReplace = { index, content ->
-                    (index in added).foldBoolean(
-                        ifTrue = { added[index] = content },
-                        ifFalse = {
-                            snapshot.timestampByIndex[index].foldNullable(
-                                ifNull = {},
-                                ifNotNull = { timestamp -> changed[timestamp] = content },
-                            )
-                        },
+        val changed: List<ChangedMemoryEntry> = entries.mapNotNull { entry ->
+            entry.origin.fold<ChangedMemoryEntry?>(
+                ifPersisted = { timestamp ->
+                    (snapshotContentByTimestamp[timestamp] != entry.content).foldBoolean(
+                        ifTrue = { ChangedMemoryEntry(entry.index, timestamp, entry.content) },
+                        ifFalse = { null },
                     )
                 },
-                ifDelete = { index ->
-                    added.remove(index).foldNullable(
-                        ifNull = {
-                            snapshot.timestampByIndex[index].foldNullable(
-                                ifNull = {},
-                                ifNotNull = { timestamp ->
-                                    deleted += timestamp
-                                    changed.remove(timestamp)
-                                },
-                            )
-                        },
-                        ifNotNull = {},
-                    )
-                },
+                ifAdded = { null },
             )
         }
 
-        return UpdatesState(
+        val added = entries.filter { entry ->
+            entry.origin.fold<Boolean>(
+                ifPersisted = { false },
+                ifAdded = { true },
+            )
+        }
+
+        return MemoryDiff(
             added = added,
             changed = changed,
             deleted = deleted,
         )
     }
-
-    private data class UpdatesState(
-        val added: Map<Int, MarkDown>,
-        val changed: Map<Instant, MarkDown>,
-        val deleted: Set<Instant>,
-    ) {
-
-        val hasChanges: Boolean
-            get() = added.isNotEmpty() || changed.isNotEmpty() || deleted.isNotEmpty()
-    }
 }
 
-/**
- * Mutable reference to an immutable [CircleMemory].
- * This is the only mutable holder used by the circle tools.
- */
 internal class CircleMemoryHolder(
     initial: CircleMemory,
 ) {
@@ -298,17 +319,17 @@ internal class CircleMemoryDeferredChanges(
     private val strings: CircleStrings,
 ) : DeferredChanges {
 
-    private var reviewedUpdates: List<MemoryUpdate>? = null
+    private var reviewedRevision: Int? = null
 
     override fun getNotReviewedUpdates(): MarkDown? {
         val current = memory.value
         if (!current.hasPendingChanges()) {
             return null
         }
-        if (reviewedUpdates == current.updates) {
+        if (reviewedRevision == current.revision) {
             return null
         }
-        reviewedUpdates = current.updates
+        reviewedRevision = current.revision
         return current.summary(strings)
     }
 
@@ -328,26 +349,4 @@ private fun Timestamped<MarkDown>.withIndex(
 ): IndexedValue<Timestamped<MarkDown>> = IndexedValue(
     index = indexByTimestamp.getValue(timestamp),
     value = this,
-)
-
-private fun MemoryUpdate.isAdd(): Boolean = fold(
-    ifAdd = { _, _ -> true },
-    ifReplace = { _, _ -> false },
-    ifDelete = { _ -> false },
-)
-
-private fun MemoryUpdate.isAdd(
-    index: Int,
-): Boolean = fold(
-    ifAdd = { addIndex, _ -> addIndex == index },
-    ifReplace = { _, _ -> false },
-    ifDelete = { _ -> false },
-)
-
-private fun MemoryUpdate.isDelete(
-    index: Int,
-): Boolean = fold(
-    ifAdd = { _, _ -> false },
-    ifReplace = { _, _ -> false },
-    ifDelete = { deleteIndex -> deleteIndex == index },
 )

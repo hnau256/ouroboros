@@ -4,7 +4,6 @@ import arrow.core.NonEmptyList
 import arrow.core.toNonEmptyListOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.hnau.bagent.db.utils.DBAccessor
@@ -24,52 +23,55 @@ import kotlin.time.Instant
 internal class DBMemoryStorage(
     private val owner: String,
     private val dbAccessor: DBAccessor,
-    initialOld: List<Timestamped<MarkDown>>,
-    initialNew: List<Timestamped<MarkDown>>,
+    initialRecords: List<Timestamped<MarkDown>>,
+    initialReadUpTo: Instant?,
 ) : MemoryStorage {
 
     private val mutex = Mutex()
 
-    private val records: MutableStateFlow<Records> = MutableStateFlow(
+    private val state: MutableStateFlow<Records> = MutableStateFlow(
         Records(
-            old = initialOld,
-            new = initialNew,
+            records = initialRecords,
+            readUpTo = initialReadUpTo,
         )
     )
 
-    override suspend fun getRecordsWithNew(): MemoryRecordsWithNew = records
-        .mapNotNull { records ->
-            records
-                .new
-                .toNonEmptyListOrNull()
-                .foldNullable(
-                    ifNull = { null },
-                    ifNotNull = { new ->
-                        MemoryRecordsWithNew(
-                            old = records.old,
-                            new = new,
-                        )
-                    },
-                )
+    override suspend fun getRecordsWithNew(): MemoryRecordsWithNew {
+        state.first { records -> records.hasNew() }
+        return mutex.withLock {
+            val snapshot = state.value
+            MemoryRecordsWithNew(
+                old = snapshot.oldRecords(),
+                new = snapshot
+                    .newRecords()
+                    .toNonEmptyListOrNull()
+                    ?: error("New memory records are expected to be non-empty"),
+            )
         }
-        .first()
+    }
 
     override suspend fun edit(
         edits: NonEmptyList<MemoryEdit>,
     ) {
         mutex.withLock {
-            val applied = edits.fold(
-                Applied(
-                    records = records.value,
-                    operations = emptyList(),
-                ),
-            ) { applied, edit -> applied.apply(edit) }
-            dbAccessor.withConnection { connection ->
-                connection.inTransaction {
-                    applied.operations.forEach { operation -> operation() }
-                }
-                records.value = applied.records
+            editLocked(edits)
+        }
+    }
+
+    private suspend fun editLocked(
+        edits: NonEmptyList<MemoryEdit>,
+    ) {
+        val applied = edits.fold(
+            Applied(
+                records = state.value,
+                operations = emptyList(),
+            ),
+        ) { applied, edit -> applied.apply(edit) }
+        dbAccessor.withConnection { connection ->
+            connection.inTransaction {
+                applied.operations.forEach { operation -> operation() }
             }
+            state.value = applied.records
         }
     }
 
@@ -81,14 +83,14 @@ internal class DBMemoryStorage(
     private fun Applied.apply(
         edit: MemoryEdit,
     ): Applied = edit.fold(
-        ifAdd = { content, freshness ->
+        ifAdd = { content ->
             val record = Timestamped(
                 timestamp = nextTimestamp(records.lastTimestamp),
                 value = content,
             )
             Applied(
-                records = records.add(record, freshness),
-                operations = operations + { insertMemoryRecord(owner, record, freshness) },
+                records = records.add(record),
+                operations = operations + { insertMemoryRecord(owner, record) },
             )
         },
         ifChange = { timestamp, content ->
@@ -103,45 +105,39 @@ internal class DBMemoryStorage(
                 operations = operations + { deleteMemoryRecord(owner, timestamp) },
             )
         },
-        ifMarkOld = { timestamp ->
+        ifAdvanceReadUpTo = { timestamp ->
             Applied(
-                records = records.markOld(timestamp),
-                operations = operations + { markMemoryRecordOld(owner, timestamp) },
+                records = records.advanceReadUpTo(timestamp),
+                operations = operations + { upsertMemoryReadUpTo(owner, timestamp) },
             )
         },
     )
 }
 
 private data class Records(
-    val old: List<Timestamped<MarkDown>>,
-    val new: List<Timestamped<MarkDown>>,
+    val records: List<Timestamped<MarkDown>>,
+    val readUpTo: Instant?,
 ) {
 
     val lastTimestamp: Instant?
-        get() = listOfNotNull(old.lastOrNull(), new.lastOrNull()).maxOfOrNull(Timestamped<MarkDown>::timestamp)
+        get() = records.lastOrNull()?.timestamp
 
     fun add(
         record: Timestamped<MarkDown>,
-        freshness: MemoryEdit.Freshness,
-    ): Records = freshness.fold(
-        ifNew = { copy(new = new + record) },
-        ifOld = { copy(old = old + record) },
-    )
+    ): Records = copy(records = records + record)
 
     fun change(
         timestamp: Instant,
         content: MarkDown,
     ): Records {
         requireExisting(timestamp)
-        val change = { record: Timestamped<MarkDown> ->
-            (record.timestamp == timestamp).foldBoolean(
-                ifTrue = { record.copy(value = content) },
-                ifFalse = { record },
-            )
-        }
-        return Records(
-            old = old.map(change),
-            new = new.map(change),
+        return copy(
+            records = records.map { record ->
+                (record.timestamp == timestamp).foldBoolean(
+                    ifTrue = { record.copy(value = content) },
+                    ifFalse = { record },
+                )
+            }
         )
     }
 
@@ -149,30 +145,37 @@ private data class Records(
         timestamp: Instant,
     ): Records {
         requireExisting(timestamp)
-        return Records(
-            old = old.filterNot { record -> record.timestamp == timestamp },
-            new = new.filterNot { record -> record.timestamp == timestamp },
+        return copy(
+            records = records.filterNot { record -> record.timestamp == timestamp },
         )
     }
 
-    fun markOld(
+    fun advanceReadUpTo(
         timestamp: Instant,
-    ): Records = new
-        .find { record -> record.timestamp == timestamp }
-        .foldNullable(
-            ifNull = { error("New memory record $timestamp is not found") },
-            ifNotNull = { record ->
-                Records(
-                    old = (old + record).sortedBy(Timestamped<MarkDown>::timestamp),
-                    new = new - record,
-                )
-            },
+    ): Records = copy(
+        readUpTo = readUpTo.foldNullable(
+            ifNull = { timestamp },
+            ifNotNull = { current -> maxOf(current, timestamp) },
         )
+    )
+
+    fun hasNew(): Boolean = records.any(::isNew)
+
+    fun oldRecords(): List<Timestamped<MarkDown>> = records.filterNot(::isNew)
+
+    fun newRecords(): List<Timestamped<MarkDown>> = records.filter(::isNew)
+
+    private fun isNew(
+        record: Timestamped<MarkDown>,
+    ): Boolean = readUpTo.foldNullable(
+        ifNull = { true },
+        ifNotNull = { readUpTo -> record.timestamp > readUpTo },
+    )
 
     private fun requireExisting(
         timestamp: Instant,
     ) {
-        (old + new)
+        records
             .any { record -> record.timestamp == timestamp }
             .foldBoolean(
                 ifTrue = {},

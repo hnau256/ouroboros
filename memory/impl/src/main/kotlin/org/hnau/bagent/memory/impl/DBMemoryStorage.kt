@@ -76,10 +76,16 @@ internal class DBMemoryStorage(
             }
             records.value = applied.records
         }
-        applied.advanceReadUpTo.fold(
-            ifEmpty = {},
-            ifSome = { timestamp -> readUpTo.update(timestamp) },
-        )
+        applied
+            .advanceReadUpTo
+            .onSome { timestamp ->
+                readUpTo.access { current ->
+                    current.fold(
+                        ifEmpty = { timestamp },
+                        ifSome = { existing -> maxOf(existing, timestamp) },
+                    ) to Unit
+                }
+            }
     }
 
     private data class Applied(

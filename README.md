@@ -439,18 +439,23 @@ interface Connection {
 Пользовательские скалярные значения хранятся в таблице `settings` (`owner`, `name`, `value`). Поверх неё — `Settings`, создаваемый для каждого пользователя асинхронно: при создании читаются все строки пользователя и складываются в кеш из `MutableStateFlow<Option<String>>`.
 
 ```kotlin
-data class Setting<S, T>(
-    val value: StateFlow<S>,
-    val update: suspend (T) -> Unit,
-)
+interface Setting<S, T> {
+    val value: StateFlow<S>
+
+    suspend fun <R> access(
+        block: suspend (S) -> Pair<T, R>,
+    ): R
+}
 ```
 
-`Settings[key]` возвращает `Setting<Option<String>, String>`. Есть расширения:
+`Settings[key]` возвращает `Setting<Option<String>, String>`. `access` — атомарный read-modify-write под per-key mutex: читает текущее `S`, применяет блок, пишет новое `T` в БД и кеш.
+
+Есть расширения:
 
 - `withDefault(scope, getDefault)` — `Setting<Option<T>, T> -> Setting<T, T>`;
 - `map(scope, Mapper<I, O>)` — для `Setting<Option<I>, I>` и `Setting<I, I>`.
 
-Расширения принимают `CoroutineScope` и используют `mapState` из `commons`.
+Расширения принимают `CoroutineScope`, используют `mapState` из `commons` и делегируют `access`, чтобы сохранить атомарность.
 
 `memory_read_up_to` — обычный ключ в `Settings`, отображённый через `Mapper<String, Instant>` в `Setting<Option<Instant>, Instant>`. `UserProcessor` создаёт `Settings` и память пользователя асинхронно при инициализации.
 

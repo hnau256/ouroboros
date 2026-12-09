@@ -17,6 +17,7 @@ import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.llm.impl.ConfigurablePromptExecutor
 import org.hnau.bagent.memory.api.MemoryRecordsWithNew
 import org.hnau.bagent.memory.api.MemoryStorage
+import org.hnau.commons.kotlin.foldBoolean
 import kotlin.uuid.Uuid
 
 suspend fun runCircle(
@@ -48,45 +49,55 @@ suspend fun runCircle(
         var response = requestLLM(userPrompt)
         var iterations = 0
         while (true) {
-            if (++iterations > config.maxIterations) {
-                error("Circle iteration limit (${config.maxIterations}) exceeded")
+            check(++iterations <= config.maxIterations) {
+                "Circle iteration limit (${config.maxIterations}) exceeded"
             }
 
             val calls = response.parts.filterIsInstance<MessagePart.Tool.Call>()
             val finishCall = calls.find { call -> call.tool == FINISH_TOOL_NAME }
 
-            if (finishCall != null) {
-                if (calls.size > 1) {
-                    val otherResults = executeTools(calls.filter { call -> call.tool != FINISH_TOOL_NAME })
-                    val finishResult = finishToolResult(
-                        call = finishCall,
-                        output = strings.finish.mustBeAlone.text,
-                        success = false,
-                    )
-                    response = sendToolResults(otherResults + finishResult)
-                } else {
-                    val reviews = deferredChanges.mapNotNull { changes -> changes.getNotReviewedUpdates() }
-                    if (reviews.isNotEmpty()) {
-                        val summary = MarkDown(reviews.joinToString(separator = "\n\n") { review -> review.text })
-                        response = sendToolResults(
-                            listOf(
-                                finishToolResult(
-                                    call = finishCall,
-                                    output = summary.text,
-                                    success = true,
-                                )
-                            )
-                        )
-                    } else {
-                        deferredChanges.forEach { changes -> changes.applyUpdates() }
-                        return@functionalStrategy Unit
-                    }
-                }
-            } else if (calls.isNotEmpty()) {
-                response = sendToolResults(executeTools(calls))
-            } else {
-                response = requestLLM(strings.prompt.plainTextDoesNotEndCircle.text)
+            if (finishCall == null) {
+                calls.isEmpty().foldBoolean(
+                    ifTrue = {
+                        response = requestLLM(strings.prompt.plainTextDoesNotEndCircle.text)
+                    },
+                    ifFalse = {
+                        response = sendToolResults(executeTools(calls))
+                    },
+                )
+                continue
             }
+
+            if (calls.size > 1) {
+                val otherResults = executeTools(calls.filter { call -> call.tool != FINISH_TOOL_NAME })
+                val finishResult = finishToolResult(
+                    call = finishCall,
+                    output = strings.finish.mustBeAlone.text,
+                    success = false,
+                )
+                response = sendToolResults(otherResults + finishResult)
+                continue
+            }
+
+            val reviews = deferredChanges.mapNotNull { changes -> changes.getNotReviewedUpdates() }
+            if (reviews.isNotEmpty()) {
+                val summary = MarkDown(
+                    reviews.joinToString(separator = "\n\n") { review -> review.text }
+                )
+                response = sendToolResults(
+                    listOf(
+                        finishToolResult(
+                            call = finishCall,
+                            output = summary.text,
+                            success = true,
+                        )
+                    )
+                )
+                continue
+            }
+
+            deferredChanges.forEach { changes -> changes.applyUpdates() }
+            return@functionalStrategy Unit
         }
     }
 
@@ -123,6 +134,9 @@ private fun finishToolResult(
     toolArgs = call.argsJson.toKoogJSONObject(),
     toolDescription = null,
     output = output,
-    resultKind = if (success) ToolResultKind.Success else ToolResultKind.Failure(null),
+    resultKind = success.foldBoolean(
+        ifTrue = { ToolResultKind.Success },
+        ifFalse = { ToolResultKind.Failure(null) },
+    ),
     result = null,
 )

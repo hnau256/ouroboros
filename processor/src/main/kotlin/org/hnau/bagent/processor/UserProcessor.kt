@@ -11,6 +11,7 @@ import org.hnau.bagent.dialog.api.CircleStrings
 import org.hnau.bagent.dialog.api.EmptyDialogTools
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.memory.api.MemoryStorage
+import org.hnau.commons.kotlin.foldNullable
 import kotlin.time.Duration.Companion.seconds
 
 private val RetryDelay = 5.seconds
@@ -39,23 +40,26 @@ class UserProcessor internal constructor(
     private fun CoroutineScope.keepMainCircleAlive() {
         launch {
             while (true) {
-                if (storage.llmConnectionConfig.value == null) {
-                    delay(RetryDelay)
-                    continue
-                }
-                try {
-                    runMainCircleIteration(
-                        memory = memory,
-                        strings = strings,
-                        circleConfig = circleConfig,
-                        tools = EmptyDialogTools,
-                        getLLMConnectionConfig = { storage.llmConnectionConfig.value },
-                    )
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Throwable) {
-                    delay(RetryDelay)
-                }
+                storage.llmConnectionConfig.value.foldNullable(
+                    ifNull = {
+                        delay(RetryDelay)
+                    },
+                    ifNotNull = {
+                        try {
+                            runMainCircleIteration(
+                                memory = memory,
+                                strings = strings,
+                                circleConfig = circleConfig,
+                                tools = EmptyDialogTools,
+                                getLLMConnectionConfig = { storage.llmConnectionConfig.value },
+                            )
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Throwable) {
+                            delay(RetryDelay)
+                        }
+                    },
+                )
             }
         }
     }

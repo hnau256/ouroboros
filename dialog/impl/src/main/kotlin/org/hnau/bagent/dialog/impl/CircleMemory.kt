@@ -2,9 +2,10 @@ package org.hnau.bagent.dialog.impl
 
 import arrow.core.Either
 import arrow.core.NonEmptyList
-import arrow.core.left
-import arrow.core.right
 import arrow.core.toNonEmptyListOrNull
+import arrow.core.raise.Raise
+import arrow.core.raise.either
+import arrow.core.raise.ensure
 import org.hnau.bagent.dialog.api.CircleStrings
 import org.hnau.bagent.dialog.api.DeferredChanges
 import org.hnau.bagent.dto.markdown.MarkDown
@@ -132,26 +133,16 @@ internal data class CircleMemory(
     fun replace(
         index: Int,
         content: MarkDown,
-    ): Either<CircleMemoryError, CircleMemory> {
-        if (!indexExists(index)) {
-            return CircleMemoryError.RecordNotFound(index).left()
-        }
-        if (indexIsDeleted(index)) {
-            return CircleMemoryError.RecordAlreadyDeleted(index).left()
-        }
-        return copy(updates = updates + MemoryUpdate.Replace(index, content)).right()
+    ): Either<CircleMemoryError, CircleMemory> = either {
+        ensureIndexValid(index)
+        copy(updates = updates + MemoryUpdate.Replace(index, content))
     }
 
     fun delete(
         index: Int,
-    ): Either<CircleMemoryError, CircleMemory> {
-        if (!indexExists(index)) {
-            return CircleMemoryError.RecordNotFound(index).left()
-        }
-        if (indexIsDeleted(index)) {
-            return CircleMemoryError.RecordAlreadyDeleted(index).left()
-        }
-        return copy(updates = updates + MemoryUpdate.Delete(index)).right()
+    ): Either<CircleMemoryError, CircleMemory> = either {
+        ensureIndexValid(index)
+        copy(updates = updates + MemoryUpdate.Delete(index))
     }
 
     fun hasPendingChanges(): Boolean = foldUpdates().hasChanges
@@ -159,11 +150,9 @@ internal data class CircleMemory(
     fun buildEdits(): List<MemoryEdit> {
         val state = foldUpdates()
         return buildList {
-            new.forEach { record ->
-                if (record.value.timestamp !in state.deleted) {
-                    add(MemoryEdit.MarkOld(record.value.timestamp))
-                }
-            }
+            new
+                .filterNot { record -> record.value.timestamp in state.deleted }
+                .forEach { record -> add(MemoryEdit.MarkOld(record.value.timestamp)) }
             state.deleted.forEach { timestamp ->
                 add(MemoryEdit.Delete(timestamp))
             }
@@ -196,6 +185,13 @@ internal data class CircleMemory(
                 append(strings.finish.callAgain.text)
             }
         )
+    }
+
+    private fun Raise<CircleMemoryError>.ensureIndexValid(
+        index: Int,
+    ) {
+        ensure(indexExists(index)) { CircleMemoryError.RecordNotFound(index) }
+        ensure(!indexIsDeleted(index)) { CircleMemoryError.RecordAlreadyDeleted(index) }
     }
 
     private fun indexExists(

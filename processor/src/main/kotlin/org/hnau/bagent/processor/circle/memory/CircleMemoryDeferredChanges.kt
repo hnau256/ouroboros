@@ -4,13 +4,14 @@ import arrow.core.Either
 import arrow.core.NonEmptyList
 import arrow.core.raise.either
 import arrow.core.toNonEmptyListOrNull
-import org.hnau.bagent.i18n.MemoryStrings
 import org.hnau.bagent.dto.markdown.MarkDown
+import org.hnau.bagent.dto.memory.MemoryRecord
 import org.hnau.bagent.dto.memory.MemoryRecordId
 import org.hnau.bagent.dto.memory.MemoryState
 import org.hnau.bagent.dto.memory.MemoryUpdate
 import org.hnau.bagent.dto.memory.MemoryUpdateError
 import org.hnau.bagent.dto.memory.fold
+import org.hnau.bagent.dto.memory.markDown
 import org.hnau.bagent.dto.memory.updatesFrom
 import org.hnau.bagent.processor.changes.DeferredChanges
 import org.hnau.commons.gen.pipe.annotations.Pipe
@@ -29,26 +30,48 @@ class CircleMemoryDeferredChanges(
     @Pipe
     interface Dependencies {
 
-        val memoryStrings: MemoryStrings
+        val strings: Strings
     }
+
+    data class Strings(
+        val addedItem: (content: MemoryRecord) -> MarkDown = { content ->
+            MarkDown("- added: ${content.content}")
+        },
+        val changedItem: (id: MemoryRecordId, from: String, to: String) -> MarkDown = { id, from, to ->
+            MarkDown("- changed ${id.markDown.text}: $from -> $to")
+        },
+        val deletedItem: (id: MemoryRecordId) -> MarkDown = { id ->
+            MarkDown("- deleted ${id.markDown.text}")
+        },
+        val errors: MemoryUpdateErrorStrings = MemoryUpdateErrorStrings(),
+    )
+
+    data class MemoryUpdateErrorStrings(
+        val recordNotFound: (id: MemoryRecordId) -> MarkDown = { id ->
+            MarkDown("Memory record ${id.markDown.text} is not found.")
+        },
+        val substringNotFound: (id: MemoryRecordId, substring: String) -> MarkDown = { id, substring ->
+            MarkDown("Substring \"$substring\" is not found in memory record ${id.markDown.text}.")
+        },
+    )
 
     override fun getNotReviewedUpdatesAndMarkThemAsReviewed(): MarkDown? = state
         .getNotReviewedUpdatesAndMarkThemAsReviewed()
         ?.let { nonEmptyUpdates ->
-            val strings = dependencies.memoryStrings
+            val strings = dependencies.strings
             nonEmptyUpdates.joinToString(
                 separator = "\n",
             ) { update ->
                 update
                     .fold(
                         ifAdd = { content ->
-                            strings.review.addedItem(content)
+                            strings.addedItem(content)
                         },
                         ifReplace = { id, from, to ->
-                            strings.review.changedItem(id, from, to)
+                            strings.changedItem(id, from, to)
                         },
                         ifDelete = { id ->
-                            strings.review.deletedItem(id)
+                            strings.deletedItem(id)
                         },
                     )
                     .text
@@ -68,7 +91,7 @@ class CircleMemoryDeferredChanges(
         )
             .mapLeft { error ->
                 error.describe(
-                    strings = dependencies.memoryStrings,
+                    strings = dependencies.strings.errors,
                 )
             }
             .bind()

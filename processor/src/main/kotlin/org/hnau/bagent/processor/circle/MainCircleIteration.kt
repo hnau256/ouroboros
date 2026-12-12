@@ -1,9 +1,8 @@
 package org.hnau.bagent.processor.circle
 
 import ai.koog.agents.core.tools.ToolRegistry
-import org.hnau.bagent.i18n.CircleStrings
-import org.hnau.bagent.i18n.MemoryStrings
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
+import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.koog.withAIAgentBuilder
 import org.hnau.bagent.processor.changes.CompositeDeferredChanges
 import org.hnau.bagent.processor.changes.DeferredChanges
@@ -19,20 +18,37 @@ data object MainCircleIteration {
     @Pipe
     interface Dependencies {
 
-        val circleStrings: CircleStrings
+        val strings: Strings
 
         val memory: Memory
 
         val llmConnectionConfig: LLMConnectionConfig
 
         fun circleMemory(
-            memoryStrings: MemoryStrings,
+            strings: CircleMemory.Strings,
         ): CircleMemory.Dependencies
 
         fun circleStrategy(
             deferredChanges: DeferredChanges,
+            strings: CircleStrategy.Strings,
         ): CircleStrategy.Dependencies
     }
+
+    data class Strings(
+        val prompt: PromptStrings = PromptStrings(),
+        val memory: CircleMemory.Strings = CircleMemory.Strings(),
+        val strategy: CircleStrategy.Strings = CircleStrategy.Strings(),
+    )
+
+    data class PromptStrings(
+        val generalTitle: String = "General",
+        val general: MarkDown = MarkDown(
+            "You are BAgent, a personal assistant. " +
+                    "Process the new events."
+        ),
+        val memoryTitle: String = "Memory records",
+        val finishTitle: String = "Finish",
+    )
 
     suspend fun launch(
         dependencies: Dependencies,
@@ -45,7 +61,7 @@ data object MainCircleIteration {
         val memory = CircleMemory(
             initialState = initialMemoryState,
             dependencies = dependencies.circleMemory(
-                memoryStrings = dependencies.circleStrings.memory,
+                strings = dependencies.strings.memory,
             ),
             updateMemory = dependencies.memory::update,
         )
@@ -53,7 +69,7 @@ data object MainCircleIteration {
         val deferredChanges: DeferredChanges = CompositeDeferredChanges(
             parts = listOf(
                 KeyValue(
-                    key = dependencies.circleStrings.prompt.memoryTitle,
+                    key = dependencies.strings.prompt.memoryTitle,
                     value = memory.deferredChanges,
                 )
             )
@@ -62,20 +78,21 @@ data object MainCircleIteration {
         val circleStrategy = CircleStrategy(
             dependencies = dependencies.circleStrategy(
                 deferredChanges = deferredChanges,
+                strings = dependencies.strings.strategy,
             ),
         )
 
         val circlePrompt = listOf(
             KeyValue(
-                key = dependencies.circleStrings.prompt.generalTitle,
-                value = dependencies.circleStrings.prompt.general,
+                key = dependencies.strings.prompt.generalTitle,
+                value = dependencies.strings.prompt.general,
             ),
             KeyValue(
-                key = dependencies.circleStrings.prompt.memoryTitle,
+                key = dependencies.strings.prompt.memoryTitle,
                 value = memory.prompt,
             ),
             KeyValue(
-                key = dependencies.circleStrings.prompt.finishTitle,
+                key = dependencies.strings.prompt.finishTitle,
                 value = circleStrategy.prompt,
             ),
         ).toPrompt()

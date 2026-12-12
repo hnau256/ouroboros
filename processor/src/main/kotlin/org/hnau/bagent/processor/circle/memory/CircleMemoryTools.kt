@@ -6,12 +6,10 @@ import ai.koog.serialization.typeToken
 import arrow.core.Either
 import arrow.core.getOrElse
 import kotlinx.serialization.Serializable
-import org.hnau.bagent.i18n.MemoryStrings
-import org.hnau.bagent.i18n.MemoryToolStrings
+import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.dto.memory.MemoryRecord
 import org.hnau.bagent.dto.memory.MemoryRecordId
 import org.hnau.bagent.dto.memory.MemoryUpdate
-import org.hnau.bagent.dto.memory.MemoryUpdateError
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
 data object CircleMemoryTools {
@@ -19,54 +17,66 @@ data object CircleMemoryTools {
     @Pipe
     interface Dependencies {
 
-        val addUpdate: (MemoryUpdate) -> Either<MemoryUpdateError, Unit>
+        val addUpdate: (MemoryUpdate) -> Either<MarkDown, Unit>
 
-        val memoryStrings: MemoryStrings
+        val strings: Strings
 
         @Pipe
         interface WithAddUpdateOrFail {
 
-            fun add(): AddTool.Dependencies
+            fun add(
+                strings: AddTool.Strings,
+            ): AddTool.Dependencies
 
-            fun replace(): ReplaceTool.Dependencies
+            fun replace(
+                strings: ReplaceTool.Strings,
+            ): ReplaceTool.Dependencies
 
-            fun delete(): DeleteTool.Dependencies
+            fun delete(
+                strings: DeleteTool.Strings,
+            ): DeleteTool.Dependencies
         }
 
         fun withAddUpdateOrFail(
-            memoryToolStrings: MemoryToolStrings,
             addUpdateOrFail: (MemoryUpdate) -> Unit,
         ): WithAddUpdateOrFail
     }
+
+    data class Strings(
+        val add: AddTool.Strings = AddTool.Strings(),
+        val replace: ReplaceTool.Strings = ReplaceTool.Strings(),
+        val delete: DeleteTool.Strings = DeleteTool.Strings(),
+    )
 
     fun create(
         dependencies: Dependencies,
     ): ToolRegistry = ToolRegistry {
         val withApplyUpdateOrFailDependencies = dependencies.withAddUpdateOrFail(
-            memoryToolStrings = dependencies.memoryStrings.tools,
             addUpdateOrFail = { update ->
-                dependencies.addUpdate(update).getOrElse {
-                    error(
-                        it.describe(
-                            strings = dependencies.memoryStrings,
-                        )
-                    )
+                dependencies.addUpdate(update).getOrElse { message ->
+                    error(message.text)
                 }
             }
         )
         tool(
             AddTool(
-                dependencies = withApplyUpdateOrFailDependencies.add()
+                dependencies = withApplyUpdateOrFailDependencies.add(
+                    strings = dependencies.strings.add,
+                )
             ),
         )
         tool(
             ReplaceTool(
-                dependencies = withApplyUpdateOrFailDependencies.replace()
+                dependencies = withApplyUpdateOrFailDependencies.replace(
+                    strings = dependencies.strings.replace,
+                )
             ),
         )
         tool(
             DeleteTool(
-                dependencies = withApplyUpdateOrFailDependencies.delete()
+                dependencies = withApplyUpdateOrFailDependencies.delete(
+                    strings = dependencies.strings.delete,
+                )
             ),
         )
     }
@@ -77,7 +87,7 @@ class AddTool(
 ) : SimpleTool<MemoryRecord>(
     argsType = typeToken<MemoryRecord>(),
     name = "memory_add",
-    description = dependencies.memoryToolStrings.addDescription.text,
+    description = dependencies.strings.addDescription.text,
 ) {
 
     @Pipe
@@ -85,8 +95,13 @@ class AddTool(
 
         val addUpdateOrFail: (MemoryUpdate) -> Unit
 
-        val memoryToolStrings: MemoryToolStrings
+        val strings: Strings
     }
+
+    data class Strings(
+        val addDescription: MarkDown = MarkDown("Add a new memory record. Returns the id of the added record."),
+        val addSuccess: MarkDown = MarkDown("Memory record added."),
+    )
 
     override suspend fun execute(
         args: MemoryRecord,
@@ -96,7 +111,7 @@ class AddTool(
                 content = args
             )
         )
-        return dependencies.memoryToolStrings.addSuccess.text
+        return dependencies.strings.addSuccess.text
     }
 }
 
@@ -105,7 +120,7 @@ class ReplaceTool(
 ) : SimpleTool<ReplaceTool.Args>(
     argsType = typeToken<Args>(),
     name = "memory_replace",
-    description = dependencies.memoryToolStrings.replaceDescription.text,
+    description = dependencies.strings.replaceDescription.text,
 ) {
 
     @Pipe
@@ -113,8 +128,13 @@ class ReplaceTool(
 
         val addUpdateOrFail: (MemoryUpdate) -> Unit
 
-        val memoryToolStrings: MemoryToolStrings
+        val strings: Strings
     }
+
+    data class Strings(
+        val replaceDescription: MarkDown = MarkDown("Replace the content of an existing memory record identified by its id."),
+        val replaceSuccess: MarkDown = MarkDown("Memory record replaced."),
+    )
 
     @Serializable
     data class Args(
@@ -133,7 +153,7 @@ class ReplaceTool(
                 replaceTo = args.replaceTo,
             )
         )
-        return dependencies.memoryToolStrings.replaceSuccess.text
+        return dependencies.strings.replaceSuccess.text
     }
 }
 
@@ -142,7 +162,7 @@ class DeleteTool(
 ) : SimpleTool<MemoryRecordId>(
     argsType = typeToken<MemoryRecordId>(),
     name = "memory_delete",
-    description = dependencies.memoryToolStrings.deleteDescription.text,
+    description = dependencies.strings.deleteDescription.text,
 ) {
 
     @Pipe
@@ -150,8 +170,13 @@ class DeleteTool(
 
         val addUpdateOrFail: (MemoryUpdate) -> Unit
 
-        val memoryToolStrings: MemoryToolStrings
+        val strings: Strings
     }
+
+    data class Strings(
+        val deleteDescription: MarkDown = MarkDown("Delete an existing memory record identified by its id."),
+        val deleteSuccess: MarkDown = MarkDown("Memory record deleted."),
+    )
 
     override suspend fun execute(
         args: MemoryRecordId,
@@ -161,6 +186,6 @@ class DeleteTool(
                 id = args,
             )
         )
-        return dependencies.memoryToolStrings.deleteSuccess.text
+        return dependencies.strings.deleteSuccess.text
     }
 }

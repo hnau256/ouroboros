@@ -24,10 +24,17 @@ class UsersProcessor private constructor(
 
         val dbAccessor: DBAccessor
 
+        val strings: Strings
+
         fun user(
             settings: Settings,
+            strings: UserProcessor.Strings,
         ): UserProcessor.Dependencies
     }
+
+    data class Strings(
+        val user: UserProcessor.Strings = UserProcessor.Strings(),
+    )
 
     private val accessMutex = Mutex()
 
@@ -91,6 +98,7 @@ class UsersProcessor private constructor(
             scope = scope,
             dependencies = dependencies.user(
                 settings = settings,
+                strings = dependencies.strings.user,
             ),
         )
     }

@@ -9,7 +9,6 @@ dependencies {
 
     implementation(project(":dto"))
     implementation(project(":db"))
-    implementation(project(":i18n"))
     implementation(project(":processor"))
     implementation(project(":ui:common"))
     implementation(project(":ui:server"))

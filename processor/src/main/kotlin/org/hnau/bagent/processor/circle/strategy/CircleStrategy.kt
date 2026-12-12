@@ -11,10 +11,8 @@ import ai.koog.serialization.kotlinx.toKoogJSONObject
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.toNonEmptyListOrNull
-import org.hnau.bagent.processor.circle.CircleConfig
-import org.hnau.bagent.i18n.CircleStrings
-import org.hnau.bagent.i18n.FinishStrings
 import org.hnau.bagent.dto.markdown.MarkDown
+import org.hnau.bagent.processor.circle.CircleConfig
 import org.hnau.bagent.processor.changes.DeferredChanges
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.foldBoolean
@@ -31,14 +29,32 @@ data class CircleStrategy(
 
         val circleConfig: CircleConfig
 
-        val circleStrings: CircleStrings
+        val strings: Strings
 
         val deferredChanges: DeferredChanges
 
         fun finishTool(
-            finishStrings: FinishStrings,
+            strings: FinishTool.Strings,
         ): FinishTool.Dependencies
     }
+
+    data class Strings(
+        val iterationLimitExceeded: (limit: Int) -> MarkDown = { limit ->
+            MarkDown("Circle iteration limit ($limit) exceeded")
+        },
+        val instruction: MarkDown = MarkDown(
+            "When you are done, call the finish tool. " +
+                    "Plain text does not end the circle."
+        ),
+        val callAgain: MarkDown = MarkDown("Call finish again to confirm, or continue working."),
+        val plainTextDoesNotEndCircle: MarkDown = MarkDown(
+            "You must call the finish tool when you are done. Plain text does not end the circle."
+        ),
+        val mustBeCalledOnce: MarkDown = MarkDown(
+            "The finish tool must be called at most once per response."
+        ),
+        val finishTool: FinishTool.Strings = FinishTool.Strings(),
+    )
 
     private data class NotFinished(
         val message: MarkDown,
@@ -59,7 +75,7 @@ data class CircleStrategy(
         while (response != null) {
 
             if (iteration >= maxIterations) {
-                error(dependencies.circleStrings.iterationLimitExceeded(maxIterations))
+                error(dependencies.strings.iterationLimitExceeded(maxIterations))
             }
 
             iteration++
@@ -92,7 +108,7 @@ data class CircleStrategy(
             return context.sendToolResults(
                 otherResults + finishCallResult(
                     call = finishCalls.first(),
-                    output = dependencies.circleStrings.finish.mustBeCalledOnce,
+                    output = dependencies.strings.mustBeCalledOnce,
                     isSuccess = false,
                 )
             )
@@ -104,7 +120,7 @@ data class CircleStrategy(
             return otherResults.toNonEmptyListOrNull().foldNullable(
                 ifNull = {
                     context.requestLLM(
-                        dependencies.circleStrings.finish.plainTextDoesNotEndCircle.text,
+                        dependencies.strings.plainTextDoesNotEndCircle.text,
                     )
                 },
                 ifNotNull = { otherResults ->
@@ -153,7 +169,7 @@ data class CircleStrategy(
         if (notReviewedUpdates != null) {
             val message = listOf(
                 notReviewedUpdates,
-                dependencies.circleStrings.finish.callAgain,
+                dependencies.strings.callAgain,
             ).joinToString(
                 separator = "\n\n",
             ) { content ->
@@ -176,13 +192,13 @@ data class CircleStrategy(
             }
     }
 
-    val prompt: MarkDown = dependencies.circleStrings.finish.instruction
+    val prompt: MarkDown = dependencies.strings.instruction
 
     val tools = ToolRegistry {
         tool(
             FinishTool(
                 dependencies = dependencies.finishTool(
-                    finishStrings = dependencies.circleStrings.finish,
+                    strings = dependencies.strings.finishTool,
                 ),
             ),
         )

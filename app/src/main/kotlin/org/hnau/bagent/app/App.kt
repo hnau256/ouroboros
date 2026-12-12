@@ -6,58 +6,63 @@ import org.hnau.bagent.app.utils.server.HandleUIServerDependencies
 import org.hnau.bagent.app.utils.server.handleUIServer
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.processor.circle.CircleConfig
-import org.hnau.bagent.i18n.CircleStrings
-import org.hnau.bagent.i18n.Strings
 import org.hnau.bagent.processor.UsersProcessor
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import java.io.File
 
-@Pipe(fromArguments = true)
-interface AppDependencies {
+data object App {
 
-    val dbFile: File
+    @Pipe(fromArguments = true)
+    interface Dependencies {
 
-    val strings: Strings
+        val dbFile: File
 
-    val circleConfig: CircleConfig
+        val strings: Strings
 
-    fun usersProcessor(
-        circleStrings: CircleStrings,
-        dbAccessor: DBAccessor,
-    ): UsersProcessor.Dependencies
+        val circleConfig: CircleConfig
 
-    fun handleServer(
-        dbAccessor: DBAccessor,
-        usersProcessor: UsersProcessor,
-    ): HandleUIServerDependencies
+        fun usersProcessor(
+            strings: UsersProcessor.Strings,
+            dbAccessor: DBAccessor,
+        ): UsersProcessor.Dependencies
 
-    companion object
-}
+        fun handleServer(
+            dbAccessor: DBAccessor,
+            usersProcessor: UsersProcessor,
+        ): HandleUIServerDependencies
 
-suspend fun App(
-    scope: CoroutineScope,
-    dependencies: AppDependencies,
-): Nothing {
+        companion object
+    }
 
-    val dbAccessor = DBAccessor.create(
-        databaseFile = dependencies.dbFile,
+    data class Strings(
+        val usersProcessor: UsersProcessor.Strings = UsersProcessor.Strings(),
     )
 
-    val usersProcessor = UsersProcessor.create(
-        scope = scope,
-        dependencies = dependencies.usersProcessor(
-            dbAccessor = dbAccessor,
-            circleStrings = dependencies.strings.circle,
-        ),
-    )
+    suspend fun launch(
+        scope: CoroutineScope,
+        dependencies: Dependencies,
+    ): Nothing {
 
-    handleUIServer(
-        scope = scope,
-        dependencies = dependencies.handleServer(
-            dbAccessor = dbAccessor,
-            usersProcessor = usersProcessor,
+        val dbAccessor = DBAccessor.create(
+            databaseFile = dependencies.dbFile,
         )
-    )
 
-    awaitCancellation()
+        val usersProcessor = UsersProcessor.create(
+            scope = scope,
+            dependencies = dependencies.usersProcessor(
+                dbAccessor = dbAccessor,
+                strings = dependencies.strings.usersProcessor,
+            ),
+        )
+
+        handleUIServer(
+            scope = scope,
+            dependencies = dependencies.handleServer(
+                dbAccessor = dbAccessor,
+                usersProcessor = usersProcessor,
+            )
+        )
+
+        awaitCancellation()
+    }
 }

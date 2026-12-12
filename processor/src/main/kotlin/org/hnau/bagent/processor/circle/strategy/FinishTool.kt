@@ -2,7 +2,7 @@ package org.hnau.bagent.processor.circle.strategy
 
 import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.serialization.typeToken
-import org.hnau.bagent.i18n.FinishStrings
+import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
 class FinishTool(
@@ -10,14 +10,22 @@ class FinishTool(
 ) : SimpleTool<Unit>(
     argsType = typeToken<Unit>(),
     name = NAME,
-    description = dependencies.finishStrings.toolDescription.text,
+    description = dependencies.strings.toolDescription.text,
 ) {
 
     @Pipe
     interface Dependencies {
 
-        val finishStrings: FinishStrings
+        val strings: Strings
     }
+
+    data class Strings(
+        val toolDescription: MarkDown = MarkDown(
+            "Finish the current circle. " +
+                    "If there are memory changes that have not been reviewed yet, " +
+                    "returns a summary and requires a second finish call to confirm."
+        ),
+    )
 
     companion object {
 

@@ -3,13 +3,14 @@ package org.hnau.bagent.processor.circle.memory
 import ai.koog.agents.core.tools.ToolRegistry
 import arrow.core.Either
 import arrow.core.raise.either
-import org.hnau.bagent.i18n.MemoryStrings
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.dto.memory.MemoryRecordId
+import org.hnau.bagent.dto.memory.MemoryRecords
 import org.hnau.bagent.dto.memory.MemoryState
 import org.hnau.bagent.dto.memory.MemoryUpdate
 import org.hnau.bagent.dto.memory.MemoryUpdateError
 import org.hnau.bagent.dto.memory.applyUpdates
+import org.hnau.bagent.dto.memory.markDown
 import org.hnau.bagent.processor.circle.joinToMarkDown
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.Mutable
@@ -27,14 +28,41 @@ class CircleMemory(
     @Pipe
     interface Dependencies {
 
-        val memoryStrings: MemoryStrings
+        val strings: Strings
 
-        fun deferredChanges(): CircleMemoryDeferredChanges.Dependencies
+        fun deferredChanges(
+            strings: CircleMemoryDeferredChanges.Strings,
+        ): CircleMemoryDeferredChanges.Dependencies
 
         fun tools(
-            addUpdate: (MemoryUpdate) -> Either<MemoryUpdateError, Unit>,
+            addUpdate: (MemoryUpdate) -> Either<MarkDown, Unit>,
+            strings: CircleMemoryTools.Strings,
         ): CircleMemoryTools.Dependencies
     }
+
+    data class Strings(
+        val instruction: MarkDown = MarkDown(
+            "Your memory is your working notes: keep whatever you need to do your job and to not forget unfinished work; " +
+                    "remove anything that is no longer useful. Never lose unfinished work just to keep memory short. " +
+                    "You can update memory with memory_add, memory_replace and memory_delete tools."
+        ),
+        val prompt: (old: MemoryRecords, new: MemoryRecords) -> MarkDown = { old, new ->
+            MarkDown(
+                buildString {
+                    old.forEach { record ->
+                        appendLine("${record.key.markDown.text} ${record.value.content}")
+                    }
+                    appendLine()
+                    appendLine("New events:")
+                    new.forEach { record ->
+                        appendLine("${record.key.markDown.text} ${record.value.content}")
+                    }
+                }
+            )
+        },
+        val deferredChanges: CircleMemoryDeferredChanges.Strings = CircleMemoryDeferredChanges.Strings(),
+        val tools: CircleMemoryTools.Strings = CircleMemoryTools.Strings(),
+    )
 
     private val state: Mutable<MemoryStateOverwrite> = MemoryStateOverwrite(
         reviewed = initialState.records,
@@ -42,7 +70,9 @@ class CircleMemory(
     ).let(::Mutable)
 
     val deferredChanges = CircleMemoryDeferredChanges(
-        dependencies = dependencies.deferredChanges(),
+        dependencies = dependencies.deferredChanges(
+            strings = dependencies.strings.deferredChanges,
+        ),
         currentMemoryState = initialState,
         state = state,
         updateMemory = updateMemory,
@@ -50,17 +80,22 @@ class CircleMemory(
 
     val tools: ToolRegistry = CircleMemoryTools.create(
         dependencies = dependencies.tools(
-            addUpdate = {
+            addUpdate = { update ->
                 either {
                     state.value = state.value.copy(
                         notReviewed = state
                             .value
                             .notReviewed
-                            .applyUpdates(it)
+                            .applyUpdates(update)
                             .bind()
+                    )
+                }.mapLeft { error ->
+                    error.describe(
+                        strings = dependencies.strings.deferredChanges.errors,
                     )
                 }
             },
+            strings = dependencies.strings.tools,
         )
     )
 
@@ -74,9 +109,8 @@ class CircleMemory(
         }
         .let { (val oldRecords = first, val newRecords = second) ->
             listOf(
-                dependencies.memoryStrings.instruction,
-                dependencies.memoryStrings.prompt(oldRecords, newRecords),
+                dependencies.strings.instruction,
+                dependencies.strings.prompt(oldRecords, newRecords),
             ).joinToMarkDown()
         }
 }
-

@@ -16,13 +16,20 @@ data object MainCircle {
 
         val circleConfig: CircleConfig
 
+        val strings: Strings
+
         fun memory(): Memory.Dependencies
 
         fun circle(
             memory: Memory,
             llmConnectionConfig: LLMConnectionConfig,
+            strings: MainCircleIteration.Strings,
         ): MainCircleIteration.Dependencies
     }
+
+    data class Strings(
+        val circle: MainCircleIteration.Strings = MainCircleIteration.Strings(),
+    )
 
     suspend fun launch(
         dependencies: Dependencies,
@@ -45,6 +52,7 @@ data object MainCircle {
                 dependencies = dependencies.circle(
                     memory = memory,
                     llmConnectionConfig = llmConnectionConfig,
+                    strings = dependencies.strings.circle,
                 )
             )
         }

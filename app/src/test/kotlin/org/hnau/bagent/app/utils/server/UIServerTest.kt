@@ -18,7 +18,6 @@ import kotlinx.coroutines.withTimeout
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.processor.circle.CircleConfig
 import org.hnau.bagent.dto.user.UserId
-import org.hnau.bagent.i18n.Strings
 import org.hnau.bagent.processor.UsersProcessor
 import org.hnau.bagent.processor.UsersProcessorDependenciesImpl
 import org.hnau.bagent.ui.common.InstallationId
@@ -106,7 +105,7 @@ class UIServerTest {
                     scope = scope,
                     dependencies = UsersProcessorDependenciesImpl(
                         dbAccessor = dbAccessor,
-                        circleStrings = Strings().circle,
+                        strings = UsersProcessor.Strings(),
                         circleConfig = CircleConfig(maxIterations = 40),
                     ),
                 )

@@ -1,0 +1,7 @@
+package org.hnau.bagent.processor.circle.async
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class AsyncInfo {
+}

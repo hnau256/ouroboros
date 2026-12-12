@@ -6,8 +6,7 @@ import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.koog.withAIAgentBuilder
 import org.hnau.bagent.processor.changes.CompositeDeferredChanges
 import org.hnau.bagent.processor.changes.DeferredChanges
-import org.hnau.bagent.processor.circle.async.AsyncDescription
-import org.hnau.bagent.processor.circle.async.AsyncRegistry
+import org.hnau.bagent.processor.circle.async.AsyncProcessor
 import org.hnau.bagent.processor.circle.memory.CircleMemory
 import org.hnau.bagent.processor.circle.strategy.CircleStrategy
 import org.hnau.bagent.processor.memory.Memory
@@ -24,7 +23,7 @@ data object MainCircleIteration {
 
         val memory: Memory
 
-        val asyncRegistry: AsyncRegistry
+        val asyncProcessor: AsyncProcessor
 
         val llmConnectionConfig: LLMConnectionConfig
 
@@ -52,7 +51,6 @@ data object MainCircleIteration {
         ),
         val memoryTitle: String = "Memory records",
         val asyncTitle: String = "Active async tasks",
-        val asyncEmpty: MarkDown = MarkDown("No active async tasks."),
         val finishTitle: String = "Finish",
     )
 
@@ -88,14 +86,6 @@ data object MainCircleIteration {
             ),
         )
 
-        val activeAsyncsPrompt = dependencies
-            .asyncRegistry
-            .active
-            .value
-            .map(AsyncDescription::markDown)
-            .ifEmpty { listOf(dependencies.strings.prompt.asyncEmpty) }
-            .joinToMarkDown()
-
         val circlePrompt = listOf(
             KeyValue(
                 key = dependencies.strings.prompt.generalTitle,
@@ -107,7 +97,7 @@ data object MainCircleIteration {
             ),
             KeyValue(
                 key = dependencies.strings.prompt.asyncTitle,
-                value = activeAsyncsPrompt,
+                value = dependencies.asyncProcessor.prompt,
             ),
             KeyValue(
                 key = dependencies.strings.prompt.finishTitle,

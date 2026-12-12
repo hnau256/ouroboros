@@ -20,6 +20,15 @@ CREATE TABLE sessions (
         FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
 );
 
+CREATE TABLE asyncs (
+    user_id     TEXT NOT NULL,
+    description TEXT NOT NULL,
+    type        TEXT NOT NULL,
+    PRIMARY KEY (user_id, description),
+    CONSTRAINT asyncs_user_id_fk
+        FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
+);
+
 CREATE TABLE dialogs (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     description   TEXT NOT NULL UNIQUE,

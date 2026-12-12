@@ -27,7 +27,9 @@ class UsersProcessor private constructor(
 
         val strings: Strings
 
-        fun asyncRegistryFactory(): AsyncRegistry.Factory.Dependencies
+        fun asyncRegistryFactory(
+            userId: UserId,
+        ): AsyncRegistry.Factory.Dependencies
 
         fun user(
             settings: Settings,
@@ -67,7 +69,7 @@ class UsersProcessor private constructor(
                     dbAccessor = dependencies.dbAccessor,
                 ),
                 asyncRegistryFactory = AsyncRegistry.Factory.create(
-                    dependencies = dependencies.asyncRegistryFactory(),
+                    dependencies = dependencies.asyncRegistryFactory(userId),
                     initialAsyncs = emptyList(),
                 ),
             )
@@ -85,12 +87,14 @@ class UsersProcessor private constructor(
             val users = Settings
                 .createAll(dependencies.dbAccessor)
                 .mapValues { entry ->
+                    val userId = entry.key
+                    val settings = entry.value
                     createUserProcessor(
                         scope = scope,
                         dependencies = dependencies,
-                        settings = entry.value,
+                        settings = settings,
                         asyncRegistryFactory = AsyncRegistry.Factory.readInitialAsyncsAndCreate(
-                            dependencies = dependencies.asyncRegistryFactory(),
+                            dependencies = dependencies.asyncRegistryFactory(userId),
                         ),
                     )
                 }

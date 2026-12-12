@@ -2,12 +2,18 @@ package org.hnau.bagent.processor.circle.async
 
 import arrow.core.Either
 import arrow.core.raise.either
+import arrow.core.raise.ensure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.hnau.bagent.db.AsyncRecord
+import org.hnau.bagent.db.deleteAsync
+import org.hnau.bagent.db.insertAsync
+import org.hnau.bagent.db.readAsyncs
 import org.hnau.bagent.db.utils.DBAccessor
+import org.hnau.bagent.dto.user.UserId
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
@@ -70,6 +76,8 @@ class AsyncRegistry internal constructor(
         interface Dependencies {
 
             val dbAccessor: DBAccessor
+
+            val userId: UserId
         }
 
         companion object {
@@ -79,14 +87,27 @@ class AsyncRegistry internal constructor(
                 initialAsyncs: List<AsyncInfo>,
             ): Factory = Factory(
                 initialAsyncs = initialAsyncs,
-                addToDB = {
-                    dependencies.dbAccessor.withConnection { connection ->
-                        TODO("Add to DB")
+                addToDB = { async ->
+                    val record = AsyncRecord(
+                        description = async.description.markDown,
+                        type = async.type.let(AsyncType.stringMapper.reverse),
+                    )
+                    val inserted = dependencies.dbAccessor.withConnection { connection ->
+                        connection.insertAsync(
+                            userId = dependencies.userId,
+                            record = record,
+                        )
+                    }
+                    either {
+                        ensure(inserted) { AsyncLaunchError.AlreadyLaunched }
                     }
                 },
-                removeFromDB = {
+                removeFromDB = { description ->
                     dependencies.dbAccessor.withConnection { connection ->
-                        TODO("Remove from DB")
+                        connection.deleteAsync(
+                            userId = dependencies.userId,
+                            description = description.markDown,
+                        )
                     }
                 },
             )
@@ -97,7 +118,15 @@ class AsyncRegistry internal constructor(
                 val initialAsyncs: List<AsyncInfo> = dependencies
                     .dbAccessor
                     .withConnection { connection ->
-                        TODO("Read initial from DB")
+                        connection.readAsyncs(
+                            userId = dependencies.userId,
+                        )
+                    }
+                    .map { record ->
+                        AsyncInfo(
+                            type = record.type.let(AsyncType.stringMapper.direct),
+                            description = AsyncDescription(record.description),
+                        )
                     }
                 return create(
                     dependencies = dependencies,

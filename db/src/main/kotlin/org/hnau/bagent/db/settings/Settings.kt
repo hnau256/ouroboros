@@ -1,9 +1,11 @@
 package org.hnau.bagent.db.settings
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import org.hnau.bagent.db.readUsersWithSettings
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.dto.memory.MemoryState
@@ -34,20 +36,41 @@ class Settings private constructor(
 
         suspend fun create(
             dependencies: Dependencies,
-        ): Settings = dependencies
-            .dbAccessor
+        ): Settings = create(
+            userId = dependencies.userId,
+            dbAccessor = dependencies.dbAccessor,
+        )
+
+        suspend fun create(
+            userId: UserId,
+            dbAccessor: DBAccessor,
+        ): Settings = dbAccessor
             .withConnection { connection ->
-                connection.readUserSettingsRow(dependencies.userId)
+                connection.readUserSettingsRow(userId)
             }
             .let { valuesFromDB ->
                 create(
-                    userId = dependencies.userId,
-                    dbAccessor = dependencies.dbAccessor,
+                    userId = userId,
+                    dbAccessor = dbAccessor,
                     valuesFromDB = valuesFromDB,
                 )
             }
 
-        fun create(
+        suspend fun createAll(
+            dbAccessor: DBAccessor,
+        ): Map<UserId, Settings> = dbAccessor
+            .withConnection { connection ->
+                connection.readUsersWithSettings()
+            }
+            .associate { userWithSettings ->
+                userWithSettings.userId to create(
+                    userId = userWithSettings.userId,
+                    dbAccessor = dbAccessor,
+                    valuesFromDB = userWithSettings.settingsValues,
+                )
+            }
+
+        private fun create(
             userId: UserId,
             dbAccessor: DBAccessor,
             valuesFromDB: UserSettingsColumnValues<String?>,
@@ -93,20 +116,22 @@ class Settings private constructor(
             crossinline writeToDB: suspend (UserSettingsColumn, String) -> Unit,
         ): Setting<T> = object : Setting<T> {
 
+            private val state: MutableStateFlow<T> = valuesFromDB[column]
+                ?.let(mapper.direct)
+                .ifNull(createDefaultValue)
+                .toMutableStateFlowAsInitial()
+
             override val value: StateFlow<T>
-                field = valuesFromDB[column]
-                    ?.let(mapper.direct)
-                    .ifNull(createDefaultValue)
-                    .toMutableStateFlowAsInitial()
+                get() = state
 
             private val writeMutex = Mutex()
 
             override suspend fun <R> update(
                 block: suspend (T) -> Pair<T, R>,
             ): R = writeMutex.withLock {
-                val current = value.value
-                (val new = first, val result = second) = block(current)
+                (val new = first, val result = second) = block(state.value)
                 writeToDB(column, mapper.reverse(new))
+                state.value = new
                 result
             }
         }

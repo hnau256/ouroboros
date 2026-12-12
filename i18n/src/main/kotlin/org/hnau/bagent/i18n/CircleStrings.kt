@@ -22,7 +22,6 @@ data class PromptStrings(
 data class MemoryStrings(
     val instruction: MarkDown,
     val prompt: (old: MemoryRecords, new: MemoryRecords) -> MarkDown,
-    val allRecordsWillBeMarkedRead: MarkDown,
     val tools: MemoryToolStrings,
     val review: MemoryReviewStrings,
     val recordNotFound: (id: MemoryRecordId) -> MarkDown,
@@ -47,7 +46,7 @@ data class MemoryReviewStrings(
 data class FinishStrings(
     val instruction: MarkDown,
     val toolDescription: MarkDown,
-    val finished: MarkDown,
     val callAgain: MarkDown,
     val plainTextDoesNotEndCircle: MarkDown,
+    val mustBeCalledOnce: MarkDown,
 )

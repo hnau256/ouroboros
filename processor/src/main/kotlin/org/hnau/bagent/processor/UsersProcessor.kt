@@ -8,9 +8,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.hnau.bagent.db.insertUser
-import org.hnau.bagent.db.readUsersWithSettings
 import org.hnau.bagent.db.settings.Settings
-import org.hnau.bagent.db.settings.UserSettingsColumnValues
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.user.UserId
 import org.hnau.commons.gen.pipe.annotations.Pipe
@@ -53,8 +51,10 @@ class UsersProcessor private constructor(
             val user = createUserProcessor(
                 scope = scope,
                 dependencies = dependencies,
-                userId = userId,
-                settingsValues = UserSettingsColumnValues.create { null },
+                settings = Settings.create(
+                    userId = userId,
+                    dbAccessor = dependencies.dbAccessor,
+                ),
             )
             mutableUsers.update { users -> users + (userId to user) }
         }
@@ -67,17 +67,15 @@ class UsersProcessor private constructor(
             scope: CoroutineScope,
             dependencies: Dependencies,
         ): UsersProcessor {
-            val usersWithSettings = dependencies
-                .dbAccessor
-                .withConnection { connection -> connection.readUsersWithSettings() }
-            val users = usersWithSettings.associate { userWithSettings ->
-                userWithSettings.userId to createUserProcessor(
-                    scope = scope,
-                    dependencies = dependencies,
-                    userId = userWithSettings.userId,
-                    settingsValues = userWithSettings.settingsValues,
-                )
-            }
+            val users = Settings
+                .createAll(dependencies.dbAccessor)
+                .mapValues { entry ->
+                    createUserProcessor(
+                        scope = scope,
+                        dependencies = dependencies,
+                        settings = entry.value,
+                    )
+                }
             return UsersProcessor(
                 scope = scope,
                 dependencies = dependencies,
@@ -88,16 +86,11 @@ class UsersProcessor private constructor(
         private fun createUserProcessor(
             scope: CoroutineScope,
             dependencies: Dependencies,
-            userId: UserId,
-            settingsValues: UserSettingsColumnValues<String?>,
+            settings: Settings,
         ): UserProcessor = UserProcessor(
             scope = scope,
             dependencies = dependencies.user(
-                settings = Settings.create(
-                    userId = userId,
-                    dbAccessor = dependencies.dbAccessor,
-                    valuesFromDB = settingsValues,
-                ),
+                settings = settings,
             ),
         )
     }

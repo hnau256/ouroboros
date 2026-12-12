@@ -18,7 +18,7 @@ class RootProjector(
     private val dependencies: Dependencies,
 ) {
 
-    @Pipe
+    @Pipe(fromArguments = true)
     interface Dependencies {
 
         val localization: Localization

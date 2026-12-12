@@ -58,10 +58,11 @@ data class CircleStrategy(
 
         while (response != null) {
 
-            iteration++
             if (iteration >= maxIterations) {
                 error(dependencies.circleStrings.iterationLimitExceeded(maxIterations))
             }
+
+            iteration++
 
             response = executeIteration(
                 context = context,
@@ -82,12 +83,22 @@ data class CircleStrategy(
         (val finishCalls = first, val otherCalls = second) =
             calls.partition { it.tool == FinishTool.NAME }
 
-        val finishCall = finishCalls.singleOrNull()
-
         val otherResults = otherCalls
             .takeIf { callsToExecute -> callsToExecute.isNotEmpty() }
             ?.let { callsToExecute -> context.executeTools(callsToExecute) }
             ?: emptyList()
+
+        if (finishCalls.size > 1) {
+            return context.sendToolResults(
+                otherResults + finishCallResult(
+                    call = finishCalls.first(),
+                    output = dependencies.circleStrings.finish.mustBeCalledOnce,
+                    isSuccess = false,
+                )
+            )
+        }
+
+        val finishCall = finishCalls.singleOrNull()
 
         if (finishCall == null) {
             return otherResults.toNonEmptyListOrNull().foldNullable(
@@ -107,21 +118,31 @@ data class CircleStrategy(
             ifRight = { return null }
         )
 
-        val toolResult = ReceivedToolResult(
-            id = finishCall.id,
-            tool = finishCall.tool,
-            toolArgs = finishCall.argsJson.toKoogJSONObject(),
-            toolDescription = null,
-            output = notFinished.message.text,
-            resultKind = notFinished.isSuccess.foldBoolean(
-                ifTrue = { ToolResultKind.Success },
-                ifFalse = { ToolResultKind.Failure(null) },
-            ),
-            result = null,
+        return context.sendToolResults(
+            otherResults + finishCallResult(
+                call = finishCall,
+                output = notFinished.message,
+                isSuccess = notFinished.isSuccess,
+            )
         )
-
-        return context.sendToolResults(otherResults + toolResult)
     }
+
+    private fun finishCallResult(
+        call: MessagePart.Tool.Call,
+        output: MarkDown,
+        isSuccess: Boolean,
+    ): ReceivedToolResult = ReceivedToolResult(
+        id = call.id,
+        tool = call.tool,
+        toolArgs = call.argsJson.toKoogJSONObject(),
+        toolDescription = null,
+        output = output.text,
+        resultKind = isSuccess.foldBoolean(
+            ifTrue = { ToolResultKind.Success },
+            ifFalse = { ToolResultKind.Failure(null) },
+        ),
+        result = null,
+    )
 
     private suspend fun tryFinish(): Either<NotFinished, Unit> {
 

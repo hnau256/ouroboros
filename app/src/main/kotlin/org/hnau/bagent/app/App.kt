@@ -6,12 +6,13 @@ import org.hnau.bagent.app.utils.server.HandleUIServerDependencies
 import org.hnau.bagent.app.utils.server.handleUIServer
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.processor.circle.CircleConfig
+import org.hnau.bagent.i18n.CircleStrings
 import org.hnau.bagent.i18n.Strings
 import org.hnau.bagent.processor.UsersProcessor
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import java.io.File
 
-@Pipe
+@Pipe(fromArguments = true)
 interface AppDependencies {
 
     val dbFile: File
@@ -21,6 +22,7 @@ interface AppDependencies {
     val circleConfig: CircleConfig
 
     fun usersProcessor(
+        circleStrings: CircleStrings,
         dbAccessor: DBAccessor,
     ): UsersProcessor.Dependencies
 
@@ -45,6 +47,7 @@ suspend fun App(
         scope = scope,
         dependencies = dependencies.usersProcessor(
             dbAccessor = dbAccessor,
+            circleStrings = dependencies.strings.circle,
         ),
     )
 

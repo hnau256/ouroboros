@@ -7,12 +7,12 @@ import org.hnau.bagent.dto.user.UserId
 import java.sql.Connection
 import java.sql.PreparedStatement
 
-data class UserWithSettings(
+internal data class UserWithSettings(
     val userId: UserId,
     val settingsValues: UserSettingsColumnValues<String?>,
 )
 
-fun Connection.readUsersWithSettings(): List<UserWithSettings> = prepareStatement(
+internal fun Connection.readUsersWithSettings(): List<UserWithSettings> = prepareStatement(
     """
     SELECT ${UsersDBConstants.UserIdColumn},
            ${UserSettingsColumn.LLMConnectionConfig.columnName},

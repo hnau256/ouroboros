@@ -3,7 +3,6 @@ package org.hnau.bagent.processor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.hnau.bagent.i18n.CircleStrings
-import org.hnau.bagent.i18n.Strings
 import org.hnau.bagent.processor.circle.MainCircle
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
@@ -15,19 +14,15 @@ class UserProcessor internal constructor(
     @Pipe
     interface Dependencies {
 
-        val strings: Strings
+        val circleStrings: CircleStrings
 
-        fun mainCircle(
-            circleStrings: CircleStrings,
-        ): MainCircle.Dependencies
+        fun mainCircle(): MainCircle.Dependencies
     }
 
     init {
         scope.launch {
             MainCircle.launch(
-                dependencies = dependencies.mainCircle(
-                    circleStrings = dependencies.strings.circle,
-                ),
+                dependencies = dependencies.mainCircle(),
             )
         }
     }

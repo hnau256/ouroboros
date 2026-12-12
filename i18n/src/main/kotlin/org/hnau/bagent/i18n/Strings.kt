@@ -37,7 +37,6 @@ data class Strings(
                     }
                 )
             },
-            allRecordsWillBeMarkedRead = MarkDown("All records of this circle will be marked as read on commit."),
             tools = MemoryToolStrings(
                 addDescription = MarkDown("Add a new memory record. Returns the id of the added record."),
                 replaceDescription = MarkDown("Replace the content of an existing memory record identified by its id."),
@@ -66,10 +65,12 @@ data class Strings(
                         "If there are memory changes that have not been reviewed yet, " +
                         "returns a summary and requires a second finish call to confirm."
             ),
-            finished = MarkDown("The circle is finished."),
             callAgain = MarkDown("Call finish again to confirm, or continue working."),
             plainTextDoesNotEndCircle = MarkDown(
                 "You must call the finish tool when you are done. Plain text does not end the circle."
+            ),
+            mustBeCalledOnce = MarkDown(
+                "The finish tool must be called at most once per response."
             ),
         ),
     ),

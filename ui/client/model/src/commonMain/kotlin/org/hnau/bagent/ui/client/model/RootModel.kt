@@ -21,7 +21,7 @@ class RootModel(
     private val skeleton: Skeleton,
 ) {
 
-    @Pipe
+    @Pipe(fromArguments = true)
     interface Dependencies {
 
         val httpClient: HttpClient

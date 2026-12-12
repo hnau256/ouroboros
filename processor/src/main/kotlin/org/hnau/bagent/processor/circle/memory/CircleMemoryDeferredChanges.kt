@@ -84,10 +84,9 @@ private fun Mutable<MemoryStateOverwrite>.getNotReviewedUpdatesAndMarkThemAsRevi
         .toNonEmptyListOrNull()
         ?: return null
 
-    val newReviewed = current.reviewed + current.notReviewed
     value = MemoryStateOverwrite(
-        reviewed = newReviewed,
-        notReviewed = newReviewed,
+        reviewed = current.notReviewed,
+        notReviewed = current.notReviewed,
     )
 
     return updates

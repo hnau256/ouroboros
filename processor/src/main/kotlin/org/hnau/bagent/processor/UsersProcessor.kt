@@ -11,6 +11,7 @@ import org.hnau.bagent.db.insertUser
 import org.hnau.bagent.db.settings.Settings
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.user.UserId
+import org.hnau.bagent.processor.circle.async.AsyncRegistry
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
 class UsersProcessor private constructor(
@@ -26,9 +27,12 @@ class UsersProcessor private constructor(
 
         val strings: Strings
 
+        fun asyncRegistryFactory(): AsyncRegistry.Factory.Dependencies
+
         fun user(
             settings: Settings,
             strings: UserProcessor.Strings,
+            asyncRegistryFactory: AsyncRegistry.Factory,
         ): UserProcessor.Dependencies
     }
 
@@ -62,6 +66,10 @@ class UsersProcessor private constructor(
                     userId = userId,
                     dbAccessor = dependencies.dbAccessor,
                 ),
+                asyncRegistryFactory = AsyncRegistry.Factory.create(
+                    dependencies = dependencies.asyncRegistryFactory(),
+                    initialAsyncs = emptyList(),
+                ),
             )
             mutableUsers.update { users -> users + (userId to user) }
         }
@@ -81,6 +89,9 @@ class UsersProcessor private constructor(
                         scope = scope,
                         dependencies = dependencies,
                         settings = entry.value,
+                        asyncRegistryFactory = AsyncRegistry.Factory.readInitialAsyncsAndCreate(
+                            dependencies = dependencies.asyncRegistryFactory(),
+                        ),
                     )
                 }
             return UsersProcessor(
@@ -94,11 +105,13 @@ class UsersProcessor private constructor(
             scope: CoroutineScope,
             dependencies: Dependencies,
             settings: Settings,
+            asyncRegistryFactory: AsyncRegistry.Factory,
         ): UserProcessor = UserProcessor(
             scope = scope,
             dependencies = dependencies.user(
                 settings = settings,
                 strings = dependencies.strings.user,
+                asyncRegistryFactory = asyncRegistryFactory,
             ),
         )
     }

@@ -25,12 +25,11 @@ class UserProcessor internal constructor(
     )
 
     init {
-        scope.launch {
-            MainCircle.launch(
-                dependencies = dependencies.mainCircle(
-                    strings = dependencies.strings.mainCircle,
-                ),
-            )
-        }
+        MainCircle.launch(
+            scope = scope,
+            dependencies = dependencies.mainCircle(
+                strings = dependencies.strings.mainCircle,
+            ),
+        )
     }
 }

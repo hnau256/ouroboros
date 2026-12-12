@@ -1,9 +1,12 @@
 package org.hnau.bagent.processor.circle
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.hnau.bagent.db.settings.Settings
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
+import org.hnau.bagent.processor.circle.async.AsyncRegistry
 import org.hnau.bagent.processor.memory.Memory
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
@@ -25,36 +28,50 @@ data object MainCircle {
             llmConnectionConfig: LLMConnectionConfig,
             strings: MainCircleIteration.Strings,
         ): MainCircleIteration.Dependencies
+
+        fun asyncRegistry(): AsyncRegistry.Dependencies
     }
 
     data class Strings(
         val circle: MainCircleIteration.Strings = MainCircleIteration.Strings(),
     )
 
-    suspend fun launch(
+    fun launch(
+        scope: CoroutineScope,
         dependencies: Dependencies,
-    ): Nothing {
+    ) {
 
         val memory = Memory(
             dependencies = dependencies.memory(),
         )
 
-        while (true) {
+        val asyncRegistry = AsyncRegistry(
+            scope = scope,
+            dependencies = dependencies.asyncRegistry(),
+            onAsyncCompleted = { description, result ->
+                TODO("Add result to memory")
+            }
+        )
 
-            val llmConnectionConfig = dependencies
-                .settings
-                .llmConfig
-                .value
-                .filterNotNull()
-                .first()
+        scope.launch {
 
-            MainCircleIteration.launch(
-                dependencies = dependencies.circle(
-                    memory = memory,
-                    llmConnectionConfig = llmConnectionConfig,
-                    strings = dependencies.strings.circle,
+            while (true) {
+
+                val llmConnectionConfig = dependencies
+                    .settings
+                    .llmConfig
+                    .value
+                    .filterNotNull()
+                    .first()
+
+                MainCircleIteration.launch(
+                    dependencies = dependencies.circle(
+                        memory = memory,
+                        llmConnectionConfig = llmConnectionConfig,
+                        strings = dependencies.strings.circle,
+                    )
                 )
-            )
+            }
         }
     }
 }

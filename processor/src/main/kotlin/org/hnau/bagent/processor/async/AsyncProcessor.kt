@@ -1,19 +1,20 @@
-package org.hnau.bagent.processor.circle.async
+package org.hnau.bagent.processor.async
 
-import ai.koog.agents.core.tools.ToolRegistry
 import arrow.core.getOrElse
 import kotlinx.coroutines.CoroutineScope
+import org.hnau.bagent.db.Description
+import org.hnau.bagent.db.ToolId
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.dto.memory.MemoryRecord
 import org.hnau.bagent.dto.memory.MemoryUpdate
-import org.hnau.bagent.processor.circle.joinToMarkDown
+import org.hnau.bagent.processor.circle.async.CircleAsyncProcessor
 import org.hnau.bagent.processor.memory.Memory
 import org.hnau.commons.gen.pipe.annotations.Pipe
-import kotlin.collections.ifEmpty
 
 class AsyncProcessor(
     scope: CoroutineScope,
     private val dependencies: Dependencies,
+    private val asyncToolInfos: Map<ToolId, AsyncToolInfo<*, *>>,
 ) {
 
     @Pipe
@@ -24,12 +25,16 @@ class AsyncProcessor(
         val strings: Strings
 
         fun registry(): AsyncRegistry.Dependencies
+
+        fun circleAsyncRegistry(
+            registry: AsyncRegistry,
+        ): CircleAsyncProcessor.Dependencies
     }
 
     data class Strings(
-        val asyncCompleted: (description: AsyncDescription, result: AsyncResult) -> MarkDown = { description, result ->
+        val asyncCompleted: (id: ToolId, description: Description, result: MarkDown) -> MarkDown = { id, description, result ->
             MarkDown(
-                "Async task \"${description.markDown.text}\" completed with result:\n${result.markDown.text}"
+                "Async task \"${description.markDown.text}\" (tool: ${id.id}) completed with result:\n${result.text}"
             )
         },
         val asyncEmpty: MarkDown = MarkDown("No active async tasks."),
@@ -38,7 +43,8 @@ class AsyncProcessor(
     private val registry = AsyncRegistry(
         scope = scope,
         dependencies = dependencies.registry(),
-        onAsyncCompleted = { description, result ->
+        asyncToolInfos = asyncToolInfos,
+        onAsyncToolCompleted = { id, description, result ->
             dependencies
                 .memory
                 .update(
@@ -47,7 +53,7 @@ class AsyncProcessor(
                             content = MemoryRecord(
                                 content = dependencies
                                     .strings
-                                    .asyncCompleted(description, result)
+                                    .asyncCompleted(id, description, result)
                                     .text,
                             )
                         )
@@ -57,18 +63,13 @@ class AsyncProcessor(
                 .getOrElse { memoryError ->
                     error("Failed to add async result to memory: $memoryError")
                 }
-        }
+        },
     )
 
-    val prompt: MarkDown
-        get() = registry
-            .active
-            .value
-            .map(AsyncDescription::markDown)
-            .ifEmpty { listOf(dependencies.strings.asyncEmpty) }
-            .joinToMarkDown()
-
-    val tools: ToolRegistry = ToolRegistry {
-
-    }
+    fun createCircleProcessor(): CircleAsyncProcessor = CircleAsyncProcessor(
+        asyncToolInfos = asyncToolInfos,
+        dependencies = dependencies.circleAsyncRegistry(
+            registry = registry,
+        )
+    )
 }

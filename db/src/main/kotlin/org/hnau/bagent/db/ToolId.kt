@@ -1,0 +1,9 @@
+package org.hnau.bagent.db
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+@JvmInline
+value class ToolId(
+    val id: String,
+)

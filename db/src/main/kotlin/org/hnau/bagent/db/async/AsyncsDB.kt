@@ -1,7 +1,6 @@
-package org.hnau.bagent.db
+package org.hnau.bagent.db.async
 
 import org.hnau.bagent.db.utils.buildList
-import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.dto.user.UserId
 import java.sql.Connection
 import java.sql.PreparedStatement
@@ -10,21 +9,14 @@ internal object AsyncsDBConstants {
 
     const val AsyncsTable = "asyncs"
     const val UserIdColumn = "user_id"
-    const val DescriptionColumn = "description"
-    const val TypeColumn = "type"
+    const val LaunchInfoColumn = "launch_info"
 }
 
-data class AsyncRecord(
-    val description: MarkDown,
-    val type: String,
-)
-
-fun Connection.readAsyncs(
+fun Connection.readAsyncLaunchInfos(
     userId: UserId,
-): List<AsyncRecord> = prepareStatement(
+): List<AsyncLaunchInfo> = prepareStatement(
     """
-    SELECT ${AsyncsDBConstants.DescriptionColumn},
-           ${AsyncsDBConstants.TypeColumn}
+    SELECT ${AsyncsDBConstants.LaunchInfoColumn},
     FROM ${AsyncsDBConstants.AsyncsTable}
     WHERE ${AsyncsDBConstants.UserIdColumn} = ?
     """.trimIndent()
@@ -37,32 +29,27 @@ fun Connection.readAsyncs(
             .executeQuery()
             .use { resultSet ->
                 buildList(resultSet = resultSet) {
-                    AsyncRecord(
-                        description = getString(AsyncsDBConstants.DescriptionColumn)
-                            .let(MarkDown.stringMapper.direct),
-                        type = getString(AsyncsDBConstants.TypeColumn),
-                    )
+                    getString(AsyncsDBConstants.LaunchInfoColumn)
+                        .let(AsyncLaunchInfo.jsonMapper.direct)
                 }
             }
     }
 
-fun Connection.insertAsync(
+fun Connection.insertAsyncLaunchInfo(
     userId: UserId,
-    record: AsyncRecord,
+    asyncLaunchInfo: AsyncLaunchInfo,
 ): Boolean = prepareStatement(
     """
     INSERT OR IGNORE INTO ${AsyncsDBConstants.AsyncsTable} (
         ${AsyncsDBConstants.UserIdColumn},
-        ${AsyncsDBConstants.DescriptionColumn},
-        ${AsyncsDBConstants.TypeColumn}
+        ${AsyncsDBConstants.LaunchInfoColumn},
     )
     VALUES (?, ?, ?)
     """.trimIndent()
 )
     .apply {
         setString(1, userId.let(UserId.stringMapper.reverse))
-        setString(2, record.description.let(MarkDown.stringMapper.reverse))
-        setString(3, record.type)
+        setString(2, asyncLaunchInfo.let(AsyncLaunchInfo.jsonMapper.reverse))
     }
     .use { statement ->
         statement.executeUpdate() > 0
@@ -70,18 +57,18 @@ fun Connection.insertAsync(
 
 fun Connection.deleteAsync(
     userId: UserId,
-    description: MarkDown,
+    asyncLaunchInfo: AsyncLaunchInfo,
 ) {
     prepareStatement(
         """
         DELETE FROM ${AsyncsDBConstants.AsyncsTable}
         WHERE ${AsyncsDBConstants.UserIdColumn} = ?
-          AND ${AsyncsDBConstants.DescriptionColumn} = ?
+          AND ${AsyncsDBConstants.LaunchInfoColumn} = ?
         """.trimIndent()
     )
         .apply {
             setString(1, userId.let(UserId.stringMapper.reverse))
-            setString(2, description.let(MarkDown.stringMapper.reverse))
+            setString(2, asyncLaunchInfo.let(AsyncLaunchInfo.jsonMapper.reverse))
         }
         .use(PreparedStatement::executeUpdate)
 }

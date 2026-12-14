@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.hnau.bagent.db.settings.Settings
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
-import org.hnau.bagent.processor.circle.async.AsyncProcessor
+import org.hnau.bagent.processor.async.AsyncProcessor
 import org.hnau.bagent.processor.memory.Memory
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
@@ -55,7 +55,8 @@ data object MainCircle {
             dependencies = dependencies.asyncProcessor(
                 memory = memory,
                 strings = dependencies.strings.asyncProcessor,
-            )
+            ),
+            asyncToolInfos = TODO(),
         )
 
         scope.launch {

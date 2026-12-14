@@ -1,10 +1,10 @@
-package org.hnau.bagent.processor.circle.async
+package org.hnau.bagent.db
 
 import kotlinx.serialization.Serializable
 import org.hnau.bagent.dto.markdown.MarkDown
 
 @Serializable
 @JvmInline
-value class AsyncDescription(
+value class Description(
     val markDown: MarkDown,
 )

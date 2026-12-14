@@ -22,9 +22,8 @@ CREATE TABLE sessions (
 
 CREATE TABLE asyncs (
     user_id     TEXT NOT NULL,
-    description TEXT NOT NULL,
-    type        TEXT NOT NULL,
-    PRIMARY KEY (user_id, description),
+    launch_info TEXT NOT NULL,
+    PRIMARY KEY (user_id, launch_info),
     CONSTRAINT asyncs_user_id_fk
         FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
 );

@@ -11,7 +11,7 @@ import org.hnau.bagent.db.insertUser
 import org.hnau.bagent.db.settings.Settings
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.user.UserId
-import org.hnau.bagent.processor.circle.async.AsyncRegistry
+import org.hnau.bagent.processor.async.AsyncRegistry
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
 class UsersProcessor private constructor(

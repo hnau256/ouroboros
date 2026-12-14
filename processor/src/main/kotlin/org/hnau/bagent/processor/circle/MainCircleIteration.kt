@@ -6,7 +6,7 @@ import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.koog.withAIAgentBuilder
 import org.hnau.bagent.processor.changes.CompositeDeferredChanges
 import org.hnau.bagent.processor.changes.DeferredChanges
-import org.hnau.bagent.processor.circle.async.AsyncProcessor
+import org.hnau.bagent.processor.async.AsyncProcessor
 import org.hnau.bagent.processor.circle.memory.CircleMemory
 import org.hnau.bagent.processor.circle.strategy.CircleStrategy
 import org.hnau.bagent.processor.memory.Memory
@@ -70,11 +70,19 @@ data object MainCircleIteration {
             updateMemory = dependencies.memory::update,
         )
 
+        val circleAsyncRegistry = dependencies
+            .asyncProcessor
+            .createCircleProcessor()
+
         val deferredChanges: DeferredChanges = CompositeDeferredChanges(
             parts = listOf(
                 KeyValue(
                     key = dependencies.strings.prompt.memoryTitle,
                     value = memory.deferredChanges,
+                ),
+                KeyValue(
+                    key = dependencies.strings.prompt.asyncTitle,
+                    value = circleAsyncRegistry,
                 )
             )
         )
@@ -97,7 +105,7 @@ data object MainCircleIteration {
             ),
             KeyValue(
                 key = dependencies.strings.prompt.asyncTitle,
-                value = dependencies.asyncProcessor.prompt,
+                value = circleAsyncRegistry.prompt,
             ),
             KeyValue(
                 key = dependencies.strings.prompt.finishTitle,

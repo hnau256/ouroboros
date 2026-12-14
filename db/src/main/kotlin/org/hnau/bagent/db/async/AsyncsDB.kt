@@ -1,5 +1,6 @@
 package org.hnau.bagent.db.async
 
+import arrow.core.NonEmptyList
 import org.hnau.bagent.db.utils.buildList
 import org.hnau.bagent.dto.user.UserId
 import java.sql.Connection
@@ -16,7 +17,7 @@ fun Connection.readAsyncLaunchInfos(
     userId: UserId,
 ): List<AsyncLaunchInfo> = prepareStatement(
     """
-    SELECT ${AsyncsDBConstants.LaunchInfoColumn},
+    SELECT ${AsyncsDBConstants.LaunchInfoColumn}
     FROM ${AsyncsDBConstants.AsyncsTable}
     WHERE ${AsyncsDBConstants.UserIdColumn} = ?
     """.trimIndent()
@@ -35,25 +36,31 @@ fun Connection.readAsyncLaunchInfos(
             }
     }
 
-fun Connection.insertAsyncLaunchInfo(
+fun Connection.insertAsyncLaunchInfos(
     userId: UserId,
-    asyncLaunchInfo: AsyncLaunchInfo,
-): Boolean = prepareStatement(
-    """
-    INSERT OR IGNORE INTO ${AsyncsDBConstants.AsyncsTable} (
-        ${AsyncsDBConstants.UserIdColumn},
-        ${AsyncsDBConstants.LaunchInfoColumn},
+    asyncLaunchInfos: NonEmptyList<AsyncLaunchInfo>,
+) {
+
+    val encodedUserId = userId.let(UserId.stringMapper.reverse)
+
+    prepareStatement(
+        """
+        INSERT OR IGNORE INTO ${AsyncsDBConstants.AsyncsTable} (
+            ${AsyncsDBConstants.UserIdColumn},
+            ${AsyncsDBConstants.LaunchInfoColumn}
+        )
+        VALUES (?, ?)
+        """.trimIndent()
     )
-    VALUES (?, ?, ?)
-    """.trimIndent()
-)
-    .apply {
-        setString(1, userId.let(UserId.stringMapper.reverse))
-        setString(2, asyncLaunchInfo.let(AsyncLaunchInfo.jsonMapper.reverse))
-    }
-    .use { statement ->
-        statement.executeUpdate() > 0
-    }
+        .use { statement ->
+            asyncLaunchInfos.forEach { asyncLaunchInfo ->
+                statement.setString(1, encodedUserId)
+                statement.setString(2, asyncLaunchInfo.let(AsyncLaunchInfo.jsonMapper.reverse))
+                statement.addBatch()
+            }
+            statement.executeBatch()
+        }
+}
 
 fun Connection.deleteAsync(
     userId: UserId,

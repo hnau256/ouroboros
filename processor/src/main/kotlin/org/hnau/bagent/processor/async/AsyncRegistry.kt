@@ -14,19 +14,21 @@ import org.hnau.bagent.db.Description
 import org.hnau.bagent.db.ToolId
 import org.hnau.bagent.db.async.AsyncLaunchInfo
 import org.hnau.bagent.db.async.deleteAsync
-import org.hnau.bagent.db.async.insertAsyncLaunchInfo
+import org.hnau.bagent.db.async.insertAsyncLaunchInfos
 import org.hnau.bagent.db.async.readAsyncLaunchInfos
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.dto.user.UserId
 import org.hnau.bagent.processor.circle.tool.createTool
 import org.hnau.commons.gen.fold.annotations.Fold
+import org.hnau.commons.gen.loggable.annotations.Loggable
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.partition
 
+@Loggable
 class AsyncRegistry internal constructor(
     private val scope: CoroutineScope,
     private val dependencies: Dependencies,
@@ -61,12 +63,12 @@ class AsyncRegistry internal constructor(
                 prepareLaunch(
                     launchInfo = launchInfo,
                 ).fold(
-                    ifLeft = {
-                        TODO("Log error")
+                    ifLeft = { error ->
+                        logger.e { "Failed to restore async task ${launchInfo.id.id}: $error" }
                     },
                     ifRight = { launch ->
                         scope.launch { launch() }
-                    }
+                    },
                 )
             }
     }
@@ -75,7 +77,7 @@ class AsyncRegistry internal constructor(
     suspend fun launch(
         launchInfos: NonEmptyList<AsyncLaunchInfo>,
     ): Either<NonEmptyList<LaunchAndRemoveError>, Unit> = either {
-        (val errors = first, val launches = second) = launchInfos
+        (val errors = first, val preparedLaunches = second) = launchInfos
             .map(::prepareLaunch)
             .partition()
 
@@ -83,12 +85,11 @@ class AsyncRegistry internal constructor(
             .toNonEmptyListOrNull()
             ?.let(::raise)
 
-        //TODO single multirecord insert to DB
-        launchInfos.forEach { launchInfo ->
-            dependencies.factory.addToDB(launchInfo)
-        }
+        dependencies.factory.addToDB(launchInfos)
 
-        launches.forEach { launch ->
+        launches.update { current -> current + launchInfos }
+
+        preparedLaunches.forEach { launch ->
             scope.launch { launch() }
         }
     }
@@ -96,9 +97,12 @@ class AsyncRegistry internal constructor(
     @Fold
     sealed interface LaunchAndRemoveError {
 
-        data object ToolNotFound : LaunchAndRemoveError
+        data class ToolNotFound(
+            val id: ToolId,
+        ) : LaunchAndRemoveError
 
         data class UnableParseArgument(
+            val id: ToolId,
             val error: Throwable,
         ) : LaunchAndRemoveError
     }
@@ -110,7 +114,7 @@ class AsyncRegistry internal constructor(
         val asyncToolInfo = asyncToolInfos
             .firstOrNull { (val key) -> key == launchInfo.id }
             ?.value
-            ?: raise(LaunchAndRemoveError.ToolNotFound)
+            ?: raise(LaunchAndRemoveError.ToolNotFound(launchInfo.id))
 
         val executor = prepareAsyncTool(
             launchInfo = launchInfo,
@@ -144,6 +148,7 @@ class AsyncRegistry internal constructor(
         } catch (error: Throwable) {
             raise(
                 LaunchAndRemoveError.UnableParseArgument(
+                    id = launchInfo.id,
                     error = error,
                 )
             )
@@ -156,7 +161,7 @@ class AsyncRegistry internal constructor(
 
     data class Factory(
         val initialLaunches: List<AsyncLaunchInfo>,
-        val addToDB: suspend (AsyncLaunchInfo) -> Boolean,
+        val addToDB: suspend (NonEmptyList<AsyncLaunchInfo>) -> Unit,
         val removeFromDB: suspend (AsyncLaunchInfo) -> Unit,
     ) {
 
@@ -175,14 +180,13 @@ class AsyncRegistry internal constructor(
                 initialAsyncs: List<AsyncLaunchInfo>,
             ): Factory = Factory(
                 initialLaunches = initialAsyncs,
-                addToDB = { async ->
-                    val inserted = dependencies.dbAccessor.withConnection { connection ->
-                        connection.insertAsyncLaunchInfo(
+                addToDB = { asyncs ->
+                    dependencies.dbAccessor.withConnection { connection ->
+                        connection.insertAsyncLaunchInfos(
                             userId = dependencies.userId,
-                            asyncLaunchInfo = async,
+                            asyncLaunchInfos = asyncs,
                         )
                     }
-                    inserted
                 },
                 removeFromDB = { asyncLaunchInfo ->
                     dependencies.dbAccessor.withConnection { connection ->

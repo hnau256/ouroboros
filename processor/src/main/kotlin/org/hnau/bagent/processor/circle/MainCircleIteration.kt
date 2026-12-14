@@ -126,7 +126,7 @@ data object MainCircleIteration {
                 val result = mutableMapOf<ToolId, ToolInfo<*, *>>()
                 list.forEach { (val id = key, val info = value) ->
                     if (result.contains(id)) {
-                        error(TODO("Duplacated tool id"))
+                        error("Duplicated tool id: ${id.id}")
                     }
                     result[id] = info
                 }

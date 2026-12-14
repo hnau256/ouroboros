@@ -21,8 +21,13 @@ data object AlarmTool {
     }
 
     data class Strings(
-        val description: (ISO8601Description) -> String = TODO(""),
-        val result: (Instant) -> MarkDown = { TODO() },
+        val description: (ISO8601Description) -> String = { iso8601Description ->
+            "Set an alarm that fires at the given time and returns after it. " +
+                    "The time is ${iso8601Description.description.text}."
+        },
+        val result: (Instant) -> MarkDown = { instant ->
+            MarkDown("Alarm fired at $instant.")
+        },
     )
 
     fun create(

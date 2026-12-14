@@ -29,6 +29,7 @@ class AsyncProcessor(
 
         fun circleAsyncRegistry(
             registry: AsyncRegistry,
+            strings: CircleAsyncProcessor.Strings,
         ): CircleAsyncProcessor.Dependencies
     }
 
@@ -38,7 +39,7 @@ class AsyncProcessor(
                 "Async task \"${description.markDown.text}\" (tool: ${id.id}) completed with result:\n${result.text}"
             )
         },
-        val asyncEmpty: MarkDown = MarkDown("No active async tasks."),
+        val circleAsyncProcessor: CircleAsyncProcessor.Strings = CircleAsyncProcessor.Strings(),
     )
 
     private val registry = AsyncRegistry(
@@ -71,6 +72,7 @@ class AsyncProcessor(
         asyncToolInfos = asyncToolInfos,
         dependencies = dependencies.circleAsyncRegistry(
             registry = registry,
+            strings = dependencies.strings.circleAsyncProcessor,
         )
     )
 }

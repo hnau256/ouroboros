@@ -2,10 +2,12 @@ package org.hnau.bagent.processor.circle.async
 
 import ai.koog.serialization.typeToken
 import arrow.core.Either
+import arrow.core.NonEmptyList
 import arrow.core.raise.either
 import arrow.core.toNonEmptyListOrNull
 import kotlinx.serialization.json.Json
 import org.hnau.bagent.db.Described
+import org.hnau.bagent.db.Description
 import org.hnau.bagent.db.ToolId
 import org.hnau.bagent.db.async.AsyncLaunchInfo
 import org.hnau.bagent.dto.markdown.MarkDown
@@ -25,7 +27,53 @@ class CircleAsyncProcessor(
     interface Dependencies {
 
         val asyncRegistry: AsyncRegistry
+
+        val strings: Strings
     }
+
+    data class Strings(
+        val prompt: (active: List<Description>) -> MarkDown = { active ->
+            if (active.isEmpty()) {
+                MarkDown("No active async tasks.")
+            } else {
+                MarkDown(
+                    "Async tasks that are already running. " +
+                            "Their results will arrive later as new events; do not start them again.\n" +
+                            active.joinToString("\n") { description ->
+                                "- ${description.markDown.text}"
+                            }
+                )
+            }
+        },
+        val scheduled: (launches: NonEmptyList<AsyncLaunchInfo>) -> MarkDown = { launches ->
+            MarkDown(
+                "The following async tasks will be launched after the circle finishes:\n" +
+                        launches.joinToString("\n") { launchInfo ->
+                            "- ${launchInfo.description.markDown.text}"
+                        }
+            )
+        },
+        val toolNotFound: (id: ToolId) -> MarkDown = { id ->
+            MarkDown("Tool \"${id.id}\" is not available, so the async task cannot be launched.")
+        },
+        val unableParseArgument: (id: ToolId, error: Throwable) -> MarkDown = { id, error ->
+            MarkDown(
+                "Arguments of tool \"${id.id}\" cannot be parsed, so the async task cannot be launched: " +
+                        "${error.message}"
+            )
+        },
+        val launchErrors: (errors: NonEmptyList<MarkDown>) -> MarkDown = { errors ->
+            MarkDown(
+                "Some async tasks could not be launched:\n" +
+                        errors.joinToString("\n") { error ->
+                            "- ${error.text}"
+                        }
+            )
+        },
+        val toolDescriptionSuffix: String = " Tool will return immediately. " +
+                "Real execution will be launched after circle.",
+        val scheduledResponse: String = "Tool scheduled after circle",
+    )
 
     private data class State(
         val reviewed: List<AsyncLaunchInfo>,
@@ -66,14 +114,12 @@ class CircleAsyncProcessor(
         .asyncRegistry
         .active
         .value
-        .let { activeAsyncs ->
-            TODO("Description from $activeAsyncs")
-        }
+        .let(dependencies.strings.prompt)
 
     private fun <I, O> AsyncToolInfo<I, O>.toAsyncScheduler(
         id: ToolId,
     ): ToolInfo<Described<I>, String> = ToolInfo(
-        description = tool.description + "\n\n Tool will return immediately. Real execution will be launched after circle",
+        description = tool.description + dependencies.strings.toolDescriptionSuffix,
         inType = tool.inType,
         outType = typeToken<String>(),
     ) { describedArgument ->
@@ -89,7 +135,7 @@ class CircleAsyncProcessor(
                 )
             ) to Unit
         }
-        "Tool scheduled after circle"
+        dependencies.strings.scheduledResponse
     }
 
     override fun getNotReviewedUpdatesAndMarkThemAsReviewed(): MarkDown? = updateState { current ->
@@ -105,7 +151,7 @@ class CircleAsyncProcessor(
                 reviewed = current.reviewed + nonEmptyNotReviewed,
                 notReviewed = emptyList(),
             ),
-            second = TODO("description from $nonEmptyNotReviewed"),
+            second = dependencies.strings.scheduled(nonEmptyNotReviewed),
         )
     }
 
@@ -114,12 +160,18 @@ class CircleAsyncProcessor(
             .toNonEmptyListOrNull()
             ?: return@either
 
+        val strings = dependencies.strings
+
         dependencies
             .asyncRegistry
             .launch(nonEmptyLaunches)
             .mapLeft { errors ->
                 raise(
-                    TODO("Describe $errors")
+                    strings.launchErrors(
+                        errors.map { error ->
+                            error.describe(strings = strings)
+                        }
+                    )
                 )
             }
     }

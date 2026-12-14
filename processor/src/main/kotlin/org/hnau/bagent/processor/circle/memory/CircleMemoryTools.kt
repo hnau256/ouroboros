@@ -104,16 +104,23 @@ data object AddTool {
         val success: MarkDown = MarkDown("Memory record added."),
     )
 
+    @Serializable
+    data class Argument(
+        val content: String,
+    )
+
     val id: ToolId = ToolId("memory_add")
 
     fun create(
         dependencies: Dependencies,
-    ): ToolInfo<MemoryRecord, String> = ToolInfo.create(
+    ): ToolInfo<Argument, String> = ToolInfo.create(
         description = dependencies.strings.description,
-    ) { record ->
+    ) { argument ->
         dependencies.addUpdateOrFail(
             MemoryUpdate.Add(
-                content = record
+                content = MemoryRecord(
+                    content = argument.content,
+                ),
             )
         )
         dependencies.strings.success.text
@@ -136,8 +143,8 @@ data object ReplaceTool {
     )
 
     @Serializable
-    data class Args(
-        val id: MemoryRecordId,
+    data class Argument(
+        val id: Int,
         val replaceFrom: String,
         val replaceTo: String,
     )
@@ -146,14 +153,14 @@ data object ReplaceTool {
 
     fun create(
         dependencies: Dependencies,
-    ): ToolInfo<Args, String> = ToolInfo.create(
+    ): ToolInfo<Argument, String> = ToolInfo.create(
         description = dependencies.strings.description,
-    ) { args ->
+    ) { argument ->
         dependencies.addUpdateOrFail(
             MemoryUpdate.Replace(
-                id = args.id,
-                replaceFrom = args.replaceFrom,
-                replaceTo = args.replaceTo,
+                id = MemoryRecordId(argument.id),
+                replaceFrom = argument.replaceFrom,
+                replaceTo = argument.replaceTo,
             )
         )
         dependencies.strings.success.text
@@ -175,16 +182,21 @@ data object DeleteTool {
         val success: MarkDown = MarkDown("Memory record deleted."),
     )
 
-     val id: ToolId = ToolId("memory_delete")
+    @Serializable
+    data class Argument(
+        val id: Int,
+    )
+
+    val id: ToolId = ToolId("memory_delete")
 
     fun create(
         dependencies: Dependencies,
-    ): ToolInfo<MemoryRecordId, String> = ToolInfo.create(
+    ): ToolInfo<Argument, String> = ToolInfo.create(
         description = dependencies.strings.description,
-    ) { id ->
+    ) { argument ->
         dependencies.addUpdateOrFail(
             MemoryUpdate.Delete(
-                id = id
+                id = MemoryRecordId(argument.id),
             )
         )
         dependencies.strings.success.text

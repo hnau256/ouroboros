@@ -17,7 +17,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.processor.circle.CircleConfig
-import org.hnau.bagent.processor.circle.tool.ISO8601Description
 import org.hnau.bagent.dto.user.UserId
 import org.hnau.bagent.processor.UsersProcessor
 import org.hnau.bagent.processor.UsersProcessorDependenciesImpl
@@ -108,7 +107,6 @@ class UIServerTest {
                         dbAccessor = dbAccessor,
                         strings = UsersProcessor.Strings(),
                         circleConfig = CircleConfig(maxIterations = 40),
-                        iso8601Description = ISO8601Description.default,
                     ),
                 )
                 dbAccessor.addPasswordCredentials(

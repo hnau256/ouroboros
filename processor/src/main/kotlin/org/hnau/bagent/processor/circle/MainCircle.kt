@@ -6,13 +6,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.hnau.bagent.db.settings.Settings
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
+import org.hnau.bagent.dto.memory.MemoryRecord
+import org.hnau.bagent.dto.memory.MemoryUpdate
 import org.hnau.bagent.processor.async.AsyncProcessor
 import org.hnau.bagent.processor.circle.tool.AlarmTool
 import org.hnau.bagent.processor.memory.Memory
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 
- class MainCircle(
+class MainCircle(
     scope: CoroutineScope,
     dependencies: Dependencies,
 ) {
@@ -51,11 +53,24 @@ import org.hnau.commons.kotlin.KeyValue
         val alarmToolStrings: AlarmTool.Strings = AlarmTool.Strings(),
     )
 
-    init {
+    private val memory = Memory(
+        dependencies = dependencies.memory(),
+    )
 
-        val memory = Memory(
-            dependencies = dependencies.memory(),
+    suspend fun addRecordToMemory(
+        record: MemoryRecord,
+    ) {
+        memory.update(
+            updates = listOf(
+                MemoryUpdate.Add(
+                    record,
+                )
+            ),
+            readUpTo = null,
         )
+    }
+
+    init {
 
         val asyncProcessor = AsyncProcessor(
             scope = scope,

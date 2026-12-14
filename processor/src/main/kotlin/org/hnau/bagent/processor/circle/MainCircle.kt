@@ -37,12 +37,15 @@ data object MainCircle {
             strings: AsyncProcessor.Strings,
         ): AsyncProcessor.Dependencies
 
-        fun alarmTool(): AlarmTool.Dependencies
+        fun alarmTool(
+            strings: AlarmTool.Strings,
+        ): AlarmTool.Dependencies
     }
 
     data class Strings(
         val circle: MainCircleIteration.Strings = MainCircleIteration.Strings(),
         val asyncProcessor: AsyncProcessor.Strings = AsyncProcessor.Strings(),
+        val alarmToolStrings: AlarmTool.Strings = AlarmTool.Strings(),
     )
 
     fun launch(
@@ -64,7 +67,9 @@ data object MainCircle {
                 KeyValue(
                     key = AlarmTool.id,
                     value = AlarmTool.createAsync(
-                        dependencies = dependencies.alarmTool(),
+                        dependencies = dependencies.alarmTool(
+                            strings = dependencies.strings.alarmToolStrings,
+                        ),
                     ),
                 )
             ),

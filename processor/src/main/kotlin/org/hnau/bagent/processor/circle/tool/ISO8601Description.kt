@@ -4,5 +4,10 @@ import org.hnau.bagent.dto.markdown.MarkDown
 
 @JvmInline
 value class ISO8601Description(
-    val ISO8601Dd: MarkDown,
-)
+    val description: MarkDown,
+) {
+    companion object {
+
+        val default = ISO8601Description(TODO())
+    }
+}

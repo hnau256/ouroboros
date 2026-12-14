@@ -7,6 +7,7 @@ import org.hnau.bagent.app.utils.server.handleUIServer
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.processor.circle.CircleConfig
 import org.hnau.bagent.processor.UsersProcessor
+import org.hnau.bagent.processor.circle.tool.ISO8601Description
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import java.io.File
 
@@ -24,6 +25,7 @@ data object App {
         fun usersProcessor(
             strings: UsersProcessor.Strings,
             dbAccessor: DBAccessor,
+            isO8601Description: ISO8601Description,
         ): UsersProcessor.Dependencies
 
         fun handleServer(
@@ -35,6 +37,7 @@ data object App {
     }
 
     data class Strings(
+        val isO8601Description: ISO8601Description = ISO8601Description.default,
         val usersProcessor: UsersProcessor.Strings = UsersProcessor.Strings(),
     )
 
@@ -52,6 +55,7 @@ data object App {
             dependencies = dependencies.usersProcessor(
                 dbAccessor = dbAccessor,
                 strings = dependencies.strings.usersProcessor,
+                isO8601Description = dependencies.strings.isO8601Description,
             ),
         )
 

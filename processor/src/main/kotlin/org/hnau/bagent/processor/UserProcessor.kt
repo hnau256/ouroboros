@@ -23,12 +23,10 @@ class UserProcessor internal constructor(
         val mainCircle: MainCircle.Strings = MainCircle.Strings(),
     )
 
-    init {
-        MainCircle.launch(
-            scope = scope,
-            dependencies = dependencies.mainCircle(
-                strings = dependencies.strings.mainCircle,
-            ),
-        )
-    }
+    val mainCircle = MainCircle(
+        scope = scope,
+        dependencies = dependencies.mainCircle(
+            strings = dependencies.strings.mainCircle,
+        ),
+    )
 }

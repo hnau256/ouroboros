@@ -12,7 +12,10 @@ import org.hnau.bagent.processor.memory.Memory
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 
-data object MainCircle {
+ class MainCircle(
+    scope: CoroutineScope,
+    dependencies: Dependencies,
+) {
 
     @Pipe
     interface Dependencies {
@@ -48,10 +51,7 @@ data object MainCircle {
         val alarmToolStrings: AlarmTool.Strings = AlarmTool.Strings(),
     )
 
-    fun launch(
-        scope: CoroutineScope,
-        dependencies: Dependencies,
-    ) {
+    init {
 
         val memory = Memory(
             dependencies = dependencies.memory(),

@@ -8,4 +8,5 @@ internal enum class UserSettingsColumn(
 ) {
     LLMConnectionConfig("llm_connection_config"),
     Memory("memory"),
+    LastReadMessageTimestamp("last_read_message_timestamp"),
 }

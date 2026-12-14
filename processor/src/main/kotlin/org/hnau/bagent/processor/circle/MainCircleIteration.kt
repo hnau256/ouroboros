@@ -30,6 +30,8 @@ data object MainCircleIteration {
 
         val llmConnectionConfig: LLMConnectionConfig
 
+        val mailbox: Mailbox
+
         fun circleMemory(
             strings: CircleMemory.Strings,
         ): CircleMemory.Dependencies
@@ -120,6 +122,7 @@ data object MainCircleIteration {
             memory.tools,
             circleStrategy.tools,
             circleAsyncRegistry.tools,
+            dependencies.mailbox.tools,
         )
             .flatten()
             .let { list ->

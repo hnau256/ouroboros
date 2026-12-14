@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import org.hnau.bagent.db.DatabaseMappers
 import org.hnau.bagent.db.readUsersWithSettings
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
@@ -18,10 +19,12 @@ import org.hnau.commons.kotlin.mapper.nullable
 import org.hnau.commons.kotlin.mapper.plus
 import org.hnau.commons.kotlin.mapper.takeIf
 import org.hnau.commons.kotlin.mapper.toMapper
+import kotlin.time.Instant
 
 class Settings private constructor(
     val llmConfig: Setting<LLMConnectionConfig?>,
     val memory: Setting<MemoryState>,
+    val lastReadMessageTimestamp: Setting<Instant?>,
 ) {
 
     companion object {
@@ -102,6 +105,21 @@ class Settings private constructor(
                     valuesFromDB = valuesFromDB,
                     mapper = Json.toMapper(MemoryState.serializer()),
                     createDefaultValue = { MemoryState.Empty },
+                    writeToDB = writeToDB,
+                ),
+                lastReadMessageTimestamp = createSetting(
+                    column = UserSettingsColumn.LastReadMessageTimestamp,
+                    valuesFromDB = valuesFromDB,
+                    mapper = Mapper.takeIf(
+                        predicate = String::isNotEmpty,
+                        restore = { "" },
+                    ) + Mapper.nullable(
+                        Mapper<String, Long>(
+                            direct = String::toLong,
+                            reverse = { long -> long.toString() },
+                        ) + DatabaseMappers.instant,
+                    ),
+                    createDefaultValue = { null },
                     writeToDB = writeToDB,
                 ),
             )

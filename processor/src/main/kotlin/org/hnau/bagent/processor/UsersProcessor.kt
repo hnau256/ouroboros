@@ -12,6 +12,7 @@ import org.hnau.bagent.db.settings.Settings
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.user.UserId
 import org.hnau.bagent.processor.async.AsyncRegistry
+import org.hnau.bagent.processor.circle.Mailbox
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
 class UsersProcessor private constructor(
@@ -31,10 +32,15 @@ class UsersProcessor private constructor(
             userId: UserId,
         ): AsyncRegistry.Factory.Dependencies
 
+        fun mailboxFactory(
+            userId: UserId,
+        ): Mailbox.Factory.Dependencies
+
         fun user(
             settings: Settings,
             strings: UserProcessor.Strings,
             asyncRegistryFactory: AsyncRegistry.Factory,
+            mailboxFactory: Mailbox.Factory,
         ): UserProcessor.Dependencies
     }
 
@@ -72,6 +78,10 @@ class UsersProcessor private constructor(
                     dependencies = dependencies.asyncRegistryFactory(userId),
                     initialAsyncs = emptyList(),
                 ),
+                mailboxFactory = Mailbox.Factory.create(
+                    dependencies = dependencies.mailboxFactory(userId),
+                    initialMessages = emptyList(),
+                ),
             )
             mutableUsers.update { users -> users + (userId to user) }
         }
@@ -96,6 +106,9 @@ class UsersProcessor private constructor(
                         asyncRegistryFactory = AsyncRegistry.Factory.readInitialAsyncsAndCreate(
                             dependencies = dependencies.asyncRegistryFactory(userId),
                         ),
+                        mailboxFactory = Mailbox.Factory.readInitialMessagesAndCreate(
+                            dependencies = dependencies.mailboxFactory(userId),
+                        ),
                     )
                 }
             return UsersProcessor(
@@ -110,12 +123,14 @@ class UsersProcessor private constructor(
             dependencies: Dependencies,
             settings: Settings,
             asyncRegistryFactory: AsyncRegistry.Factory,
+            mailboxFactory: Mailbox.Factory,
         ): UserProcessor = UserProcessor(
             scope = scope,
             dependencies = dependencies.user(
                 settings = settings,
                 strings = dependencies.strings.user,
                 asyncRegistryFactory = asyncRegistryFactory,
+                mailboxFactory = mailboxFactory,
             ),
         )
     }

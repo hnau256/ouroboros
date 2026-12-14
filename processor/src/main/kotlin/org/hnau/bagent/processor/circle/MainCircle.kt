@@ -28,9 +28,12 @@ class MainCircle(
 
         val strings: Strings
 
+        val mailbox: Mailbox
+
         fun memory(): Memory.Dependencies
 
         fun circle(
+            mailbox: Mailbox,
             memory: Memory,
             asyncProcessor: AsyncProcessor,
             llmConnectionConfig: LLMConnectionConfig,
@@ -103,6 +106,7 @@ class MainCircle(
 
                 MainCircleIteration.launch(
                     dependencies = dependencies.circle(
+                        mailbox = dependencies.mailbox,
                         memory = memory,
                         asyncProcessor = asyncProcessor,
                         llmConnectionConfig = llmConnectionConfig,

@@ -16,7 +16,8 @@ internal fun Connection.readUsersWithSettings(): List<UserWithSettings> = prepar
     """
     SELECT ${UsersDBConstants.UserIdColumn},
            ${UserSettingsColumn.LLMConnectionConfig.columnName},
-           ${UserSettingsColumn.Memory.columnName}
+           ${UserSettingsColumn.Memory.columnName},
+           ${UserSettingsColumn.LastReadMessageTimestamp.columnName}
     FROM ${UsersDBConstants.UsersTable}
     """.trimIndent()
 )

@@ -37,7 +37,7 @@ class UserProcessor internal constructor(
         val mainCircle: MainCircle.Strings = MainCircle.Strings(),
     )
 
-    private val mailbox = Mailbox(
+    val mailbox = Mailbox(
         dependencies = dependencies.mailbox(
             settings = dependencies.settings,
             strings = dependencies.strings.mailbox,

@@ -24,7 +24,6 @@ import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.loggable.annotations.Loggable
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
-import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.partition
 
@@ -49,11 +48,7 @@ class AsyncRegistry internal constructor(
     private val launches: MutableStateFlow<List<AsyncLaunchInfo>> =
         dependencies.factory.initialLaunches.toMutableStateFlowAsInitial()
 
-    val active: StateFlow<List<Description>> = launches.mapState(
-        scope = scope,
-    ) { asyncs ->
-        asyncs.map(AsyncLaunchInfo::description)
-    }
+    val active: StateFlow<List<AsyncLaunchInfo>> = launches
 
     init {
         dependencies

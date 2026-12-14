@@ -1,12 +1,13 @@
 package org.hnau.bagent.processor.circle.async
 
+import ai.koog.serialization.KSerializerTypeToken
+import ai.koog.serialization.annotations.InternalKoogSerializationApi
 import ai.koog.serialization.typeToken
 import arrow.core.Either
 import arrow.core.NonEmptyList
 import arrow.core.raise.either
 import arrow.core.toNonEmptyListOrNull
 import kotlinx.serialization.json.Json
-import org.hnau.bagent.db.Described
 import org.hnau.bagent.db.Description
 import org.hnau.bagent.db.ToolId
 import org.hnau.bagent.db.async.AsyncLaunchInfo
@@ -18,6 +19,7 @@ import org.hnau.bagent.processor.circle.tool.ToolInfo
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 
+@OptIn(InternalKoogSerializationApi::class)
 class CircleAsyncProcessor(
     asyncToolInfos: List<KeyValue<ToolId, AsyncToolInfo<*, *>>>,
     private val dependencies: Dependencies,
@@ -32,15 +34,16 @@ class CircleAsyncProcessor(
     }
 
     data class Strings(
-        val prompt: (active: List<Description>) -> MarkDown = { active ->
+        val prompt: (active: List<AsyncLaunchInfo>) -> MarkDown = { active ->
             if (active.isEmpty()) {
                 MarkDown("No active async tasks.")
             } else {
                 MarkDown(
                     "Async tasks that are already running. " +
                             "Their results will arrive later as new events; do not start them again.\n" +
-                            active.joinToString("\n") { description ->
-                                "- ${description.markDown.text}"
+                            active.joinToString("\n") { launchInfo ->
+                                "- ${launchInfo.description.markDown.text} " +
+                                        "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.serializedArgument})"
                             }
                 )
             }
@@ -120,18 +123,20 @@ class CircleAsyncProcessor(
         id: ToolId,
     ): ToolInfo<Described<I>, String> = ToolInfo(
         description = tool.description + dependencies.strings.toolDescriptionSuffix,
-        inType = tool.inType,
+        inType = KSerializerTypeToken(Described.serializer(argumentSerializer)),
         outType = typeToken<String>(),
-    ) { describedArgument ->
+    ) { argument ->
         updateState { current ->
             current.copy(
-                notReviewed = state.notReviewed + AsyncLaunchInfo(
+                notReviewed = current.notReviewed + AsyncLaunchInfo(
                     id = id,
                     serializedArgument = Json.encodeToJsonElement(
                         serializer = argumentSerializer,
-                        value = describedArgument.value,
+                        value = argument.value,
                     ),
-                    description = describedArgument.description,
+                    description = Description(
+                        MarkDown(argument.description),
+                    ),
                 )
             ) to Unit
         }

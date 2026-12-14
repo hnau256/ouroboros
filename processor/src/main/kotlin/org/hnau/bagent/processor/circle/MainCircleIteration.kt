@@ -15,6 +15,8 @@ import org.hnau.bagent.processor.circle.tool.createTool
 import org.hnau.bagent.processor.memory.Memory
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 data object MainCircleIteration {
@@ -51,11 +53,21 @@ data object MainCircleIteration {
     data class PromptStrings(
         val generalTitle: String = "General",
         val general: MarkDown = MarkDown(
-            "You are BAgent, a personal assistant. " +
-                    "Process the new events."
+            "You are BAgent, a personal assistant. Process the new events. " +
+                    "The user sees only messages sent with send_message_to_user; " +
+                    "plain assistant text is internal and invisible to the user."
         ),
+        val nowTitle: String = "Now",
+        val now: (Instant) -> MarkDown = { instant ->
+            MarkDown(
+                "Current time: $instant (UTC). " +
+                        "Use it as the reference for alarms and deadlines. " +
+                        "All timestamps are ISO 8601 with timezone."
+            )
+        },
         val memoryTitle: String = "Memory records",
         val asyncTitle: String = "Active async tasks",
+        val scheduledAsyncTitle: String = "Scheduled async tasks",
         val finishTitle: String = "Finish",
     )
 
@@ -86,7 +98,7 @@ data object MainCircleIteration {
                     value = memory.deferredChanges,
                 ),
                 KeyValue(
-                    key = dependencies.strings.prompt.asyncTitle,
+                    key = dependencies.strings.prompt.scheduledAsyncTitle,
                     value = circleAsyncRegistry,
                 )
             )
@@ -103,6 +115,12 @@ data object MainCircleIteration {
             KeyValue(
                 key = dependencies.strings.prompt.generalTitle,
                 value = dependencies.strings.prompt.general,
+            ),
+            KeyValue(
+                key = dependencies.strings.prompt.nowTitle,
+                value = dependencies.strings.prompt.now(
+                    Clock.System.now(),
+                ),
             ),
             KeyValue(
                 key = dependencies.strings.prompt.memoryTitle,

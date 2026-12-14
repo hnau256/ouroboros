@@ -24,7 +24,8 @@ data object AlarmTool {
     }
 
     data class Strings(
-        val description: String = "Set an alarm that fires at the given time and returns after it.",
+        val description: String = "Set an alarm for the given time. " +
+                "When it fires, the result is delivered as a new event.",
         val result: (Instant) -> MarkDown = { instant ->
             MarkDown("Alarm fired at $instant.")
         },

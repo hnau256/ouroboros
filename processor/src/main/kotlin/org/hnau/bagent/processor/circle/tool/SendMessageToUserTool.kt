@@ -27,7 +27,8 @@ data object SendMessageToUserTool {
 
     data class Strings(
         val description: String = "Send a message to the user. " +
-                "Use it to report results, ask questions and share progress.",
+                "Use it to report results, ask questions and share progress. " +
+                "Returns nothing.",
     )
 
     fun create(

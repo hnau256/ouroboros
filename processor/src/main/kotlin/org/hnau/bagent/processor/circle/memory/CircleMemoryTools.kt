@@ -1,5 +1,6 @@
 package org.hnau.bagent.processor.circle.memory
 
+import ai.koog.agents.core.tools.annotations.LLMDescription
 import arrow.core.Either
 import arrow.core.getOrElse
 import kotlinx.serialization.Serializable
@@ -8,6 +9,7 @@ import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.dto.memory.MemoryRecord
 import org.hnau.bagent.dto.memory.MemoryRecordId
 import org.hnau.bagent.dto.memory.MemoryUpdate
+import org.hnau.bagent.dto.memory.markDown
 import org.hnau.bagent.processor.circle.tool.ToolInfo
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
@@ -19,12 +21,15 @@ data object CircleMemoryTools {
 
         val addUpdate: (MemoryUpdate) -> Either<MarkDown, Unit>
 
+        val nextRecordId: () -> MemoryRecordId
+
         val strings: Strings
 
         @Pipe
         interface WithAddUpdateOrFail {
 
             fun add(
+                nextRecordId: () -> MemoryRecordId,
                 strings: AddTool.Strings,
             ): AddTool.Dependencies
 
@@ -57,7 +62,7 @@ data object CircleMemoryTools {
                 dependencies.addUpdate(update).getOrElse { message ->
                     error(message.text)
                 }
-            }
+            },
         )
 
         return listOf(
@@ -65,6 +70,7 @@ data object CircleMemoryTools {
                 key = AddTool.id,
                 value = AddTool.create(
                     dependencies = withApplyUpdateOrFailDependencies.add(
+                        nextRecordId = dependencies.nextRecordId,
                         strings = dependencies.strings.add,
                     )
                 )
@@ -96,16 +102,21 @@ data object AddTool {
 
         val addUpdateOrFail: (MemoryUpdate) -> Unit
 
+        val nextRecordId: () -> MemoryRecordId
+
         val strings: Strings
     }
 
     data class Strings(
         val description: String = "Add a new memory record. Returns the id of the added record.",
-        val success: MarkDown = MarkDown("Memory record added."),
+        val added: (MemoryRecordId) -> MarkDown = { id ->
+            MarkDown("Memory record added with id ${id.markDown.text}.")
+        },
     )
 
     @Serializable
     data class Argument(
+        @LLMDescription("The text content of the new memory record.")
         val content: String,
     )
 
@@ -116,6 +127,7 @@ data object AddTool {
     ): ToolInfo<Argument, String> = ToolInfo.create(
         description = dependencies.strings.description,
     ) { argument ->
+        val addedRecordId = dependencies.nextRecordId()
         dependencies.addUpdateOrFail(
             MemoryUpdate.Add(
                 content = MemoryRecord(
@@ -123,7 +135,7 @@ data object AddTool {
                 ),
             )
         )
-        dependencies.strings.success.text
+        dependencies.strings.added(addedRecordId).text
     }
 }
 
@@ -138,14 +150,21 @@ data object ReplaceTool {
     }
 
     data class Strings(
-        val description: String = "Replace the content of an existing memory record identified by its id.",
+        val description: String = "Replace the first occurrence of a substring in an existing memory record.",
         val success: MarkDown = MarkDown("Memory record replaced."),
     )
 
     @Serializable
     data class Argument(
+        @LLMDescription(
+            "The numeric id of the memory record, shown in brackets in the Memory records section.",
+        )
         val id: Int,
+        @LLMDescription(
+            "The exact substring of the record content to replace. It must be present in the record.",
+        )
         val replaceFrom: String,
+        @LLMDescription("The text that replaces the first occurrence of replaceFrom.")
         val replaceTo: String,
     )
 
@@ -178,12 +197,15 @@ data object DeleteTool {
     }
 
     data class Strings(
-        val description: String = "Delete an existing memory record identified by its id.",
+        val description: String = "Delete an existing memory record by its numeric id.",
         val success: MarkDown = MarkDown("Memory record deleted."),
     )
 
     @Serializable
     data class Argument(
+        @LLMDescription(
+            "The numeric id of the memory record, shown in brackets in the Memory records section.",
+        )
         val id: Int,
     )
 

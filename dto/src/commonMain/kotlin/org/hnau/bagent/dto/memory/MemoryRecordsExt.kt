@@ -64,11 +64,7 @@ fun MemoryRecords.applyUpdates(
 ): Either<MemoryUpdateError, MemoryRecords> = update.fold(
     ifAdd = { content ->
         val record = KeyValue(
-            key = MemoryRecordId(
-                maxOfOrNull { record -> record.key.id }
-                    ?.plus(1)
-                    ?: 0,
-            ),
+            key = this@applyUpdates.nextRecordId,
             value = content,
         )
         (this + record).right()
@@ -80,6 +76,13 @@ fun MemoryRecords.applyUpdates(
         delete(id)
     },
 )
+
+val MemoryRecords.nextRecordId: MemoryRecordId
+    get() = MemoryRecordId(
+        maxOfOrNull { record -> record.key.id }
+            ?.plus(1)
+            ?: 0,
+    )
 
 private data class StringDiff(
     val from: String,

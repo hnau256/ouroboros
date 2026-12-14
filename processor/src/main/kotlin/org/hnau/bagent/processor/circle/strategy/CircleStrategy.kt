@@ -4,17 +4,19 @@ import ai.koog.agents.core.agent.AIAgentFunctionalStrategy
 import ai.koog.agents.core.agent.context.AIAgentFunctionalContext
 import ai.koog.agents.core.environment.ReceivedToolResult
 import ai.koog.agents.core.environment.ToolResultKind
-import ai.koog.agents.core.tools.ToolRegistry
 import ai.koog.prompt.message.Message
 import ai.koog.prompt.message.MessagePart
 import ai.koog.serialization.kotlinx.toKoogJSONObject
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.toNonEmptyListOrNull
+import org.hnau.bagent.db.ToolId
 import org.hnau.bagent.dto.markdown.MarkDown
-import org.hnau.bagent.processor.circle.CircleConfig
 import org.hnau.bagent.processor.changes.DeferredChanges
+import org.hnau.bagent.processor.circle.CircleConfig
+import org.hnau.bagent.processor.circle.tool.ToolInfo
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.commons.kotlin.it
@@ -97,7 +99,7 @@ data class CircleStrategy(
             .filterIsInstance<MessagePart.Tool.Call>()
 
         (val finishCalls = first, val otherCalls = second) =
-            calls.partition { it.tool == FinishTool.NAME }
+            calls.partition { it.tool == FinishTool.id.id }
 
         val otherResults = otherCalls
             .takeIf { callsToExecute -> callsToExecute.isNotEmpty() }
@@ -194,13 +196,14 @@ data class CircleStrategy(
 
     val prompt: MarkDown = dependencies.strings.instruction
 
-    val tools = ToolRegistry {
-        tool(
-            FinishTool(
+    val tools: List<KeyValue<ToolId, ToolInfo<*, *>>> = listOf(
+        KeyValue(
+            key = FinishTool.id,
+            value = FinishTool.createInfo(
                 dependencies = dependencies.finishTool(
                     strings = dependencies.strings.finishTool,
-                ),
-            ),
+                )
+            )
         )
-    }
+    )
 }

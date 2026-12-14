@@ -22,6 +22,7 @@ import org.hnau.bagent.dto.user.UserId
 import org.hnau.bagent.processor.circle.tool.createTool
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.partition
@@ -29,7 +30,7 @@ import org.hnau.commons.kotlin.partition
 class AsyncRegistry internal constructor(
     private val scope: CoroutineScope,
     private val dependencies: Dependencies,
-    private val asyncToolInfos: Map<ToolId, AsyncToolInfo<*, *>>,
+    private val asyncToolInfos: List<KeyValue<ToolId, AsyncToolInfo<*, *>>>,
     private val onAsyncToolCompleted: suspend (
         id: ToolId,
         description: Description,
@@ -106,7 +107,9 @@ class AsyncRegistry internal constructor(
         launchInfo: AsyncLaunchInfo,
     ): Either<LaunchAndRemoveError, suspend () -> Unit> = either {
 
-        val asyncToolInfo = asyncToolInfos[launchInfo.id]
+        val asyncToolInfo = asyncToolInfos
+            .firstOrNull { (val key) -> key == launchInfo.id }
+            ?.value
             ?: raise(LaunchAndRemoveError.ToolNotFound)
 
         val executor = prepareAsyncTool(

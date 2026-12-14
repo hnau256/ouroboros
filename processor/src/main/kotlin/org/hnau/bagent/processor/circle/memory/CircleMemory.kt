@@ -3,6 +3,7 @@ package org.hnau.bagent.processor.circle.memory
 import ai.koog.agents.core.tools.ToolRegistry
 import arrow.core.Either
 import arrow.core.raise.either
+import org.hnau.bagent.db.ToolId
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.dto.memory.MemoryRecordId
 import org.hnau.bagent.dto.memory.MemoryRecords
@@ -12,7 +13,9 @@ import org.hnau.bagent.dto.memory.MemoryUpdateError
 import org.hnau.bagent.dto.memory.applyUpdates
 import org.hnau.bagent.dto.memory.markDown
 import org.hnau.bagent.processor.circle.joinToMarkDown
+import org.hnau.bagent.processor.circle.tool.ToolInfo
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.Mutable
 import org.hnau.commons.kotlin.foldNullable
 
@@ -78,7 +81,7 @@ class CircleMemory(
         updateMemory = updateMemory,
     )
 
-    val tools: ToolRegistry = CircleMemoryTools.create(
+    val tools: List<KeyValue<ToolId, ToolInfo<*, *>>> = CircleMemoryTools.create(
         dependencies = dependencies.tools(
             addUpdate = { update ->
                 either {

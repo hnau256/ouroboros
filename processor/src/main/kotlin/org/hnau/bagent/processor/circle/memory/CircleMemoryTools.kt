@@ -1,16 +1,16 @@
 package org.hnau.bagent.processor.circle.memory
 
-import ai.koog.agents.core.tools.SimpleTool
-import ai.koog.agents.core.tools.ToolRegistry
-import ai.koog.serialization.typeToken
 import arrow.core.Either
 import arrow.core.getOrElse
 import kotlinx.serialization.Serializable
+import org.hnau.bagent.db.ToolId
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.dto.memory.MemoryRecord
 import org.hnau.bagent.dto.memory.MemoryRecordId
 import org.hnau.bagent.dto.memory.MemoryUpdate
+import org.hnau.bagent.processor.circle.tool.ToolInfo
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.KeyValue
 
 data object CircleMemoryTools {
 
@@ -50,7 +50,8 @@ data object CircleMemoryTools {
 
     fun create(
         dependencies: Dependencies,
-    ): ToolRegistry = ToolRegistry {
+    ): List<KeyValue<ToolId, ToolInfo<*, *>>> {
+
         val withApplyUpdateOrFailDependencies = dependencies.withAddUpdateOrFail(
             addUpdateOrFail = { update ->
                 dependencies.addUpdate(update).getOrElse { message ->
@@ -58,37 +59,37 @@ data object CircleMemoryTools {
                 }
             }
         )
-        tool(
-            AddTool(
-                dependencies = withApplyUpdateOrFailDependencies.add(
-                    strings = dependencies.strings.add,
+
+        return listOf(
+            KeyValue(
+                key = AddTool.id,
+                value = AddTool.create(
+                    dependencies = withApplyUpdateOrFailDependencies.add(
+                        strings = dependencies.strings.add,
+                    )
                 )
             ),
-        )
-        tool(
-            ReplaceTool(
-                dependencies = withApplyUpdateOrFailDependencies.replace(
-                    strings = dependencies.strings.replace,
+            KeyValue(
+                key = ReplaceTool.id,
+                value = ReplaceTool.create(
+                    dependencies = withApplyUpdateOrFailDependencies.replace(
+                        strings = dependencies.strings.replace,
+                    )
                 )
             ),
-        )
-        tool(
-            DeleteTool(
-                dependencies = withApplyUpdateOrFailDependencies.delete(
-                    strings = dependencies.strings.delete,
+            KeyValue(
+                key = DeleteTool.id,
+                value = DeleteTool.create(
+                    dependencies = withApplyUpdateOrFailDependencies.delete(
+                        strings = dependencies.strings.delete,
+                    )
                 )
             ),
         )
     }
 }
 
-class AddTool(
-    private val dependencies: Dependencies,
-) : SimpleTool<MemoryRecord>(
-    argsType = typeToken<MemoryRecord>(),
-    name = "memory_add",
-    description = dependencies.strings.addDescription.text,
-) {
+data object AddTool {
 
     @Pipe
     interface Dependencies {
@@ -99,29 +100,27 @@ class AddTool(
     }
 
     data class Strings(
-        val addDescription: MarkDown = MarkDown("Add a new memory record. Returns the id of the added record."),
-        val addSuccess: MarkDown = MarkDown("Memory record added."),
+        val description: String = "Add a new memory record. Returns the id of the added record.",
+        val success: MarkDown = MarkDown("Memory record added."),
     )
 
-    override suspend fun execute(
-        args: MemoryRecord,
-    ): String {
+    val id: ToolId = ToolId("memory_add")
+
+    fun create(
+        dependencies: Dependencies,
+    ): ToolInfo<MemoryRecord, String> = ToolInfo.create(
+        description = dependencies.strings.description,
+    ) { record ->
         dependencies.addUpdateOrFail(
             MemoryUpdate.Add(
-                content = args
+                content = record
             )
         )
-        return dependencies.strings.addSuccess.text
+        dependencies.strings.success.text
     }
 }
 
-class ReplaceTool(
-    private val dependencies: Dependencies,
-) : SimpleTool<ReplaceTool.Args>(
-    argsType = typeToken<Args>(),
-    name = "memory_replace",
-    description = dependencies.strings.replaceDescription.text,
-) {
+data object ReplaceTool {
 
     @Pipe
     interface Dependencies {
@@ -132,8 +131,8 @@ class ReplaceTool(
     }
 
     data class Strings(
-        val replaceDescription: MarkDown = MarkDown("Replace the content of an existing memory record identified by its id."),
-        val replaceSuccess: MarkDown = MarkDown("Memory record replaced."),
+        val description: String = "Replace the content of an existing memory record identified by its id.",
+        val success: MarkDown = MarkDown("Memory record replaced."),
     )
 
     @Serializable
@@ -143,9 +142,13 @@ class ReplaceTool(
         val replaceTo: String,
     )
 
-    override suspend fun execute(
-        args: Args,
-    ): String {
+    val id: ToolId = ToolId("memory_replace")
+
+    fun create(
+        dependencies: Dependencies,
+    ): ToolInfo<Args, String> = ToolInfo.create(
+        description = dependencies.strings.description,
+    ) { args ->
         dependencies.addUpdateOrFail(
             MemoryUpdate.Replace(
                 id = args.id,
@@ -153,17 +156,11 @@ class ReplaceTool(
                 replaceTo = args.replaceTo,
             )
         )
-        return dependencies.strings.replaceSuccess.text
+        dependencies.strings.success.text
     }
 }
 
-class DeleteTool(
-    private val dependencies: Dependencies,
-) : SimpleTool<MemoryRecordId>(
-    argsType = typeToken<MemoryRecordId>(),
-    name = "memory_delete",
-    description = dependencies.strings.deleteDescription.text,
-) {
+data object DeleteTool {
 
     @Pipe
     interface Dependencies {
@@ -174,18 +171,22 @@ class DeleteTool(
     }
 
     data class Strings(
-        val deleteDescription: MarkDown = MarkDown("Delete an existing memory record identified by its id."),
-        val deleteSuccess: MarkDown = MarkDown("Memory record deleted."),
+        val description: String = "Delete an existing memory record identified by its id.",
+        val success: MarkDown = MarkDown("Memory record deleted."),
     )
 
-    override suspend fun execute(
-        args: MemoryRecordId,
-    ): String {
+     val id: ToolId = ToolId("memory_delete")
+
+    fun create(
+        dependencies: Dependencies,
+    ): ToolInfo<MemoryRecordId, String> = ToolInfo.create(
+        description = dependencies.strings.description,
+    ) { id ->
         dependencies.addUpdateOrFail(
             MemoryUpdate.Delete(
-                id = args,
+                id = id
             )
         )
-        return dependencies.strings.deleteSuccess.text
+        dependencies.strings.success.text
     }
 }

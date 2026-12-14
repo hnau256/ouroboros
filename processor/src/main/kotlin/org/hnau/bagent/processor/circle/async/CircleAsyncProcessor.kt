@@ -14,9 +14,10 @@ import org.hnau.bagent.processor.async.AsyncToolInfo
 import org.hnau.bagent.processor.changes.DeferredChanges
 import org.hnau.bagent.processor.circle.tool.ToolInfo
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.KeyValue
 
 class CircleAsyncProcessor(
-    asyncToolInfos: Map<ToolId, AsyncToolInfo<*, *>>,
+    asyncToolInfos: List<KeyValue<ToolId, AsyncToolInfo<*, *>>>,
     private val dependencies: Dependencies,
 ) : DeferredChanges {
 
@@ -52,12 +53,14 @@ class CircleAsyncProcessor(
         result
     }
 
-    val tools =
-        asyncToolInfos.mapValues { (val id = key, val tool = value) ->
+    val tools: List<KeyValue<ToolId, ToolInfo<*, String>>> = asyncToolInfos.map { idWithTool ->
+        idWithTool.map { tool ->
             tool.toAsyncScheduler(
-                id = id,
+                id = idWithTool.key,
             )
         }
+
+    }
 
     val prompt: MarkDown = dependencies
         .asyncRegistry

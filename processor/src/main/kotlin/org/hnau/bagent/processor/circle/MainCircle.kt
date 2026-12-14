@@ -7,8 +7,10 @@ import kotlinx.coroutines.launch
 import org.hnau.bagent.db.settings.Settings
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.processor.async.AsyncProcessor
+import org.hnau.bagent.processor.circle.tool.AlarmTool
 import org.hnau.bagent.processor.memory.Memory
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.KeyValue
 
 data object MainCircle {
 
@@ -34,6 +36,8 @@ data object MainCircle {
             memory: Memory,
             strings: AsyncProcessor.Strings,
         ): AsyncProcessor.Dependencies
+
+        fun alarmTool(): AlarmTool.Dependencies
     }
 
     data class Strings(
@@ -56,7 +60,14 @@ data object MainCircle {
                 memory = memory,
                 strings = dependencies.strings.asyncProcessor,
             ),
-            asyncToolInfos = TODO(),
+            asyncToolInfos = listOf(
+                KeyValue(
+                    key = AlarmTool.id,
+                    value = AlarmTool.createAsync(
+                        dependencies = dependencies.alarmTool(),
+                    ),
+                )
+            ),
         )
 
         scope.launch {

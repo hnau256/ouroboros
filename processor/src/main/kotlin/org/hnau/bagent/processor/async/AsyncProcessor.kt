@@ -10,11 +10,12 @@ import org.hnau.bagent.dto.memory.MemoryUpdate
 import org.hnau.bagent.processor.circle.async.CircleAsyncProcessor
 import org.hnau.bagent.processor.memory.Memory
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.KeyValue
 
 class AsyncProcessor(
     scope: CoroutineScope,
     private val dependencies: Dependencies,
-    private val asyncToolInfos: Map<ToolId, AsyncToolInfo<*, *>>,
+    private val asyncToolInfos: List<KeyValue<ToolId, AsyncToolInfo<*, *>>>,
 ) {
 
     @Pipe

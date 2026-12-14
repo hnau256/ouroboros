@@ -1,14 +1,17 @@
 package org.hnau.bagent.processor.circle
 
 import ai.koog.agents.core.tools.ToolRegistry
+import org.hnau.bagent.db.ToolId
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.koog.withAIAgentBuilder
+import org.hnau.bagent.processor.async.AsyncProcessor
 import org.hnau.bagent.processor.changes.CompositeDeferredChanges
 import org.hnau.bagent.processor.changes.DeferredChanges
-import org.hnau.bagent.processor.async.AsyncProcessor
 import org.hnau.bagent.processor.circle.memory.CircleMemory
 import org.hnau.bagent.processor.circle.strategy.CircleStrategy
+import org.hnau.bagent.processor.circle.tool.ToolInfo
+import org.hnau.bagent.processor.circle.tool.createTool
 import org.hnau.bagent.processor.memory.Memory
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
@@ -116,10 +119,30 @@ data object MainCircleIteration {
         val tools = listOf(
             memory.tools,
             circleStrategy.tools,
-        ).fold(
-            initial = ToolRegistry.EMPTY,
-            operation = ToolRegistry::plus,
+            circleAsyncRegistry.tools,
         )
+            .flatten()
+            .let { list ->
+                val result = mutableMapOf<ToolId, ToolInfo<*, *>>()
+                list.forEach { (val id = key, val info = value) ->
+                    if (result.contains(id)) {
+                        error(TODO("Duplacated tool id"))
+                    }
+                    result[id] = info
+                }
+                result
+            }
+            .let { map ->
+                ToolRegistry {
+                    map.forEach { (val id = key, val info = value) ->
+                        tool(
+                            info.createTool(
+                                id = id,
+                            )
+                        )
+                    }
+                }
+            }
 
         dependencies.llmConnectionConfig.withAIAgentBuilder { aiAgentBuilder ->
             aiAgentBuilder

@@ -22,17 +22,6 @@ import org.hnau.commons.kotlin.foldNullable
 import org.hnau.commons.kotlin.it
 
 
-private val CallAgain: MarkDown = MarkDown("Call finish again to confirm, or continue working.")
-private val PlainTextDoesNotEndCircle: MarkDown = MarkDown(
-    "You must call the finish tool when you are done. Plain text does not end the circle."
-)
-private val MustBeCalledOnce: MarkDown = MarkDown(
-    "The finish tool must be called at most once per response."
-)
-
-private fun iterationLimitExceeded(limit: Int): MarkDown =
-    MarkDown("Circle iteration limit ($limit) exceeded")
-
 data class CircleStrategy(
     private val dependencies: Dependencies,
 ) : AIAgentFunctionalStrategy<String, Unit> {
@@ -64,7 +53,7 @@ data class CircleStrategy(
         while (response != null) {
 
             if (iteration >= maxIterations) {
-                error(iterationLimitExceeded(maxIterations).text)
+                error("Circle iteration limit ($maxIterations) exceeded")
             }
 
             iteration++
@@ -97,7 +86,7 @@ data class CircleStrategy(
             return context.sendToolResults(
                 otherResults + finishCallResult(
                     call = finishCalls.first(),
-                    output = MustBeCalledOnce,
+                    output = MarkDown("The finish tool must be called at most once per response."),
                     isSuccess = false,
                 )
             )
@@ -109,7 +98,8 @@ data class CircleStrategy(
             return otherResults.toNonEmptyListOrNull().foldNullable(
                 ifNull = {
                     context.requestLLM(
-                        PlainTextDoesNotEndCircle.text,
+                        "You must call the finish tool when you are done. " +
+                                "Plain text does not end the circle.",
                     )
                 },
                 ifNotNull = { otherResults ->
@@ -158,7 +148,7 @@ data class CircleStrategy(
         if (notReviewedUpdates != null) {
             val message = listOf(
                 notReviewedUpdates,
-                CallAgain,
+                MarkDown("Call finish again to confirm, or continue working."),
             ).joinToString(
                 separator = "\n\n",
             ) { content ->

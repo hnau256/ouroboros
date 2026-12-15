@@ -26,13 +26,6 @@ import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.partition
 
-private const val FailedToRestoreAsyncTask: String = "Failed to restore async task"
-
-private fun restoreAsyncTaskFailed(
-    launchInfo: AsyncLaunchInfo,
-    error: AsyncRegistry.LaunchAndRemoveError,
-): String = "$FailedToRestoreAsyncTask ${launchInfo.id.id}: $error"
-
 @Loggable
 class AsyncRegistry internal constructor(
     private val scope: CoroutineScope,
@@ -64,7 +57,7 @@ class AsyncRegistry internal constructor(
                     launchInfo = launchInfo,
                 ).fold(
                     ifLeft = { error ->
-                        logger.e { restoreAsyncTaskFailed(launchInfo, error) }
+                        logger.e { "Failed to restore async task ${launchInfo.id.id}: $error" }
                     },
                     ifRight = { launch ->
                         scope.launch { launch() }

@@ -123,9 +123,6 @@ private fun recordNotFound(id: MemoryRecordId): MarkDown =
 
 data object AddTool {
 
-    private const val Description: String = "Add a new memory record. Returns the id of the added record."
-    private const val ContentDescription: String = "The text content of the new memory record."
-
     @Pipe
     interface Dependencies {
 
@@ -134,7 +131,7 @@ data object AddTool {
 
     @Serializable
     data class Argument(
-        @LLMDescription(ContentDescription)
+        @LLMDescription("The text content of the new memory record.")
         val content: String,
     )
 
@@ -143,7 +140,7 @@ data object AddTool {
     fun create(
         dependencies: Dependencies,
     ): ToolInfo<Argument, String> = ToolInfo.create(
-        description = Description,
+        description = "Add a new memory record. Returns the id of the added record.",
     ) { argument ->
         val addedId = dependencies
             .circleMemoryStateUpdater
@@ -174,16 +171,6 @@ data object AddTool {
 
 data object ReplaceTool {
 
-    private const val Description: String = "Replace the only occurrence of a substring in an existing memory record."
-    private const val IdDescription: String =
-        "The numeric id of the memory record, shown in brackets in the Memory records section."
-    private const val ReplaceFromDescription: String =
-        "The exact substring of the record content to replace. It must occur exactly once in the record."
-    private const val ReplaceToDescription: String = "The text that replaces replaceFrom."
-
-    private val Success: MarkDown = MarkDown("Memory record replaced.")
-    private val EmptySubstringToReplace: MarkDown = MarkDown("Cannot replace an empty substring.")
-
     @Pipe
     interface Dependencies {
 
@@ -192,11 +179,15 @@ data object ReplaceTool {
 
     @Serializable
     data class Argument(
-        @LLMDescription(IdDescription)
+        @LLMDescription(
+            "The numeric id of the memory record, shown in brackets in the Memory records section.",
+        )
         val id: Int,
-        @LLMDescription(ReplaceFromDescription)
+        @LLMDescription(
+            "The exact substring of the record content to replace. It must occur exactly once in the record.",
+        )
         val replaceFrom: String,
-        @LLMDescription(ReplaceToDescription)
+        @LLMDescription("The text that replaces replaceFrom.")
         val replaceTo: String,
     )
 
@@ -205,12 +196,12 @@ data object ReplaceTool {
     fun create(
         dependencies: Dependencies,
     ): ToolInfo<Argument, String> = ToolInfo.create(
-        description = Description,
+        description = "Replace the only occurrence of a substring in an existing memory record.",
     ) { argument ->
 
         val replaceFrom = argument.replaceFrom
         if (replaceFrom.isEmpty()) {
-            error(EmptySubstringToReplace.text)
+            error("Cannot replace an empty substring.")
         }
         if (replaceFrom == argument.replaceTo) {
             error(unableReplaceSubstringWithSame(replaceFrom).text)
@@ -247,7 +238,7 @@ data object ReplaceTool {
             newRecord to Unit
         }
 
-        Success.text
+        "Memory record replaced."
     }
 
     private fun substringToReplaceNotFound(substring: String): MarkDown =
@@ -262,11 +253,6 @@ data object ReplaceTool {
 
 data object DeleteTool {
 
-    private const val Description: String = "Delete an existing memory record by its numeric id."
-    private const val IdDescription: String =
-        "The numeric id of the memory record, shown in brackets in the Memory records section."
-    private val Success: MarkDown = MarkDown("Memory record deleted.")
-
     @Pipe
     interface Dependencies {
 
@@ -275,7 +261,9 @@ data object DeleteTool {
 
     @Serializable
     data class Argument(
-        @LLMDescription(IdDescription)
+        @LLMDescription(
+            "The numeric id of the memory record, shown in brackets in the Memory records section.",
+        )
         val id: Int,
     )
 
@@ -284,12 +272,12 @@ data object DeleteTool {
     fun create(
         dependencies: Dependencies,
     ): ToolInfo<Argument, String> = ToolInfo.create(
-        description = Description,
+        description = "Delete an existing memory record by its numeric id.",
     ) { argument ->
         dependencies.recordUpdater.updateRecord(
             id = argument.id.let(::MemoryRecordId),
         ) { null to Unit }
 
-        Success.text
+        "Memory record deleted."
     }
 }

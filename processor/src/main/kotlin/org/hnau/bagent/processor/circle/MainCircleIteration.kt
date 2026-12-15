@@ -64,7 +64,7 @@ data object MainCircleIteration {
                     value = memory.deferredChanges,
                 ),
                 KeyValue(
-                    key = CirclePrompt.ScheduledAsyncTitle,
+                    key = "Scheduled async tasks",
                     value = circleAsyncRegistry,
                 )
             )
@@ -78,7 +78,7 @@ data object MainCircleIteration {
 
         val circleUserMessage = listOf(
             KeyValue(
-                key = CirclePrompt.NowTitle,
+                key = "Now",
                 value = CirclePrompt.now(
                     Clock.System.now(),
                 ),
@@ -88,7 +88,7 @@ data object MainCircleIteration {
                 value = memory.stateDescription,
             ),
             KeyValue(
-                key = CirclePrompt.AsyncTitle,
+                key = "Active async tasks",
                 value = circleAsyncRegistry.stateDescription,
             ),
         ).toPrompt()
@@ -138,10 +138,7 @@ data object MainCircleIteration {
 
 private object CirclePrompt {
 
-    const val NowTitle: String = "Now"
     const val MemoryTitle: String = "Memory records"
-    const val AsyncTitle: String = "Active async tasks"
-    const val ScheduledAsyncTitle: String = "Scheduled async tasks"
 
     val System: MarkDown = MarkDown(
         "You are BAgent, a personal assistant.\n" +

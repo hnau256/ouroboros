@@ -9,16 +9,11 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 
 data object SendMessageToUserTool {
 
-    private const val Description: String = "Send a message to the user. " +
-            "Use it to report results, ask questions and share progress. " +
-            "Returns nothing."
-    private const val MessageDescription: String = "The message to send to the user. Supports markdown."
-
     val id: ToolId = ToolId("send_message_to_user")
 
     @Serializable
     data class Argument(
-        @LLMDescription(MessageDescription)
+        @LLMDescription("The message to send to the user. Supports markdown.")
         val message: String,
     )
 
@@ -31,7 +26,9 @@ data object SendMessageToUserTool {
     fun create(
         dependencies: Dependencies,
     ): ToolInfo<Argument, Unit> = ToolInfo.create<Argument, Unit>(
-        description = Description,
+        description = "Send a message to the user. " +
+                "Use it to report results, ask questions and share progress. " +
+                "Returns nothing.",
     ) { argument ->
         dependencies.send(
             MessageToUser(

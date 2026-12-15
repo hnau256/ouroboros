@@ -76,7 +76,8 @@ class CircleAsyncProcessor(
     private fun <I, O> AsyncToolInfo<I, O>.toAsyncScheduler(
         id: ToolId,
     ): ToolInfo<Described<I>, String> = ToolInfo(
-        description = tool.description + ToolDescriptionSuffix,
+        description = tool.description + " Tool will return immediately. " +
+                "Real execution will be launched after circle.",
         inType = KSerializerTypeToken(Described.serializer(argumentSerializer)),
         outType = typeToken<String>(),
     ) { argument ->
@@ -94,7 +95,7 @@ class CircleAsyncProcessor(
                 )
             ) to Unit
         }
-        ScheduledResponse
+        "Tool scheduled after circle"
     }
 
     override fun getNotReviewedUpdatesAndMarkThemAsReviewed(): MarkDown? = updateState { current ->
@@ -133,11 +134,6 @@ class CircleAsyncProcessor(
             }
     }
 }
-
-private const val ToolDescriptionSuffix: String = " Tool will return immediately. " +
-        "Real execution will be launched after circle."
-
-private const val ScheduledResponse: String = "Tool scheduled after circle"
 
 private fun stateDescription(active: List<AsyncLaunchInfo>): MarkDown =
     active.isEmpty().foldBoolean(

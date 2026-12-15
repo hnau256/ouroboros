@@ -4,12 +4,8 @@ import kotlinx.serialization.Serializable
 import org.hnau.bagent.db.ToolId
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.processor.async.AsyncToolInfo
-import kotlin.time.Instant
 
 data object AlarmTool {
-
-    private const val Description: String = "Set an alarm for the given time. " +
-            "When it fires, the result is delivered as a new event."
 
     val id: ToolId = ToolId("alarm")
 
@@ -19,11 +15,12 @@ data object AlarmTool {
     )
 
     fun create(): ToolInfo<Argument, String> = ToolInfo.create<Argument, String>(
-        description = Description,
+        description = "Set an alarm for the given time. " +
+                "When it fires, the result is delivered as a new event.",
     ) { argument ->
         val instant = argument.timestamp.instant
         instant.await()
-        result(instant).text
+        "Alarm fired at $instant."
     }
 
     fun createAsync(): AsyncToolInfo<Argument, String> = AsyncToolInfo(
@@ -31,7 +28,4 @@ data object AlarmTool {
         argumentSerializer = Argument.serializer(),
         responseDescriber = ::MarkDown,
     )
-
-    private fun result(instant: Instant): MarkDown =
-        MarkDown("Alarm fired at $instant.")
 }

@@ -10,7 +10,7 @@ fun main(): Unit = runBlocking {
     App.launch(
         scope = this,
         dependencies = App.Dependencies.impl(
-            dbFile = File("db.sqlite"), //TODO
+            dbFile = File("db.sqlite"),
             strings = App.Strings(),
             circleConfig = CircleConfig(
                 maxIterations = 40,

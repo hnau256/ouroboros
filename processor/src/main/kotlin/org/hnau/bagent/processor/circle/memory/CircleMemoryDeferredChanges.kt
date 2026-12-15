@@ -5,7 +5,6 @@ import arrow.core.raise.either
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.dto.memory.MemoryRecord
 import org.hnau.bagent.processor.changes.DeferredChanges
-import org.hnau.bagent.processor.memory.dto.CircleMemoryState
 import org.hnau.bagent.processor.memory.dto.MemoryRecordId
 import org.hnau.bagent.processor.memory.dto.markDown
 import org.hnau.commons.gen.pipe.annotations.Pipe

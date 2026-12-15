@@ -22,11 +22,12 @@ class Memory(
     private val setting: Setting<MemoryRecordAgeValues<List<MemoryRecord>>>
         get() = dependencies.settings.memory
 
-    suspend fun awaitStateWithNewRecords(): MemoryRecordAgeValues<List<MemoryRecord>> = setting
-        .value
-        .first { state ->
-            state.new.isNotEmpty()
-        }
+    suspend fun awaitStateWithNewRecordsAndMoveNewToOld(): MemoryRecordAgeValues<List<MemoryRecord>> =
+        setting
+            .value
+            .first { state ->
+                state.new.isNotEmpty()
+            }
 
     suspend fun addNewRecord(
         record: MemoryRecord,
@@ -41,14 +42,18 @@ class Memory(
         }
     }
 
-    suspend fun updateOldAndMoveNewToOld(
-        newOld: List<MemoryRecord>,
+    suspend fun update(
+        recordsToRemove: List<MemoryRecord>,
+        recordsToAddAsOld: List<MemoryRecord>,
     ) {
         setting.update { current ->
-            val state = MemoryRecordAgeValues(
-                old = newOld + current.new,
-                new = emptyList(),
-            )
+            val state = current.map { records ->
+                records.filter { it !in recordsToRemove }
+            }.copy(
+                memoryRecordAge = MemoryRecordAge.Old,
+            ) { oldRecords ->
+                oldRecords + recordsToAddAsOld
+            }
             state to Unit
         }
     }

@@ -102,7 +102,6 @@ class Settings private constructor(
                     createDefaultValue = { null },
                     writeToDB = writeToDB,
                 ),
-                //MemoryRecordAgeValues<List<MemoryRecord>>
                 memory = createSetting(
                     column = UserSettingsColumn.Memory,
                     valuesFromDB = valuesFromDB,

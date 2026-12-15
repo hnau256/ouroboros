@@ -11,7 +11,6 @@ import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.dto.memory.MemoryRecord
 import org.hnau.bagent.dto.memory.MemoryRecordAge
 import org.hnau.bagent.processor.circle.tool.ToolInfo
-import org.hnau.bagent.processor.memory.dto.CircleMemoryState
 import org.hnau.bagent.processor.memory.dto.MemoryRecordId
 import org.hnau.bagent.processor.memory.dto.markDown
 import org.hnau.commons.gen.pipe.annotations.Pipe

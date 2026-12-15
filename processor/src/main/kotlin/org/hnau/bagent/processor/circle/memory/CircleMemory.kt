@@ -6,16 +6,18 @@ import org.hnau.bagent.dto.memory.MemoryRecord
 import org.hnau.bagent.dto.memory.MemoryRecordAge
 import org.hnau.bagent.dto.memory.MemoryRecordAgeValues
 import org.hnau.bagent.processor.circle.tool.ToolInfo
-import org.hnau.bagent.processor.memory.dto.CircleMemoryState
 import org.hnau.bagent.processor.memory.dto.MemoryRecordId
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.Mutable
 
 class CircleMemory(
-    initialRecords: MemoryRecordAgeValues<List<MemoryRecord>>,
+    private val initialRecords: MemoryRecordAgeValues<List<MemoryRecord>>,
     dependencies: Dependencies,
-    updateMemory: suspend (List<MemoryRecord>) -> Unit,
+    updateMemory: suspend (
+        recordsToRemove: List<MemoryRecord>,
+        recordsToAddAsOld: List<MemoryRecord>,
+    ) -> Unit,
 ) {
 
     private val initialState: CircleMemoryState = MemoryRecordAge
@@ -87,11 +89,8 @@ class CircleMemory(
         getCurrentState = { state.value },
         applyMemoryUpdates = {
             updateMemory(
-                state
-                    .value
-                    .map { (val record = value) ->
-                        record.value
-                    }
+                MemoryRecordAge.entries.flatMap { initialRecords[it] },
+                state.value.map { it.value.value },
             )
         }
     )

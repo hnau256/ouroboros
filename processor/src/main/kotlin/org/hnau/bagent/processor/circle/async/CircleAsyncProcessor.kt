@@ -35,23 +35,20 @@ class CircleAsyncProcessor(
     }
 
     data class Strings(
-        val prompt: (active: List<AsyncLaunchInfo>) -> MarkDown = { active ->
-            val instruction = "Async tasks run after you finish and wake you up with a new memory event when they complete. " +
-                    "The task description is a short, unique label used to recognize which task completed; " +
-                    "put plans and instructions in memory, not in the task description. " +
-                    "Active async tasks are already running; do not schedule them again."
-            val tasks = active.isEmpty().foldBoolean(
+        val stateDescription: (active: List<AsyncLaunchInfo>) -> MarkDown = { active ->
+            active.isEmpty().foldBoolean(
                 ifTrue = {
-                    "No active async tasks."
+                    MarkDown("No active async tasks.")
                 },
                 ifFalse = {
-                    "Active async tasks:\n" + active.joinToString("\n") { launchInfo ->
-                        "- ${launchInfo.description.markDown.text} " +
-                                "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.serializedArgument})"
-                    }
+                    MarkDown(
+                        active.joinToString("\n") { launchInfo ->
+                            "- ${launchInfo.description.markDown.text} " +
+                                    "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.serializedArgument})"
+                        }
+                    )
                 },
             )
-            MarkDown("$instruction\n$tasks")
         },
         val scheduled: (launches: NonEmptyList<AsyncLaunchInfo>) -> MarkDown = { launches ->
             MarkDown(
@@ -118,11 +115,11 @@ class CircleAsyncProcessor(
 
     }
 
-    val prompt: MarkDown = dependencies
+    val stateDescription: MarkDown = dependencies
         .asyncRegistry
         .active
         .value
-        .let(dependencies.strings.prompt)
+        .let(dependencies.strings.stateDescription)
 
     private fun <I, O> AsyncToolInfo<I, O>.toAsyncScheduler(
         id: ToolId,

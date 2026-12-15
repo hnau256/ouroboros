@@ -8,11 +8,3 @@ internal fun List<KeyValue<String, MarkDown>>.toPrompt(): MarkDown = joinToStrin
 ) { (val title = key, val content = value) ->
     "#$title\n${content.text}"
 }.let(::MarkDown)
-
-internal fun Iterable<MarkDown>.joinToMarkDown(
-    separator: String = "\n\n",
-): MarkDown = joinToString(
-    separator = separator,
-) { content ->
-    content.text
-}.let(::MarkDown)

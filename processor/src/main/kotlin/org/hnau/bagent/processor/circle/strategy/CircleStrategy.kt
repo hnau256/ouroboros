@@ -44,11 +44,6 @@ data class CircleStrategy(
         val iterationLimitExceeded: (limit: Int) -> MarkDown = { limit ->
             MarkDown("Circle iteration limit ($limit) exceeded")
         },
-        val instruction: MarkDown = MarkDown(
-            "When you are done, make sure memory is clean and ready for the next run, " +
-                    "then call the finish tool. " +
-                    "Plain text does not end the circle."
-        ),
         val callAgain: MarkDown = MarkDown("Call finish again to confirm, or continue working."),
         val plainTextDoesNotEndCircle: MarkDown = MarkDown(
             "You must call the finish tool when you are done. Plain text does not end the circle."
@@ -194,8 +189,6 @@ data class CircleStrategy(
                 )
             }
     }
-
-    val prompt: MarkDown = dependencies.strings.instruction
 
     val tools: List<KeyValue<ToolId, ToolInfo<*, *>>> = listOf(
         KeyValue(

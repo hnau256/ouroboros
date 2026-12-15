@@ -33,8 +33,7 @@ class AsyncRegistry internal constructor(
     private val dependencies: Dependencies,
     private val asyncToolInfos: List<KeyValue<ToolId, AsyncToolInfo<*, *>>>,
     private val onAsyncToolCompleted: suspend (
-        id: ToolId,
-        description: Description,
+        launchInfo: AsyncLaunchInfo,
         resultDescription: MarkDown,
     ) -> Unit,
 ) {
@@ -119,8 +118,7 @@ class AsyncRegistry internal constructor(
         return@either {
             val responseDescription = executor()
             onAsyncToolCompleted(
-                launchInfo.id,
-                launchInfo.description,
+                launchInfo,
                 responseDescription,
             )
             dependencies.factory.removeFromDB(launchInfo)

@@ -53,9 +53,17 @@ data object MainCircleIteration {
     data class PromptStrings(
         val generalTitle: String = "General",
         val general: MarkDown = MarkDown(
-            "You are BAgent, a personal assistant. Process the new events. " +
-                    "The user sees only messages sent with send_message_to_user; " +
-                    "plain assistant text is internal and invisible to the user."
+            "You are BAgent, a personal assistant.\n" +
+                    "Each run is short and isolated: you receive new events, act, update memory, and finish. " +
+                    "Your context is discarded when you finish; the next run starts with no chat history " +
+                    "and sees only the memory you leave behind.\n" +
+                    "Do fast things now (messages, quick tools, memory edits). " +
+                    "For anything that must happen later, schedule an async task and finish; " +
+                    "its result will arrive later as a new memory event. " +
+                    "Do not wait for long operations in the current run.\n" +
+                    "The user sees only messages sent with send_message_to_user. " +
+                    "Plain assistant text is internal and invisible. " +
+                    "Send a message only when the user needs to know something; not every event requires a reply."
         ),
         val nowTitle: String = "Now",
         val now: (Instant) -> MarkDown = { instant ->

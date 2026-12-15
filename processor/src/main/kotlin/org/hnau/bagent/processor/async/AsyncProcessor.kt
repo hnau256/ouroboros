@@ -2,6 +2,7 @@ package org.hnau.bagent.processor.async
 
 import arrow.core.getOrElse
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.serialization.json.JsonElement
 import org.hnau.bagent.db.Description
 import org.hnau.bagent.db.ToolId
 import org.hnau.bagent.dto.markdown.MarkDown
@@ -34,9 +35,16 @@ class AsyncProcessor(
     }
 
     data class Strings(
-        val asyncCompleted: (id: ToolId, description: Description, result: MarkDown) -> MarkDown = { id, description, result ->
+        val asyncCompleted: (
+            id: ToolId,
+            description: Description,
+            serializedArgument: JsonElement,
+            result: MarkDown,
+        ) -> MarkDown = { id, description, serializedArgument, result ->
             MarkDown(
-                "Async task \"${description.markDown.text}\" (tool: ${id.id}) completed with result:\n${result.text}"
+                "Async task \"${description.markDown.text}\" " +
+                        "(tool: ${id.id}, arguments: $serializedArgument) " +
+                        "completed with result:\n${result.text}"
             )
         },
         val circleAsyncProcessor: CircleAsyncProcessor.Strings = CircleAsyncProcessor.Strings(),
@@ -46,7 +54,7 @@ class AsyncProcessor(
         scope = scope,
         dependencies = dependencies.registry(),
         asyncToolInfos = asyncToolInfos,
-        onAsyncToolCompleted = { id, description, result ->
+        onAsyncToolCompleted = { launchInfo, result ->
             dependencies
                 .memory
                 .update(
@@ -55,10 +63,15 @@ class AsyncProcessor(
                             content = MemoryRecord(
                                 content = dependencies
                                     .strings
-                                    .asyncCompleted(id, description, result)
+                                    .asyncCompleted(
+                                        launchInfo.id,
+                                        launchInfo.description,
+                                        launchInfo.serializedArgument,
+                                        result,
+                                    )
                                     .text,
-                            )
-                        )
+                            ),
+                        ),
                     ),
                     readUpTo = null,
                 )

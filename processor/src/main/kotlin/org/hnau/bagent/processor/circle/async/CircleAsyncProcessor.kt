@@ -35,18 +35,19 @@ class CircleAsyncProcessor(
 
     data class Strings(
         val prompt: (active: List<AsyncLaunchInfo>) -> MarkDown = { active ->
-            if (active.isEmpty()) {
-                MarkDown("No active async tasks.")
+            val instruction = "Async tasks run after you finish and wake you up with a new memory event when they complete. " +
+                    "The task description is a short, unique label used to recognize which task completed; " +
+                    "put plans and instructions in memory, not in the task description. " +
+                    "Active async tasks are already running; do not schedule them again."
+            val tasks = if (active.isEmpty()) {
+                "No active async tasks."
             } else {
-                MarkDown(
-                    "Async tasks that are already running. " +
-                            "Their results will arrive later as new events; do not start them again.\n" +
-                            active.joinToString("\n") { launchInfo ->
-                                "- ${launchInfo.description.markDown.text} " +
-                                        "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.serializedArgument})"
-                            }
-                )
+                "Active async tasks:\n" + active.joinToString("\n") { launchInfo ->
+                    "- ${launchInfo.description.markDown.text} " +
+                            "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.serializedArgument})"
+                }
             }
+            MarkDown("$instruction\n$tasks")
         },
         val scheduled: (launches: NonEmptyList<AsyncLaunchInfo>) -> MarkDown = { launches ->
             MarkDown(

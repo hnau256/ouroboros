@@ -135,15 +135,15 @@ data object MainCircleIteration {
 
 private object CirclePrompt {
 
-    private const val SystemResourcePath: String = "/prompts/circle/system.md"
-
     const val MemoryTitle: String = "Memory records"
 
-    val System: MarkDown = MarkDown(
+    val System: MarkDown = run {
+        val path = "/prompts/circle/prompt.md"
         CirclePrompt::class.java
-            .getResourceAsStream(SystemResourcePath)
+            .getResourceAsStream(path)
             ?.bufferedReader()
             ?.use { reader -> reader.readText() }
-            ?: error("Prompt resource not found: $SystemResourcePath")
-    )
+            ?.let(::MarkDown)
+            ?: error("Prompt resource not found: $path")
+    }
 }

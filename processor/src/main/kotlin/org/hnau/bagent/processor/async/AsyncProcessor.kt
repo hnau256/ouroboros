@@ -22,31 +22,12 @@ class AsyncProcessor(
 
         val memory: Memory
 
-        val strings: Strings
-
         fun registry(): AsyncRegistry.Dependencies
 
         fun circleAsyncRegistry(
             registry: AsyncRegistry,
-            strings: CircleAsyncProcessor.Strings,
         ): CircleAsyncProcessor.Dependencies
     }
-
-    data class Strings(
-        val asyncCompleted: (
-            id: ToolId,
-            description: Description,
-            serializedArgument: JsonElement,
-            result: MarkDown,
-        ) -> MarkDown = { id, description, serializedArgument, result ->
-            MarkDown(
-                "Async task \"${description.markDown.text}\" " +
-                        "(tool: ${id.id}, arguments: $serializedArgument) " +
-                        "completed with result:\n${result.text}"
-            )
-        },
-        val circleAsyncProcessor: CircleAsyncProcessor.Strings = CircleAsyncProcessor.Strings(),
-    )
 
     private val registry = AsyncRegistry(
         scope = scope,
@@ -57,15 +38,12 @@ class AsyncProcessor(
                 .memory
                 .addNewRecord(
                     MemoryRecord(
-                        content = dependencies
-                            .strings
-                            .asyncCompleted(
-                                launchInfo.id,
-                                launchInfo.description,
-                                launchInfo.serializedArgument,
-                                result,
-                            )
-                            .text,
+                        content = asyncCompleted(
+                            id = launchInfo.id,
+                            description = launchInfo.description,
+                            serializedArgument = launchInfo.serializedArgument,
+                            result = result,
+                        ).text,
                     )
                 )
         },
@@ -75,7 +53,17 @@ class AsyncProcessor(
         asyncToolInfos = asyncToolInfos,
         dependencies = dependencies.circleAsyncRegistry(
             registry = registry,
-            strings = dependencies.strings.circleAsyncProcessor,
         )
     )
 }
+
+private fun asyncCompleted(
+    id: ToolId,
+    description: Description,
+    serializedArgument: JsonElement,
+    result: MarkDown,
+): MarkDown = MarkDown(
+    "Async task \"${description.markDown.text}\" " +
+            "(tool: ${id.id}, arguments: $serializedArgument) " +
+            "completed with result:\n${result.text}"
+)

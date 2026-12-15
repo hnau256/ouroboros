@@ -24,8 +24,6 @@ class MainCircle(
 
         val circleConfig: CircleConfig
 
-        val strings: Strings
-
         val mailbox: Mailbox
 
         fun memory(): Memory.Dependencies
@@ -35,24 +33,12 @@ class MainCircle(
             memory: Memory,
             asyncProcessor: AsyncProcessor,
             llmConnectionConfig: LLMConnectionConfig,
-            strings: MainCircleIteration.Strings,
         ): MainCircleIteration.Dependencies
 
         fun asyncProcessor(
             memory: Memory,
-            strings: AsyncProcessor.Strings,
         ): AsyncProcessor.Dependencies
-
-        fun alarmTool(
-            strings: AlarmTool.Strings,
-        ): AlarmTool.Dependencies
     }
-
-    data class Strings(
-        val circle: MainCircleIteration.Strings = MainCircleIteration.Strings(),
-        val asyncProcessor: AsyncProcessor.Strings = AsyncProcessor.Strings(),
-        val alarmToolStrings: AlarmTool.Strings = AlarmTool.Strings(),
-    )
 
     val memory = Memory(
         dependencies = dependencies.memory(),
@@ -64,16 +50,11 @@ class MainCircle(
             scope = scope,
             dependencies = dependencies.asyncProcessor(
                 memory = memory,
-                strings = dependencies.strings.asyncProcessor,
             ),
             asyncToolInfos = listOf(
                 KeyValue(
                     key = AlarmTool.id,
-                    value = AlarmTool.createAsync(
-                        dependencies = dependencies.alarmTool(
-                            strings = dependencies.strings.alarmToolStrings,
-                        ),
-                    ),
+                    value = AlarmTool.createAsync(),
                 )
             ),
         )
@@ -95,7 +76,6 @@ class MainCircle(
                         memory = memory,
                         asyncProcessor = asyncProcessor,
                         llmConnectionConfig = llmConnectionConfig,
-                        strings = dependencies.strings.circle,
                     )
                 )
             }

@@ -18,29 +18,19 @@ class UserProcessor internal constructor(
 
         val mailboxFactory: Mailbox.Factory
 
-        val strings: Strings
-
         fun mailbox(
             settings: Settings,
-            strings: Mailbox.Strings,
             factory: Mailbox.Factory,
         ): Mailbox.Dependencies
 
         fun mainCircle(
             mailbox: Mailbox,
-            strings: MainCircle.Strings,
         ): MainCircle.Dependencies
     }
-
-    data class Strings(
-        val mailbox: Mailbox.Strings = Mailbox.Strings(),
-        val mainCircle: MainCircle.Strings = MainCircle.Strings(),
-    )
 
     val mailbox = Mailbox(
         dependencies = dependencies.mailbox(
             settings = dependencies.settings,
-            strings = dependencies.strings.mailbox,
             factory = dependencies.mailboxFactory,
         ),
     )
@@ -49,7 +39,6 @@ class UserProcessor internal constructor(
         scope = scope,
         dependencies = dependencies.mainCircle(
             mailbox = mailbox,
-            strings = dependencies.strings.mainCircle,
         ),
     )
 }

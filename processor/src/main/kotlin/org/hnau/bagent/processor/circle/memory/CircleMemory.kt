@@ -45,41 +45,12 @@ class CircleMemory(
     @Pipe
     interface Dependencies {
 
-        val strings: Strings
-
-        fun deferredChanges(
-            strings: CircleMemoryDeferredChanges.Strings,
-        ): CircleMemoryDeferredChanges.Dependencies
-
         fun tools(
             circleMemoryStateUpdater: CircleMemoryStateUpdater,
-            strings: CircleMemoryTools.Strings,
         ): CircleMemoryTools.Dependencies
     }
 
-    data class Strings(
-        val stateDescription: (old: CircleMemoryState, new: CircleMemoryState) -> MarkDown = { old, new ->
-            MarkDown(
-                buildString {
-                    old.forEach { record ->
-                        appendLine("${record.key.markDown.text} ${record.value.value.content}")
-                    }
-                    appendLine()
-                    appendLine("New events:")
-                    new.forEach { record ->
-                        appendLine("${record.key.markDown.text} ${record.value.value.content}")
-                    }
-                }
-            )
-        },
-        val deferredChanges: CircleMemoryDeferredChanges.Strings = CircleMemoryDeferredChanges.Strings(),
-        val tools: CircleMemoryTools.Strings = CircleMemoryTools.Strings(),
-    )
-
     val deferredChanges = CircleMemoryDeferredChanges(
-        dependencies = dependencies.deferredChanges(
-            strings = dependencies.strings.deferredChanges,
-        ),
         initialState = initialState,
         getCurrentState = { state.value },
         applyMemoryUpdates = {
@@ -103,13 +74,23 @@ class CircleMemory(
                 }
 
             },
-            strings = dependencies.strings.tools,
         )
     )
 
     val stateDescription: MarkDown = initialState
         .partition { record -> record.value.age == MemoryRecordAge.New }
         .let { (val newRecords = first, val oldRecords = second) ->
-            dependencies.strings.stateDescription(oldRecords, newRecords)
+            MarkDown(
+                buildString {
+                    oldRecords.forEach { record ->
+                        appendLine("${record.key.markDown.text} ${record.value.value.content}")
+                    }
+                    appendLine()
+                    appendLine("New events:")
+                    newRecords.forEach { record ->
+                        appendLine("${record.key.markDown.text} ${record.value.value.content}")
+                    }
+                }
+            )
         }
 }

@@ -1,14 +1,15 @@
 package org.hnau.bagent.processor.circle.tool
 
-import ai.koog.agents.core.tools.annotations.LLMDescription
 import kotlinx.serialization.Serializable
 import org.hnau.bagent.db.ToolId
 import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.processor.async.AsyncToolInfo
-import org.hnau.commons.gen.pipe.annotations.Pipe
 import kotlin.time.Instant
 
 data object AlarmTool {
+
+    private const val Description: String = "Set an alarm for the given time. " +
+            "When it fires, the result is delivered as a new event."
 
     val id: ToolId = ToolId("alarm")
 
@@ -17,37 +18,20 @@ data object AlarmTool {
         val timestamp: Timestamp,
     )
 
-    @Pipe
-    interface Dependencies {
-
-        val strings: Strings
-    }
-
-    data class Strings(
-        val description: String = "Set an alarm for the given time. " +
-                "When it fires, the result is delivered as a new event.",
-        val result: (Instant) -> MarkDown = { instant ->
-            MarkDown("Alarm fired at $instant.")
-        },
-    )
-
-    fun create(
-        dependencies: Dependencies,
-    ): ToolInfo<Argument, String> = ToolInfo.create<Argument, String>(
-        description = dependencies.strings.description,
+    fun create(): ToolInfo<Argument, String> = ToolInfo.create<Argument, String>(
+        description = Description,
     ) { argument ->
         val instant = argument.timestamp.instant
         instant.await()
-        dependencies.strings.result(instant).text
+        result(instant).text
     }
 
-    fun createAsync(
-        dependencies: Dependencies,
-    ): AsyncToolInfo<Argument, String> = AsyncToolInfo(
-        tool = create(
-            dependencies = dependencies,
-        ),
+    fun createAsync(): AsyncToolInfo<Argument, String> = AsyncToolInfo(
+        tool = create(),
         argumentSerializer = Argument.serializer(),
         responseDescriber = ::MarkDown,
     )
+
+    private fun result(instant: Instant): MarkDown =
+        MarkDown("Alarm fired at $instant.")
 }

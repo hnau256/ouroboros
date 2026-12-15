@@ -10,6 +10,9 @@ import java.sql.DriverManager
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTimedValue
 
+private const val RunningMigrationsMessage: String = "Running database migrations..."
+private const val MigrationsCompleteMessage: String = "Database migrations complete."
+
 @Loggable
 class DBAccessor private constructor(
     private val jdbcUrl: String,
@@ -48,7 +51,7 @@ class DBAccessor private constructor(
             )
             .load()
 
-        logger.d { "Running database migrations..." }
+        logger.d { RunningMigrationsMessage }
 
         val (result, duration) = measureTimedValue {
             withContext(Dispatchers.IO) {
@@ -56,7 +59,9 @@ class DBAccessor private constructor(
             }
         }
 
-        logger.i { "Database migrations complete. ${result.migrationsExecuted} migration(s) applied in $duration" }
+        logger.i {
+            "$MigrationsCompleteMessage ${result.migrationsExecuted} migration(s) applied in $duration"
+        }
     }
 
     companion object {

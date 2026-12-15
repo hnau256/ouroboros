@@ -33,31 +33,16 @@ data object CircleMemoryTools {
 
         val circleMemoryStateUpdater: CircleMemoryStateUpdater
 
-        val strings: Strings
-
-        fun add(
-            strings: AddTool.Strings,
-        ): AddTool.Dependencies
+        fun add(): AddTool.Dependencies
 
         fun replace(
-            strings: ReplaceTool.Strings,
             recordUpdater: RecordUpdater,
         ): ReplaceTool.Dependencies
 
         fun delete(
-            strings: DeleteTool.Strings,
             recordUpdater: RecordUpdater,
         ): DeleteTool.Dependencies
     }
-
-    data class Strings(
-        val recordNotFound: (MemoryRecordId) -> MarkDown = { id ->
-            MarkDown("Memory record ${id.markDown.text} is not found.")
-        },
-        val add: AddTool.Strings = AddTool.Strings(),
-        val replace: ReplaceTool.Strings = ReplaceTool.Strings(),
-        val delete: DeleteTool.Strings = DeleteTool.Strings(),
-    )
 
     fun create(
         dependencies: CircleMemoryTools.Dependencies,
@@ -99,7 +84,7 @@ data object CircleMemoryTools {
                             newState to Some(result)
                         }
                     val result = resultOrNone.getOrElse {
-                        error(dependencies.strings.recordNotFound(id).text)
+                        error(recordNotFound(id).text)
                     }
                     newState to result
                 }
@@ -110,16 +95,13 @@ data object CircleMemoryTools {
             KeyValue(
                 key = AddTool.id,
                 value = AddTool.create(
-                    dependencies = dependencies.add(
-                        strings = dependencies.strings.add,
-                    )
-                )
+                    dependencies = dependencies.add(),
+                ),
             ),
             KeyValue(
                 key = ReplaceTool.id,
                 value = ReplaceTool.create(
                     dependencies = dependencies.replace(
-                        strings = dependencies.strings.replace,
                         recordUpdater = recordUpdater,
                     )
                 )
@@ -128,7 +110,6 @@ data object CircleMemoryTools {
                 key = DeleteTool.id,
                 value = DeleteTool.create(
                     dependencies = dependencies.delete(
-                        strings = dependencies.strings.delete,
                         recordUpdater = recordUpdater,
                     )
                 )
@@ -137,26 +118,23 @@ data object CircleMemoryTools {
     }
 }
 
+private fun recordNotFound(id: MemoryRecordId): MarkDown =
+    MarkDown("Memory record ${id.markDown.text} is not found.")
+
 data object AddTool {
+
+    private const val Description: String = "Add a new memory record. Returns the id of the added record."
+    private const val ContentDescription: String = "The text content of the new memory record."
 
     @Pipe
     interface Dependencies {
 
         val circleMemoryStateUpdater: CircleMemoryStateUpdater
-
-        val strings: Strings
     }
-
-    data class Strings(
-        val description: String = "Add a new memory record. Returns the id of the added record.",
-        val added: (MemoryRecordId) -> MarkDown = { id ->
-            MarkDown("Memory record added with id ${id.markDown.text}.")
-        },
-    )
 
     @Serializable
     data class Argument(
-        @LLMDescription("The text content of the new memory record.")
+        @LLMDescription(ContentDescription)
         val content: String,
     )
 
@@ -165,7 +143,7 @@ data object AddTool {
     fun create(
         dependencies: Dependencies,
     ): ToolInfo<Argument, String> = ToolInfo.create(
-        description = dependencies.strings.description,
+        description = Description,
     ) { argument ->
         val addedId = dependencies
             .circleMemoryStateUpdater
@@ -187,46 +165,38 @@ data object AddTool {
                         newState to id
                     }
             }
-        dependencies.strings.added(addedId).text
+        added(addedId).text
     }
+
+    private fun added(id: MemoryRecordId): MarkDown =
+        MarkDown("Memory record added with id ${id.markDown.text}.")
 }
 
 data object ReplaceTool {
+
+    private const val Description: String = "Replace the only occurrence of a substring in an existing memory record."
+    private const val IdDescription: String =
+        "The numeric id of the memory record, shown in brackets in the Memory records section."
+    private const val ReplaceFromDescription: String =
+        "The exact substring of the record content to replace. It must occur exactly once in the record."
+    private const val ReplaceToDescription: String = "The text that replaces replaceFrom."
+
+    private val Success: MarkDown = MarkDown("Memory record replaced.")
+    private val EmptySubstringToReplace: MarkDown = MarkDown("Cannot replace an empty substring.")
 
     @Pipe
     interface Dependencies {
 
         val recordUpdater: RecordUpdater
-
-        val strings: Strings
     }
-
-    data class Strings(
-        val description: String = "Replace the only occurrence of a substring in an existing memory record.",
-        val success: MarkDown = MarkDown("Memory record replaced."),
-        val substringToReplaceNotFound: (String) -> MarkDown = { substring ->
-            MarkDown("Substring \"$substring\" is not found in the memory record.")
-        },
-        val substringToReplaceFoundMoreThanOneTime: (String) -> MarkDown = { substring ->
-            MarkDown("Substring \"$substring\" occurs more than once in the memory record.")
-        },
-        val unableReplaceSubstringWithSame: (String) -> MarkDown = { substring ->
-            MarkDown("Cannot replace substring \"$substring\" with itself.")
-        },
-        val emptySubstringToReplace: MarkDown = MarkDown("Cannot replace an empty substring."),
-    )
 
     @Serializable
     data class Argument(
-        @LLMDescription(
-            "The numeric id of the memory record, shown in brackets in the Memory records section.",
-        )
+        @LLMDescription(IdDescription)
         val id: Int,
-        @LLMDescription(
-            "The exact substring of the record content to replace. It must occur exactly once in the record.",
-        )
+        @LLMDescription(ReplaceFromDescription)
         val replaceFrom: String,
-        @LLMDescription("The text that replaces replaceFrom.")
+        @LLMDescription(ReplaceToDescription)
         val replaceTo: String,
     )
 
@@ -235,15 +205,15 @@ data object ReplaceTool {
     fun create(
         dependencies: Dependencies,
     ): ToolInfo<Argument, String> = ToolInfo.create(
-        description = dependencies.strings.description,
+        description = Description,
     ) { argument ->
 
         val replaceFrom = argument.replaceFrom
         if (replaceFrom.isEmpty()) {
-            error(dependencies.strings.emptySubstringToReplace.text)
+            error(EmptySubstringToReplace.text)
         }
         if (replaceFrom == argument.replaceTo) {
-            error(dependencies.strings.unableReplaceSubstringWithSame(replaceFrom).text)
+            error(unableReplaceSubstringWithSame(replaceFrom).text)
         }
 
         dependencies.recordUpdater.updateRecord(
@@ -253,7 +223,7 @@ data object ReplaceTool {
             val oldContent = recordToUpdate.content
             val firstOccurrenceIndex = oldContent.indexOf(replaceFrom)
             if (firstOccurrenceIndex < 0) {
-                error(dependencies.strings.substringToReplaceNotFound(replaceFrom).text)
+                error(substringToReplaceNotFound(replaceFrom).text)
             }
 
             val nextOccurrenceIndex = oldContent.indexOf(
@@ -262,10 +232,7 @@ data object ReplaceTool {
             )
             if (nextOccurrenceIndex != -1) {
                 error(
-                    dependencies
-                        .strings
-                        .substringToReplaceFoundMoreThanOneTime(replaceFrom)
-                        .text
+                    substringToReplaceFoundMoreThanOneTime(replaceFrom).text
                 )
             }
 
@@ -280,30 +247,35 @@ data object ReplaceTool {
             newRecord to Unit
         }
 
-        dependencies.strings.success.text
+        Success.text
     }
+
+    private fun substringToReplaceNotFound(substring: String): MarkDown =
+        MarkDown("Substring \"$substring\" is not found in the memory record.")
+
+    private fun substringToReplaceFoundMoreThanOneTime(substring: String): MarkDown =
+        MarkDown("Substring \"$substring\" occurs more than once in the memory record.")
+
+    private fun unableReplaceSubstringWithSame(substring: String): MarkDown =
+        MarkDown("Cannot replace substring \"$substring\" with itself.")
 }
 
 data object DeleteTool {
+
+    private const val Description: String = "Delete an existing memory record by its numeric id."
+    private const val IdDescription: String =
+        "The numeric id of the memory record, shown in brackets in the Memory records section."
+    private val Success: MarkDown = MarkDown("Memory record deleted.")
 
     @Pipe
     interface Dependencies {
 
         val recordUpdater: RecordUpdater
-
-        val strings: Strings
     }
-
-    data class Strings(
-        val description: String = "Delete an existing memory record by its numeric id.",
-        val success: MarkDown = MarkDown("Memory record deleted."),
-    )
 
     @Serializable
     data class Argument(
-        @LLMDescription(
-            "The numeric id of the memory record, shown in brackets in the Memory records section.",
-        )
+        @LLMDescription(IdDescription)
         val id: Int,
     )
 
@@ -312,12 +284,12 @@ data object DeleteTool {
     fun create(
         dependencies: Dependencies,
     ): ToolInfo<Argument, String> = ToolInfo.create(
-        description = dependencies.strings.description,
+        description = Description,
     ) { argument ->
         dependencies.recordUpdater.updateRecord(
             id = argument.id.let(::MemoryRecordId),
         ) { null to Unit }
 
-        dependencies.strings.success.text
+        Success.text
     }
 }

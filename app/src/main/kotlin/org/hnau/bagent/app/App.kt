@@ -5,8 +5,8 @@ import kotlinx.coroutines.awaitCancellation
 import org.hnau.bagent.app.utils.server.HandleUIServerDependencies
 import org.hnau.bagent.app.utils.server.handleUIServer
 import org.hnau.bagent.db.utils.DBAccessor
-import org.hnau.bagent.processor.circle.CircleConfig
 import org.hnau.bagent.processor.UsersProcessor
+import org.hnau.bagent.processor.circle.CircleConfig
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import java.io.File
 
@@ -17,12 +17,9 @@ data object App {
 
         val dbFile: File
 
-        val strings: Strings
-
         val circleConfig: CircleConfig
 
         fun usersProcessor(
-            strings: UsersProcessor.Strings,
             dbAccessor: DBAccessor,
         ): UsersProcessor.Dependencies
 
@@ -33,10 +30,6 @@ data object App {
 
         companion object
     }
-
-    data class Strings(
-        val usersProcessor: UsersProcessor.Strings = UsersProcessor.Strings(),
-    )
 
     suspend fun launch(
         scope: CoroutineScope,
@@ -51,7 +44,6 @@ data object App {
             scope = scope,
             dependencies = dependencies.usersProcessor(
                 dbAccessor = dbAccessor,
-                strings = dependencies.strings.usersProcessor,
             ),
         )
 

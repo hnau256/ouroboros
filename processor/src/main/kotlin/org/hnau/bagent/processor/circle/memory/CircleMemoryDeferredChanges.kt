@@ -7,33 +7,13 @@ import org.hnau.bagent.dto.memory.MemoryRecord
 import org.hnau.bagent.processor.changes.DeferredChanges
 import org.hnau.bagent.processor.memory.dto.MemoryRecordId
 import org.hnau.bagent.processor.memory.dto.markDown
-import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.foldNullable
 
 class CircleMemoryDeferredChanges(
-    private val dependencies: Dependencies,
     initialState: CircleMemoryState,
     private val getCurrentState: () -> CircleMemoryState,
     private val applyMemoryUpdates: suspend () -> Unit,
 ) : DeferredChanges {
-
-    @Pipe
-    interface Dependencies {
-
-        val strings: Strings
-    }
-
-    data class Strings(
-        val addedItem: (id: MemoryRecordId, content: MemoryRecord) -> MarkDown = { id, content ->
-            MarkDown("- added ${id.markDown.text}: ${content.content}")
-        },
-        val changedItem: (id: MemoryRecordId, from: String, to: String) -> MarkDown = { id, from, to ->
-            MarkDown("- changed ${id.markDown.text}: $from -> $to")
-        },
-        val deletedItem: (id: MemoryRecordId) -> MarkDown = { id ->
-            MarkDown("- deleted ${id.markDown.text}")
-        },
-    )
 
     private var reviewedState: CircleMemoryState = initialState
 
@@ -55,14 +35,14 @@ class CircleMemoryDeferredChanges(
                 val currentContent = record.value.value
                 previousContentById[record.key].foldNullable(
                     ifNull = {
-                        add(dependencies.strings.addedItem(record.key, currentContent))
+                        add(addedItem(record.key, currentContent))
                     },
                     ifNotNull = { previousContent ->
                         if (previousContent == currentContent.content) {
                             return@foldNullable
                         }
                         add(
-                            dependencies.strings.changedItem(
+                            changedItem(
                                 record.key,
                                 previousContent,
                                 currentContent.content,
@@ -73,7 +53,7 @@ class CircleMemoryDeferredChanges(
             }
             previousState.forEach { record ->
                 if (record.key !in currentContentById) {
-                    add(dependencies.strings.deletedItem(record.key))
+                    add(deletedItem(record.key))
                 }
             }
         }
@@ -89,3 +69,12 @@ class CircleMemoryDeferredChanges(
         applyMemoryUpdates()
     }
 }
+
+private fun addedItem(id: MemoryRecordId, content: MemoryRecord): MarkDown =
+    MarkDown("- added ${id.markDown.text}: ${content.content}")
+
+private fun changedItem(id: MemoryRecordId, from: String, to: String): MarkDown =
+    MarkDown("- changed ${id.markDown.text}: $from -> $to")
+
+private fun deletedItem(id: MemoryRecordId): MarkDown =
+    MarkDown("- deleted ${id.markDown.text}")

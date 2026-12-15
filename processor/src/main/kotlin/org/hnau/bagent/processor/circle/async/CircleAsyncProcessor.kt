@@ -30,55 +30,7 @@ class CircleAsyncProcessor(
     interface Dependencies {
 
         val asyncRegistry: AsyncRegistry
-
-        val strings: Strings
     }
-
-    data class Strings(
-        val stateDescription: (active: List<AsyncLaunchInfo>) -> MarkDown = { active ->
-            active.isEmpty().foldBoolean(
-                ifTrue = {
-                    MarkDown("No active async tasks.")
-                },
-                ifFalse = {
-                    MarkDown(
-                        active.joinToString("\n") { launchInfo ->
-                            "- ${launchInfo.description.markDown.text} " +
-                                    "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.serializedArgument})"
-                        }
-                    )
-                },
-            )
-        },
-        val scheduled: (launches: NonEmptyList<AsyncLaunchInfo>) -> MarkDown = { launches ->
-            MarkDown(
-                "The following async tasks will be launched after the circle finishes:\n" +
-                        launches.joinToString("\n") { launchInfo ->
-                            "- ${launchInfo.description.markDown.text}"
-                        }
-            )
-        },
-        val toolNotFound: (id: ToolId) -> MarkDown = { id ->
-            MarkDown("Tool \"${id.id}\" is not available, so the async task cannot be launched.")
-        },
-        val unableParseArgument: (id: ToolId, error: Throwable) -> MarkDown = { id, error ->
-            MarkDown(
-                "Arguments of tool \"${id.id}\" cannot be parsed, so the async task cannot be launched: " +
-                        "${error.message}"
-            )
-        },
-        val launchErrors: (errors: NonEmptyList<MarkDown>) -> MarkDown = { errors ->
-            MarkDown(
-                "Some async tasks could not be launched:\n" +
-                        errors.joinToString("\n") { error ->
-                            "- ${error.text}"
-                        }
-            )
-        },
-        val toolDescriptionSuffix: String = " Tool will return immediately. " +
-                "Real execution will be launched after circle.",
-        val scheduledResponse: String = "Tool scheduled after circle",
-    )
 
     private data class State(
         val reviewed: List<AsyncLaunchInfo>,
@@ -119,12 +71,12 @@ class CircleAsyncProcessor(
         .asyncRegistry
         .active
         .value
-        .let(dependencies.strings.stateDescription)
+        .let(::stateDescription)
 
     private fun <I, O> AsyncToolInfo<I, O>.toAsyncScheduler(
         id: ToolId,
     ): ToolInfo<Described<I>, String> = ToolInfo(
-        description = tool.description + dependencies.strings.toolDescriptionSuffix,
+        description = tool.description + ToolDescriptionSuffix,
         inType = KSerializerTypeToken(Described.serializer(argumentSerializer)),
         outType = typeToken<String>(),
     ) { argument ->
@@ -142,7 +94,7 @@ class CircleAsyncProcessor(
                 )
             ) to Unit
         }
-        dependencies.strings.scheduledResponse
+        ScheduledResponse
     }
 
     override fun getNotReviewedUpdatesAndMarkThemAsReviewed(): MarkDown? = updateState { current ->
@@ -158,7 +110,7 @@ class CircleAsyncProcessor(
                 reviewed = current.reviewed + nonEmptyNotReviewed,
                 notReviewed = emptyList(),
             ),
-            second = dependencies.strings.scheduled(nonEmptyNotReviewed),
+            second = scheduled(nonEmptyNotReviewed),
         )
     }
 
@@ -167,19 +119,53 @@ class CircleAsyncProcessor(
             .toNonEmptyListOrNull()
             ?: return@either
 
-        val strings = dependencies.strings
-
         dependencies
             .asyncRegistry
             .launch(nonEmptyLaunches)
             .mapLeft { errors ->
                 raise(
-                    strings.launchErrors(
+                    launchErrors(
                         errors.map { error ->
-                            error.describe(strings = strings)
+                            error.describe()
                         }
                     )
                 )
             }
     }
 }
+
+private const val ToolDescriptionSuffix: String = " Tool will return immediately. " +
+        "Real execution will be launched after circle."
+
+private const val ScheduledResponse: String = "Tool scheduled after circle"
+
+private fun stateDescription(active: List<AsyncLaunchInfo>): MarkDown =
+    active.isEmpty().foldBoolean(
+        ifTrue = {
+            MarkDown("No active async tasks.")
+        },
+        ifFalse = {
+            MarkDown(
+                active.joinToString("\n") { launchInfo ->
+                    "- ${launchInfo.description.markDown.text} " +
+                            "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.serializedArgument})"
+                }
+            )
+        },
+    )
+
+private fun scheduled(launches: NonEmptyList<AsyncLaunchInfo>): MarkDown =
+    MarkDown(
+        "The following async tasks will be launched after the circle finishes:\n" +
+                launches.joinToString("\n") { launchInfo ->
+                    "- ${launchInfo.description.markDown.text}"
+                }
+    )
+
+private fun launchErrors(errors: NonEmptyList<MarkDown>): MarkDown =
+    MarkDown(
+        "Some async tasks could not be launched:\n" +
+                errors.joinToString("\n") { error ->
+                    "- ${error.text}"
+                }
+    )

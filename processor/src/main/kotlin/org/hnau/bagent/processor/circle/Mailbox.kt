@@ -29,17 +29,10 @@ class Mailbox internal constructor(
 
         val factory: Factory
 
-        val strings: Strings
-
         fun sendMessageTool(
             send: suspend (MessageToUser) -> Unit,
-            strings: SendMessageToUserTool.Strings,
         ): SendMessageToUserTool.Dependencies
     }
-
-    data class Strings(
-        val sendMessageTool: SendMessageToUserTool.Strings = SendMessageToUserTool.Strings(),
-    )
 
     val messages: StateFlow<List<Timestamped<MessageToUser>>> field =
         dependencies.factory.initialMessages.toMutableStateFlowAsInitial()
@@ -64,7 +57,6 @@ class Mailbox internal constructor(
             value = SendMessageToUserTool.create(
                 dependencies = dependencies.sendMessageTool(
                     send = ::send,
-                    strings = dependencies.strings.sendMessageTool,
                 ),
             ),
         ),

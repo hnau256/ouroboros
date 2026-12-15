@@ -105,7 +105,6 @@ class UIServerTest {
                     scope = scope,
                     dependencies = UsersProcessorDependenciesImpl(
                         dbAccessor = dbAccessor,
-                        strings = UsersProcessor.Strings(),
                         circleConfig = CircleConfig(maxIterations = 40),
                     ),
                 )

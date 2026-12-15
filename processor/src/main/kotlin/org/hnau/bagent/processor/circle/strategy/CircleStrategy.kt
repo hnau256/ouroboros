@@ -22,6 +22,17 @@ import org.hnau.commons.kotlin.foldNullable
 import org.hnau.commons.kotlin.it
 
 
+private val CallAgain: MarkDown = MarkDown("Call finish again to confirm, or continue working.")
+private val PlainTextDoesNotEndCircle: MarkDown = MarkDown(
+    "You must call the finish tool when you are done. Plain text does not end the circle."
+)
+private val MustBeCalledOnce: MarkDown = MarkDown(
+    "The finish tool must be called at most once per response."
+)
+
+private fun iterationLimitExceeded(limit: Int): MarkDown =
+    MarkDown("Circle iteration limit ($limit) exceeded")
+
 data class CircleStrategy(
     private val dependencies: Dependencies,
 ) : AIAgentFunctionalStrategy<String, Unit> {
@@ -31,28 +42,8 @@ data class CircleStrategy(
 
         val circleConfig: CircleConfig
 
-        val strings: Strings
-
         val deferredChanges: DeferredChanges
-
-        fun finishTool(
-            strings: FinishTool.Strings,
-        ): FinishTool.Dependencies
     }
-
-    data class Strings(
-        val iterationLimitExceeded: (limit: Int) -> MarkDown = { limit ->
-            MarkDown("Circle iteration limit ($limit) exceeded")
-        },
-        val callAgain: MarkDown = MarkDown("Call finish again to confirm, or continue working."),
-        val plainTextDoesNotEndCircle: MarkDown = MarkDown(
-            "You must call the finish tool when you are done. Plain text does not end the circle."
-        ),
-        val mustBeCalledOnce: MarkDown = MarkDown(
-            "The finish tool must be called at most once per response."
-        ),
-        val finishTool: FinishTool.Strings = FinishTool.Strings(),
-    )
 
     private data class NotFinished(
         val message: MarkDown,
@@ -73,7 +64,7 @@ data class CircleStrategy(
         while (response != null) {
 
             if (iteration >= maxIterations) {
-                error(dependencies.strings.iterationLimitExceeded(maxIterations))
+                error(iterationLimitExceeded(maxIterations).text)
             }
 
             iteration++
@@ -106,7 +97,7 @@ data class CircleStrategy(
             return context.sendToolResults(
                 otherResults + finishCallResult(
                     call = finishCalls.first(),
-                    output = dependencies.strings.mustBeCalledOnce,
+                    output = MustBeCalledOnce,
                     isSuccess = false,
                 )
             )
@@ -118,7 +109,7 @@ data class CircleStrategy(
             return otherResults.toNonEmptyListOrNull().foldNullable(
                 ifNull = {
                     context.requestLLM(
-                        dependencies.strings.plainTextDoesNotEndCircle.text,
+                        PlainTextDoesNotEndCircle.text,
                     )
                 },
                 ifNotNull = { otherResults ->
@@ -167,7 +158,7 @@ data class CircleStrategy(
         if (notReviewedUpdates != null) {
             val message = listOf(
                 notReviewedUpdates,
-                dependencies.strings.callAgain,
+                CallAgain,
             ).joinToString(
                 separator = "\n\n",
             ) { content ->
@@ -193,11 +184,7 @@ data class CircleStrategy(
     val tools: List<KeyValue<ToolId, ToolInfo<*, *>>> = listOf(
         KeyValue(
             key = FinishTool.id,
-            value = FinishTool.createInfo(
-                dependencies = dependencies.finishTool(
-                    strings = dependencies.strings.finishTool,
-                )
-            )
+            value = FinishTool.createInfo(),
         )
     )
 }

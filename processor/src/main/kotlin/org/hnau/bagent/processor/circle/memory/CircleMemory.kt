@@ -1,33 +1,43 @@
 package org.hnau.bagent.processor.circle.memory
 
-import ai.koog.agents.core.tools.ToolRegistry
-import arrow.core.Either
-import arrow.core.raise.either
 import org.hnau.bagent.db.ToolId
 import org.hnau.bagent.dto.markdown.MarkDown
-import org.hnau.bagent.dto.memory.MemoryRecordId
-import org.hnau.bagent.dto.memory.MemoryRecords
-import org.hnau.bagent.dto.memory.MemoryState
-import org.hnau.bagent.dto.memory.MemoryUpdate
-import org.hnau.bagent.dto.memory.MemoryUpdateError
-import org.hnau.bagent.dto.memory.applyUpdates
-import org.hnau.bagent.dto.memory.markDown
-import org.hnau.bagent.dto.memory.nextRecordId
-import org.hnau.bagent.processor.circle.joinToMarkDown
+import org.hnau.bagent.dto.memory.MemoryRecord
+import org.hnau.bagent.dto.memory.MemoryRecordAge
+import org.hnau.bagent.dto.memory.MemoryRecordAgeValues
 import org.hnau.bagent.processor.circle.tool.ToolInfo
+import org.hnau.bagent.processor.memory.dto.CircleMemoryState
+import org.hnau.bagent.processor.memory.dto.MemoryRecordId
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.Mutable
-import org.hnau.commons.kotlin.foldNullable
 
 class CircleMemory(
-    initialState: MemoryState,
+    initialRecords: MemoryRecordAgeValues<List<MemoryRecord>>,
     dependencies: Dependencies,
-    updateMemory: suspend (
-        updates: List<MemoryUpdate>,
-        readUpTo: MemoryRecordId?,
-    ) -> Either<MemoryUpdateError, MemoryState>,
+    updateMemory: suspend (List<MemoryRecord>) -> Unit,
 ) {
+
+    private val initialState: CircleMemoryState = MemoryRecordAge
+        .entries
+        .flatMap { age ->
+            initialRecords[age].map { record ->
+                Aged(
+                    age = age,
+                    value = record,
+                )
+            }
+        }
+        .mapIndexed { index, agedRecord ->
+            KeyValue(
+                key = MemoryRecordId(index),
+                value = agedRecord,
+            )
+        }
+
+    private val state: Mutable<CircleMemoryState> = Mutable(
+        value = initialState,
+    )
 
     @Pipe
     interface Dependencies {
@@ -39,8 +49,7 @@ class CircleMemory(
         ): CircleMemoryDeferredChanges.Dependencies
 
         fun tools(
-            addUpdate: (MemoryUpdate) -> Either<MarkDown, Unit>,
-            nextRecordId: () -> MemoryRecordId,
+            circleMemoryStateUpdater: CircleMemoryStateUpdater,
             strings: CircleMemoryTools.Strings,
         ): CircleMemoryTools.Dependencies
     }
@@ -63,72 +72,46 @@ class CircleMemory(
                     "Never lose unfinished work just to keep memory short. " +
                     "You can update memory with memory_add, memory_replace and memory_delete tools."
         ),
-        val prompt: (old: MemoryRecords, new: MemoryRecords) -> MarkDown = { old, new ->
-            MarkDown(
-                buildString {
-                    old.forEach { record ->
-                        appendLine("${record.key.markDown.text} ${record.value.content}")
-                    }
-                    appendLine()
-                    appendLine("New events:")
-                    new.forEach { record ->
-                        appendLine("${record.key.markDown.text} ${record.value.content}")
-                    }
-                }
-            )
+        val prompt: (old: CircleMemoryState, new: CircleMemoryState) -> MarkDown = { old, new ->
+            TODO()
         },
         val deferredChanges: CircleMemoryDeferredChanges.Strings = CircleMemoryDeferredChanges.Strings(),
         val tools: CircleMemoryTools.Strings = CircleMemoryTools.Strings(),
     )
 
-    private val state: Mutable<MemoryStateOverwrite> = MemoryStateOverwrite(
-        reviewed = initialState.records,
-        notReviewed = initialState.records,
-    ).let(::Mutable)
-
     val deferredChanges = CircleMemoryDeferredChanges(
         dependencies = dependencies.deferredChanges(
             strings = dependencies.strings.deferredChanges,
         ),
-        currentMemoryState = initialState,
-        state = state,
-        updateMemory = updateMemory,
+        initialState = initialState,
+        getCurrentState = { state.value },
+        applyMemoryUpdates = {
+            updateMemory(
+                state
+                    .value
+                    .map { (val record = value) ->
+                        record.value
+                    }
+            )
+        }
     )
 
     val tools: List<KeyValue<ToolId, ToolInfo<*, *>>> = CircleMemoryTools.create(
         dependencies = dependencies.tools(
-            addUpdate = { update ->
-                either {
-                    state.value = state.value.copy(
-                        notReviewed = state
-                            .value
-                            .notReviewed
-                            .applyUpdates(update)
-                            .bind()
-                    )
-                }.mapLeft { error ->
-                    error.describe(
-                        strings = dependencies.strings.deferredChanges.errors,
-                    )
+            circleMemoryStateUpdater = object : CircleMemoryStateUpdater {
+
+                override fun <R> updateCircleMemoryState(
+                    update: (CircleMemoryState) -> Pair<CircleMemoryState, R>,
+                ): R {
+                    (val newState = first, val result = second) = update(state.value)
+                    state.value = newState
+                    return result
                 }
+
             },
-            nextRecordId = { state.value.notReviewed.nextRecordId },
             strings = dependencies.strings.tools,
         )
     )
 
-    val prompt: MarkDown = initialState
-        .records
-        .partition { record ->
-            initialState.readUpTo.foldNullable(
-                ifNull = { false },
-                ifNotNull = { readUpTo -> record.key.id <= readUpTo.id },
-            )
-        }
-        .let { (val oldRecords = first, val newRecords = second) ->
-            listOf(
-                dependencies.strings.instruction,
-                dependencies.strings.prompt(oldRecords, newRecords),
-            ).joinToMarkDown()
-        }
+    val prompt: MarkDown = TODO()
 }

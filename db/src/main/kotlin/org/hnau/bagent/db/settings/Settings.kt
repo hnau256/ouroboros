@@ -4,12 +4,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import org.hnau.bagent.db.DatabaseMappers
 import org.hnau.bagent.db.readUsersWithSettings
 import org.hnau.bagent.db.utils.DBAccessor
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
-import org.hnau.bagent.dto.memory.MemoryState
+import org.hnau.bagent.dto.memory.MemoryRecord
+import org.hnau.bagent.dto.memory.MemoryRecordAgeValues
 import org.hnau.bagent.dto.user.UserId
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
@@ -23,7 +25,7 @@ import kotlin.time.Instant
 
 class Settings private constructor(
     val llmConfig: Setting<LLMConnectionConfig?>,
-    val memory: Setting<MemoryState>,
+    val memory: Setting<MemoryRecordAgeValues<List<MemoryRecord>>>,
     val lastReadMessageTimestamp: Setting<Instant?>,
 ) {
 
@@ -100,11 +102,18 @@ class Settings private constructor(
                     createDefaultValue = { null },
                     writeToDB = writeToDB,
                 ),
+                //MemoryRecordAgeValues<List<MemoryRecord>>
                 memory = createSetting(
                     column = UserSettingsColumn.Memory,
                     valuesFromDB = valuesFromDB,
-                    mapper = Json.toMapper(MemoryState.serializer()),
-                    createDefaultValue = { MemoryState.Empty },
+                    mapper = Json.toMapper(
+                        serializer = MemoryRecordAgeValues.serializer(
+                            typeSerial0 = ListSerializer(
+                                elementSerializer = MemoryRecord.serializer(),
+                            )
+                        )
+                    ),
+                    createDefaultValue = { MemoryRecordAgeValues.create { emptyList() } },
                     writeToDB = writeToDB,
                 ),
                 lastReadMessageTimestamp = createSetting(

@@ -1,5 +1,6 @@
-package org.hnau.bagent.dto.memory
+package org.hnau.bagent.processor.memory.dto
 
+import org.hnau.bagent.dto.memory.MemoryRecord
 import org.hnau.commons.gen.fold.annotations.Fold
 
 @Fold

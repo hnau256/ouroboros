@@ -88,11 +88,11 @@ data object MainCircleIteration {
             .awaitStateWithNewRecords()
 
         val memory = CircleMemory(
-            initialState = initialMemoryState,
+            initialRecords = initialMemoryState,
             dependencies = dependencies.circleMemory(
                 strings = dependencies.strings.memory,
             ),
-            updateMemory = dependencies.memory::update,
+            updateMemory = dependencies.memory::updateOldAndMoveNewToOld,
         )
 
         val circleAsyncRegistry = dependencies

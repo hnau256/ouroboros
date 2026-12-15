@@ -1,4 +1,4 @@
-package org.hnau.bagent.dto.memory
+package org.hnau.bagent.processor.memory.dto
 
 import kotlinx.serialization.Serializable
 import kotlin.jvm.JvmInline

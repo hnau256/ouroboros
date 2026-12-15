@@ -1,10 +1,7 @@
 package org.hnau.bagent.processor.async
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.serialization.json.JsonElement
-import org.hnau.bagent.db.Description
 import org.hnau.bagent.db.ToolId
-import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.dto.memory.MemoryRecord
 import org.hnau.bagent.processor.circle.async.CircleAsyncProcessor
 import org.hnau.bagent.processor.memory.Memory
@@ -38,12 +35,9 @@ class AsyncProcessor(
                 .memory
                 .addNewRecord(
                     MemoryRecord(
-                        content = asyncCompleted(
-                            id = launchInfo.id,
-                            description = launchInfo.description,
-                            serializedArgument = launchInfo.serializedArgument,
-                            result = result,
-                        ).text,
+                        content = "Async task \"${launchInfo.description.markDown.text}\" " +
+                                "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.serializedArgument}) " +
+                                "completed with result:\n${result.text}",
                     )
                 )
         },
@@ -56,14 +50,3 @@ class AsyncProcessor(
         )
     )
 }
-
-private fun asyncCompleted(
-    id: ToolId,
-    description: Description,
-    serializedArgument: JsonElement,
-    result: MarkDown,
-): MarkDown = MarkDown(
-    "Async task \"${description.markDown.text}\" " +
-            "(tool: ${id.id}, arguments: $serializedArgument) " +
-            "completed with result:\n${result.text}"
-)

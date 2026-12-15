@@ -4,7 +4,6 @@ import ai.koog.serialization.KSerializerTypeToken
 import ai.koog.serialization.annotations.InternalKoogSerializationApi
 import ai.koog.serialization.typeToken
 import arrow.core.Either
-import arrow.core.NonEmptyList
 import arrow.core.raise.either
 import arrow.core.toNonEmptyListOrNull
 import kotlinx.serialization.json.Json
@@ -71,7 +70,21 @@ class CircleAsyncProcessor(
         .asyncRegistry
         .active
         .value
-        .let(::stateDescription)
+        .let { active ->
+            active.isEmpty().foldBoolean(
+                ifTrue = {
+                    MarkDown("No active async tasks.")
+                },
+                ifFalse = {
+                    MarkDown(
+                        active.joinToString("\n") { launchInfo ->
+                            "- ${launchInfo.description.markDown.text} " +
+                                    "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.serializedArgument})"
+                        }
+                    )
+                },
+            )
+        }
 
     private fun <I, O> AsyncToolInfo<I, O>.toAsyncScheduler(
         id: ToolId,
@@ -111,7 +124,12 @@ class CircleAsyncProcessor(
                 reviewed = current.reviewed + nonEmptyNotReviewed,
                 notReviewed = emptyList(),
             ),
-            second = scheduled(nonEmptyNotReviewed),
+            second = MarkDown(
+                "The following async tasks will be launched after the circle finishes:\n" +
+                        nonEmptyNotReviewed.joinToString("\n") { launchInfo ->
+                            "- ${launchInfo.description.markDown.text}"
+                        }
+            ),
         )
     }
 
@@ -125,43 +143,13 @@ class CircleAsyncProcessor(
             .launch(nonEmptyLaunches)
             .mapLeft { errors ->
                 raise(
-                    launchErrors(
-                        errors.map { error ->
-                            error.describe()
-                        }
+                    MarkDown(
+                        "Some async tasks could not be launched:\n" +
+                                errors.joinToString("\n") { error ->
+                                    "- ${error.describe().text}"
+                                }
                     )
                 )
             }
     }
 }
-
-private fun stateDescription(active: List<AsyncLaunchInfo>): MarkDown =
-    active.isEmpty().foldBoolean(
-        ifTrue = {
-            MarkDown("No active async tasks.")
-        },
-        ifFalse = {
-            MarkDown(
-                active.joinToString("\n") { launchInfo ->
-                    "- ${launchInfo.description.markDown.text} " +
-                            "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.serializedArgument})"
-                }
-            )
-        },
-    )
-
-private fun scheduled(launches: NonEmptyList<AsyncLaunchInfo>): MarkDown =
-    MarkDown(
-        "The following async tasks will be launched after the circle finishes:\n" +
-                launches.joinToString("\n") { launchInfo ->
-                    "- ${launchInfo.description.markDown.text}"
-                }
-    )
-
-private fun launchErrors(errors: NonEmptyList<MarkDown>): MarkDown =
-    MarkDown(
-        "Some async tasks could not be launched:\n" +
-                errors.joinToString("\n") { error ->
-                    "- ${error.text}"
-                }
-    )

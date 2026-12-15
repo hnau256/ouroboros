@@ -7,7 +7,6 @@ import arrow.core.Some
 import arrow.core.getOrElse
 import kotlinx.serialization.Serializable
 import org.hnau.bagent.db.ToolId
-import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.dto.memory.MemoryRecord
 import org.hnau.bagent.dto.memory.MemoryRecordAge
 import org.hnau.bagent.processor.circle.tool.ToolInfo
@@ -84,7 +83,7 @@ data object CircleMemoryTools {
                             newState to Some(result)
                         }
                     val result = resultOrNone.getOrElse {
-                        error(recordNotFound(id).text)
+                        error("Memory record ${id.markDown.text} is not found.")
                     }
                     newState to result
                 }
@@ -117,9 +116,6 @@ data object CircleMemoryTools {
         )
     }
 }
-
-private fun recordNotFound(id: MemoryRecordId): MarkDown =
-    MarkDown("Memory record ${id.markDown.text} is not found.")
 
 data object AddTool {
 
@@ -162,11 +158,8 @@ data object AddTool {
                         newState to id
                     }
             }
-        added(addedId).text
+        "Memory record added with id ${addedId.markDown.text}."
     }
-
-    private fun added(id: MemoryRecordId): MarkDown =
-        MarkDown("Memory record added with id ${id.markDown.text}.")
 }
 
 data object ReplaceTool {
@@ -204,7 +197,7 @@ data object ReplaceTool {
             error("Cannot replace an empty substring.")
         }
         if (replaceFrom == argument.replaceTo) {
-            error(unableReplaceSubstringWithSame(replaceFrom).text)
+            error("Cannot replace substring \"$replaceFrom\" with itself.")
         }
 
         dependencies.recordUpdater.updateRecord(
@@ -214,7 +207,7 @@ data object ReplaceTool {
             val oldContent = recordToUpdate.content
             val firstOccurrenceIndex = oldContent.indexOf(replaceFrom)
             if (firstOccurrenceIndex < 0) {
-                error(substringToReplaceNotFound(replaceFrom).text)
+                error("Substring \"$replaceFrom\" is not found in the memory record.")
             }
 
             val nextOccurrenceIndex = oldContent.indexOf(
@@ -222,9 +215,7 @@ data object ReplaceTool {
                 startIndex = firstOccurrenceIndex + 1,
             )
             if (nextOccurrenceIndex != -1) {
-                error(
-                    substringToReplaceFoundMoreThanOneTime(replaceFrom).text
-                )
+                error("Substring \"$replaceFrom\" occurs more than once in the memory record.")
             }
 
             val newContent = oldContent.replaceRange(
@@ -240,15 +231,6 @@ data object ReplaceTool {
 
         "Memory record replaced."
     }
-
-    private fun substringToReplaceNotFound(substring: String): MarkDown =
-        MarkDown("Substring \"$substring\" is not found in the memory record.")
-
-    private fun substringToReplaceFoundMoreThanOneTime(substring: String): MarkDown =
-        MarkDown("Substring \"$substring\" occurs more than once in the memory record.")
-
-    private fun unableReplaceSubstringWithSame(substring: String): MarkDown =
-        MarkDown("Cannot replace substring \"$substring\" with itself.")
 }
 
 data object DeleteTool {

@@ -16,7 +16,6 @@ import org.hnau.bagent.processor.memory.Memory
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import kotlin.time.Clock
-import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 data object MainCircleIteration {
@@ -79,9 +78,7 @@ data object MainCircleIteration {
         val circleUserMessage = listOf(
             KeyValue(
                 key = "Now",
-                value = CirclePrompt.now(
-                    Clock.System.now(),
-                ),
+                value = MarkDown("Current time: ${Clock.System.now()} (UTC)."),
             ),
             KeyValue(
                 key = CirclePrompt.MemoryTitle,
@@ -178,6 +175,4 @@ private object CirclePrompt {
                 "Plain assistant text is internal and invisible. " +
                 "Send a message only when the user needs to know something; not every event requires a reply."
     )
-
-    fun now(instant: Instant): MarkDown = MarkDown("Current time: $instant (UTC).")
 }

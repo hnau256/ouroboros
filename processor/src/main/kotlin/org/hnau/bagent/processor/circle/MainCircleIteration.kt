@@ -85,7 +85,7 @@ data object MainCircleIteration {
 
         val initialMemoryState = dependencies
             .memory
-            .awaitStateWithNewRecordsAndMoveNewToOld()
+            .awaitStateWithNewRecords()
 
         val memory = CircleMemory(
             initialRecords = initialMemoryState,

@@ -51,7 +51,9 @@ data object CircleMemoryTools {
     }
 
     data class Strings(
-        val recordNotFound: (MemoryRecordId) -> MarkDown = TODO(),
+        val recordNotFound: (MemoryRecordId) -> MarkDown = { id ->
+            MarkDown("Memory record ${id.markDown.text} is not found.")
+        },
         val add: AddTool.Strings = AddTool.Strings(),
         val replace: ReplaceTool.Strings = ReplaceTool.Strings(),
         val delete: DeleteTool.Strings = DeleteTool.Strings(),
@@ -97,7 +99,7 @@ data object CircleMemoryTools {
                             newState to Some(result)
                         }
                     val result = resultOrNone.getOrElse {
-                        error(dependencies.strings.recordNotFound(id))
+                        error(dependencies.strings.recordNotFound(id).text)
                     }
                     newState to result
                 }
@@ -177,7 +179,7 @@ data object AddTool {
                         val newRecord = KeyValue(
                             key = id,
                             value = Aged(
-                                age = MemoryRecordAge.New,
+                                age = MemoryRecordAge.Old,
                                 value = MemoryRecord(argument.content)
                             )
                         )
@@ -200,11 +202,18 @@ data object ReplaceTool {
     }
 
     data class Strings(
-        val description: String = "Replace the first occurrence of a substring in an existing memory record.",
+        val description: String = "Replace the only occurrence of a substring in an existing memory record.",
         val success: MarkDown = MarkDown("Memory record replaced."),
-        val substringToReplaceNotFound: (String) -> MarkDown = TODO(),
-        val substringToReplaceFoundMoreThanOneTime: (String) -> MarkDown = TODO(),
-        val unableReplaceSubstringWithSame: (String) -> MarkDown = TODO(),
+        val substringToReplaceNotFound: (String) -> MarkDown = { substring ->
+            MarkDown("Substring \"$substring\" is not found in the memory record.")
+        },
+        val substringToReplaceFoundMoreThanOneTime: (String) -> MarkDown = { substring ->
+            MarkDown("Substring \"$substring\" occurs more than once in the memory record.")
+        },
+        val unableReplaceSubstringWithSame: (String) -> MarkDown = { substring ->
+            MarkDown("Cannot replace substring \"$substring\" with itself.")
+        },
+        val emptySubstringToReplace: MarkDown = MarkDown("Cannot replace an empty substring."),
     )
 
     @Serializable
@@ -214,10 +223,10 @@ data object ReplaceTool {
         )
         val id: Int,
         @LLMDescription(
-            "The exact substring of the record content to replace. It must be present in the record.",
+            "The exact substring of the record content to replace. It must occur exactly once in the record.",
         )
         val replaceFrom: String,
-        @LLMDescription("The text that replaces the first occurrence of replaceFrom.")
+        @LLMDescription("The text that replaces replaceFrom.")
         val replaceTo: String,
     )
 
@@ -229,8 +238,12 @@ data object ReplaceTool {
         description = dependencies.strings.description,
     ) { argument ->
 
-        if (argument.replaceFrom == argument.replaceTo) {
-            error(dependencies.strings.unableReplaceSubstringWithSame(argument.replaceFrom))
+        val replaceFrom = argument.replaceFrom
+        if (replaceFrom.isEmpty()) {
+            error(dependencies.strings.emptySubstringToReplace.text)
+        }
+        if (replaceFrom == argument.replaceTo) {
+            error(dependencies.strings.unableReplaceSubstringWithSame(replaceFrom).text)
         }
 
         dependencies.recordUpdater.updateRecord(
@@ -238,22 +251,29 @@ data object ReplaceTool {
         ) { recordToUpdate ->
 
             val oldContent = recordToUpdate.content
-            val newContent = oldContent.replace(
-                oldValue = argument.replaceFrom,
-                newValue = argument.replaceTo,
-            )
-            if (oldContent == newContent) {
-                error(dependencies.strings.substringToReplaceNotFound(argument.replaceFrom))
+            val firstOccurrenceIndex = oldContent.indexOf(replaceFrom)
+            if (firstOccurrenceIndex < 0) {
+                error(dependencies.strings.substringToReplaceNotFound(replaceFrom).text)
             }
 
-            val new2Content = newContent.replace(
-                oldValue = argument.replaceFrom,
-                newValue = argument.replaceTo,
+            val nextOccurrenceIndex = oldContent.indexOf(
+                string = replaceFrom,
+                startIndex = firstOccurrenceIndex + 1,
             )
-            if (new2Content != newContent) {
-                error(dependencies.strings.substringToReplaceFoundMoreThanOneTime(argument.replaceFrom))
+            if (nextOccurrenceIndex != -1) {
+                error(
+                    dependencies
+                        .strings
+                        .substringToReplaceFoundMoreThanOneTime(replaceFrom)
+                        .text
+                )
             }
 
+            val newContent = oldContent.replaceRange(
+                startIndex = firstOccurrenceIndex,
+                endIndex = firstOccurrenceIndex + replaceFrom.length,
+                replacement = argument.replaceTo,
+            )
             val newRecord = MemoryRecord(
                 content = newContent
             )

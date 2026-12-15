@@ -18,6 +18,7 @@ import org.hnau.bagent.processor.changes.DeferredChanges
 import org.hnau.bagent.processor.circle.tool.ToolInfo
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
+import org.hnau.commons.kotlin.foldBoolean
 
 @OptIn(InternalKoogSerializationApi::class)
 class CircleAsyncProcessor(
@@ -39,14 +40,17 @@ class CircleAsyncProcessor(
                     "The task description is a short, unique label used to recognize which task completed; " +
                     "put plans and instructions in memory, not in the task description. " +
                     "Active async tasks are already running; do not schedule them again."
-            val tasks = if (active.isEmpty()) {
-                "No active async tasks."
-            } else {
-                "Active async tasks:\n" + active.joinToString("\n") { launchInfo ->
-                    "- ${launchInfo.description.markDown.text} " +
-                            "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.serializedArgument})"
-                }
-            }
+            val tasks = active.isEmpty().foldBoolean(
+                ifTrue = {
+                    "No active async tasks."
+                },
+                ifFalse = {
+                    "Active async tasks:\n" + active.joinToString("\n") { launchInfo ->
+                        "- ${launchInfo.description.markDown.text} " +
+                                "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.serializedArgument})"
+                    }
+                },
+            )
             MarkDown("$instruction\n$tasks")
         },
         val scheduled: (launches: NonEmptyList<AsyncLaunchInfo>) -> MarkDown = { launches ->

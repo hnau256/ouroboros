@@ -8,6 +8,7 @@ import org.hnau.bagent.processor.changes.DeferredChanges
 import org.hnau.bagent.processor.memory.dto.MemoryRecordId
 import org.hnau.bagent.processor.memory.dto.markDown
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.foldNullable
 
 class CircleMemoryDeferredChanges(
     private val dependencies: Dependencies,
@@ -23,8 +24,8 @@ class CircleMemoryDeferredChanges(
     }
 
     data class Strings(
-        val addedItem: (content: MemoryRecord) -> MarkDown = { content ->
-            MarkDown("- added: ${content.content}")
+        val addedItem: (id: MemoryRecordId, content: MemoryRecord) -> MarkDown = { id, content ->
+            MarkDown("- added ${id.markDown.text}: ${content.content}")
         },
         val changedItem: (id: MemoryRecordId, from: String, to: String) -> MarkDown = { id, from, to ->
             MarkDown("- changed ${id.markDown.text}: $from -> $to")
@@ -41,14 +42,47 @@ class CircleMemoryDeferredChanges(
         if (currentState == reviewedState) {
             return null
         }
+        val previousState = reviewedState
         reviewedState = currentState
-        return TODO(
-            """
-                Added [3] Lorem ipsum
-                Deleted [2] Foo
-                Replaced [9] qw~~tre~~y -> ert
-        """.trimIndent()
-        )
+        val previousContentById = previousState.associate { record ->
+            record.key to record.value.value.content
+        }
+        val currentContentById = currentState.associate { record ->
+            record.key to record.value.value.content
+        }
+        val changes = buildList {
+            currentState.forEach { record ->
+                val currentContent = record.value.value
+                previousContentById[record.key].foldNullable(
+                    ifNull = {
+                        add(dependencies.strings.addedItem(record.key, currentContent))
+                    },
+                    ifNotNull = { previousContent ->
+                        if (previousContent == currentContent.content) {
+                            return@foldNullable
+                        }
+                        add(
+                            dependencies.strings.changedItem(
+                                record.key,
+                                previousContent,
+                                currentContent.content,
+                            )
+                        )
+                    },
+                )
+            }
+            previousState.forEach { record ->
+                if (record.key !in currentContentById) {
+                    add(dependencies.strings.deletedItem(record.key))
+                }
+            }
+        }
+        if (changes.isEmpty()) {
+            return null
+        }
+        return changes
+            .joinToString(separator = "\n") { change -> change.text }
+            .let(::MarkDown)
     }
 
     override suspend fun applyUpdates(): Either<MarkDown, Unit> = either {

@@ -5,8 +5,10 @@ import org.hnau.bagent.dto.markdown.MarkDown
 import org.hnau.bagent.dto.memory.MemoryRecord
 import org.hnau.bagent.dto.memory.MemoryRecordAge
 import org.hnau.bagent.dto.memory.MemoryRecordAgeValues
+import org.hnau.bagent.processor.circle.joinToMarkDown
 import org.hnau.bagent.processor.circle.tool.ToolInfo
 import org.hnau.bagent.processor.memory.dto.MemoryRecordId
+import org.hnau.bagent.processor.memory.dto.markDown
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.Mutable
@@ -67,7 +69,8 @@ class CircleMemory(
                     "1. Read the new events and existing notes.\n" +
                     "2. Do fast actions now.\n" +
                     "3. For future work, schedule an async task and record the plan in memory.\n" +
-                    "4. Clean up memory: remove processed events and anything no longer useful. " +
+                    "4. Clean up memory: new events are already saved to memory. " +
+                    "Delete records only if they are no longer useful. " +
                     "Leave only what the next run needs: user facts, pending plans, and enough context to act.\n" +
                     "5. Call finish.\n" +
                     "Keep memory short, concrete and actionable. " +
@@ -75,7 +78,18 @@ class CircleMemory(
                     "You can update memory with memory_add, memory_replace and memory_delete tools."
         ),
         val prompt: (old: CircleMemoryState, new: CircleMemoryState) -> MarkDown = { old, new ->
-            TODO()
+            MarkDown(
+                buildString {
+                    old.forEach { record ->
+                        appendLine("${record.key.markDown.text} ${record.value.value.content}")
+                    }
+                    appendLine()
+                    appendLine("New events:")
+                    new.forEach { record ->
+                        appendLine("${record.key.markDown.text} ${record.value.value.content}")
+                    }
+                }
+            )
         },
         val deferredChanges: CircleMemoryDeferredChanges.Strings = CircleMemoryDeferredChanges.Strings(),
         val tools: CircleMemoryTools.Strings = CircleMemoryTools.Strings(),
@@ -112,5 +126,12 @@ class CircleMemory(
         )
     )
 
-    val prompt: MarkDown = TODO()
+    val prompt: MarkDown = initialState
+        .partition { record -> record.value.age == MemoryRecordAge.New }
+        .let { (val newRecords = first, val oldRecords = second) ->
+            listOf(
+                dependencies.strings.instruction,
+                dependencies.strings.prompt(oldRecords, newRecords),
+            ).joinToMarkDown()
+        }
 }

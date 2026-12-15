@@ -22,7 +22,7 @@ class Memory(
     private val setting: Setting<MemoryRecordAgeValues<List<MemoryRecord>>>
         get() = dependencies.settings.memory
 
-    suspend fun awaitStateWithNewRecordsAndMoveNewToOld(): MemoryRecordAgeValues<List<MemoryRecord>> =
+    suspend fun awaitStateWithNewRecords(): MemoryRecordAgeValues<List<MemoryRecord>> =
         setting
             .value
             .first { state ->

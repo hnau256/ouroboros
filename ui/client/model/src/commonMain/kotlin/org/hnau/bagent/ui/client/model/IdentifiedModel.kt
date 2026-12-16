@@ -82,7 +82,8 @@ class IdentifiedModel(
         companion object
     }
 
-    val state: StateFlow<IdentifiedModelStateModel> = state
+    val state: StateFlow<IdentifiedModelStateModel> = dependencies
+        .state
         .state
         .mapWithScope(scope) { scope, logoutedOrLogged ->
             logoutedOrLogged.fold(

@@ -7,7 +7,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import org.hnau.bagent.ui.client.model.IdentifiedModel
 import org.hnau.bagent.ui.client.model.fold
+import org.hnau.commons.app.projector.uikit.state.StateContent
+import org.hnau.commons.app.projector.uikit.transition.TransitionSpec
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.gen.sealup.annotations.SealUp
+import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 
 class IdentifiedProjector(
@@ -24,37 +28,46 @@ class IdentifiedProjector(
         fun logged(): LoggedProjector.Dependencies
     }
 
-    private sealed interface State {
+    @SealUp(
+        variants = [
+            Variant(
+                type = LogoutedProjector::class,
+                identifier = "logouted",
+            ),
+            Variant(
+                type = LoggedProjector::class,
+                identifier = "logged",
+            ),
+        ],
+        wrappedValuePropertyName = "projector",
+        sealedInterfaceName = "IdentifierStateProjector",
+    )
+    interface StackElementProjector {
 
-        data class Logouted(
-            val projector: LogoutedProjector,
-        ) : State
+        @Composable
+        fun Content(
+            contentPadding: PaddingValues,
+        )
 
-        data class Logged(
-            val projector: LoggedProjector,
-        ) : State
+        companion object
     }
 
-    private val state: StateFlow<State> = model
+    private val state: StateFlow<IdentifierStateProjector> = model
         .state
         .mapWithScope(scope) { scope, state ->
             state.fold(
                 ifLogouted = { logouted ->
-                    State.Logouted(
-                        projector = LogoutedProjector(
-                            scope = scope,
-                            model = logouted,
-                            dependencies = dependencies.logouted(),
-                        ),
+                    StackElementProjector.logouted(
+                        scope = scope,
+                        model = logouted,
+                        dependencies = dependencies.logouted(),
                     )
                 },
                 ifLogged = { logged ->
-                    State.Logged(
-                        projector = LoggedProjector(
-                            scope = scope,
-                            model = logged,
-                            dependencies = dependencies.logged(),
-                        ),
+                    StackElementProjector.logged(
+                        scope = scope,
+                        model = logged,
+                        dependencies = dependencies.logged(),
                     )
                 },
             )
@@ -64,14 +77,17 @@ class IdentifiedProjector(
     fun Content(
         contentPadding: PaddingValues,
     ) {
-        when (val state = state.collectAsState().value) {
-            is State.Logouted -> state.projector.Content(
-                contentPadding = contentPadding,
-            )
-
-            is State.Logged -> state.projector.Content(
-                contentPadding = contentPadding,
-            )
-        }
+        state
+            .collectAsState()
+            .value
+            .StateContent(
+                label = "logouted_or_logged",
+                transitionSpec = TransitionSpec.rememberCrossfade(),
+                contentKey = IdentifierStateProjector::ordinal,
+            ) { stateProjector ->
+                stateProjector.Content(
+                    contentPadding = contentPadding,
+                )
+            }
     }
 }

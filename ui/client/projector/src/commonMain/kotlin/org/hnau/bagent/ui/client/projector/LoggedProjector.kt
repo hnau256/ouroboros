@@ -1,28 +1,20 @@
 package org.hnau.bagent.ui.client.projector
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.Modifier
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.StateFlow
 import org.hnau.bagent.ui.client.model.LoggedModel
+import org.hnau.bagent.ui.client.model.LoggedModelStackElementModel
 import org.hnau.bagent.ui.client.model.fold
-import org.hnau.commons.app.projector.fractal.SButton
-import org.hnau.commons.app.projector.fractal.SScreen
-import org.hnau.commons.app.projector.fractal.SText
-import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
-import org.hnau.commons.app.projector.fractal.table.lazy.cell
-import org.hnau.commons.app.projector.uikit.bubble.Bubble
-import org.hnau.commons.app.projector.uikit.bubble.BubblesShower
-import org.hnau.commons.app.projector.uikit.bubble.showBubbles
-import org.hnau.commons.app.projector.utils.Orientation
-import org.hnau.commons.app.projector.utils.TitleOrIcon
+import org.hnau.commons.app.projector.stack.Content
+import org.hnau.commons.app.projector.stack.StackProjectorTail
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.gen.sealup.annotations.SealUp
+import org.hnau.commons.gen.sealup.annotations.Variant
 
 class LoggedProjector(
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val model: LoggedModel,
     private val dependencies: Dependencies,
 ) {
@@ -30,45 +22,55 @@ class LoggedProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
-
-        val bubblesShower: BubblesShower
+        fun main(): MainProjector.Dependencies
     }
 
-    init {
-        dependencies.bubblesShower.showBubbles(
-            scope = scope,
-            bubbles = model
-                .messages
-                .map { message ->
-                    message
-                        .fold(
-                            ifCallFailed = { dependencies.localization.connectionError },
-                        )
-                        .let(::Bubble)
-                },
+    @SealUp(
+        variants = [
+            Variant(
+                type = MainProjector::class,
+                identifier = "main",
+            ),
+        ],
+        wrappedValuePropertyName = "projector",
+        sealedInterfaceName = "LoggedStackElementProjector",
+    )
+    interface StackElementProjector {
+
+        @Composable
+        fun Content(
+            contentPadding: PaddingValues,
         )
+
+        companion object
     }
+
+    private val tail: StateFlow<StackProjectorTail<Int, LoggedStackElementProjector>> =
+        StackProjectorTail(
+            scope = scope,
+            modelsStack = model.stack,
+            extractKey = LoggedModelStackElementModel::ordinal,
+            createProjector = { scope, model ->
+                model.fold(
+                    ifMain = { mainModel ->
+                        StackElementProjector.main(
+                            scope = scope,
+                            model = mainModel,
+                            dependencies = dependencies.main(),
+                        )
+                    },
+                )
+            }
+        )
 
     @Composable
     fun Content(
         contentPadding: PaddingValues,
     ) {
-        SScreen(
-            contentPadding = contentPadding,
-            title = { SText(dependencies.localization.appName) },
-        ) {
-            SLazyTable(
-                orientation = Orientation.Vertical,
-            ) {
-                cell(key = "logout") {
-                    SButton(
-                        modifier = Modifier.fillMaxWidth(),
-                        actionOrElseOrDisabled = model.logout.collectAsState().value,
-                        titleOrIcon = TitleOrIcon.Title(dependencies.localization.logout),
-                    )
-                }
-            }
+        tail.Content { elementProjector ->
+            elementProjector.Content(
+                contentPadding = contentPadding,
+            )
         }
     }
 }

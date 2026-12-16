@@ -2,8 +2,11 @@ package org.hnau.bagent.ui.server.presenter
 
 import kotlinx.coroutines.CoroutineScope
 import org.hnau.bagent.processor.UserProcessor
+import org.hnau.bagent.processor.circle.MainCircle
+import org.hnau.bagent.processor.circle.fold
 import org.hnau.bagent.ui.common.LoggedState
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.remotestate.common.toRemoteState
 
 class LoggedPresenter(
@@ -24,6 +27,10 @@ class LoggedPresenter(
             .userProcessor
             .mainCircle
             .state
+            .mapState(
+                scope = scope,
+                transform = MainCircle.State::toMainCircleState,
+            )
             .toRemoteState(),
     )
 }

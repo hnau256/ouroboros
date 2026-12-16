@@ -1,7 +1,6 @@
 package org.hnau.bagent.ui.common
 
 import kotlinx.serialization.Serializable
-import org.hnau.bagent.dto.MainCircleState
 import org.hnau.remotestate.common.RemoteFunction
 import org.hnau.remotestate.common.RemoteState
 

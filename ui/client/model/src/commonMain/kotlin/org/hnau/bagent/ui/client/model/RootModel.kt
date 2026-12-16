@@ -8,11 +8,13 @@ import org.hnau.bagent.ui.common.RootState
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.getOrInit
 import org.hnau.commons.kotlin.toAccessor
 import org.hnau.remotestate.client.ConnectionState
 import org.hnau.remotestate.client.connectRemoteState
+import org.hnau.remotestate.client.fold
 import org.hnau.remotestate.client.map
 
 class RootModel(
@@ -58,5 +60,11 @@ class RootModel(
             }
         }
 
-    val goBackHandler: GoBackHandler = NeverGoBackHandler
+    val goBackHandler: GoBackHandler = derivedStateFlowOf(scope) {
+        state.state.fold(
+            ifConnecting = { null },
+            ifDisconnected = { _, _, _ -> null },
+            ifConnected = { it.goBackHandler.state },
+        )
+    }
 }

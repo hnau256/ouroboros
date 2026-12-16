@@ -11,10 +11,13 @@ import org.hnau.bagent.ui.common.LoggedState
 import org.hnau.bagent.ui.common.LogoutedState
 import org.hnau.bagent.ui.common.RootState
 import org.hnau.bagent.ui.common.fold
+import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.Loadable
 import org.hnau.commons.kotlin.LoadableStateFlow
+import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
+import org.hnau.commons.kotlin.fold
 import org.hnau.commons.kotlin.getOrInit
 import org.hnau.commons.kotlin.it
 import org.hnau.commons.kotlin.map
@@ -72,4 +75,11 @@ class ConnectedModel(
                 )
             }
         }
+
+    val goBackHandler: GoBackHandler = derivedStateFlowOf(scope) {
+        identified.state.fold(
+            ifLoading = { null },
+            ifReady = { it.goBackHandler.state },
+        )
+    }
 }

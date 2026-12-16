@@ -10,6 +10,7 @@ import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
+import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.getOrInit
 import org.hnau.commons.kotlin.shrinkType
@@ -115,4 +116,8 @@ class IdentifiedModel(
                 },
             )
         }
+
+    val goBackHandler: GoBackHandler = derivedStateFlowOf(scope) {
+        state.state.goBackHandler.state
+    }
 }

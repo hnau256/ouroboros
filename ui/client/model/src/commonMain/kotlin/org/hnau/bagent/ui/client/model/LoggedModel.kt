@@ -9,6 +9,7 @@ import org.hnau.commons.app.model.stack.NonEmptyStack
 import org.hnau.commons.app.model.stack.SkeletonWithModel
 import org.hnau.commons.app.model.stack.goBackHandler
 import org.hnau.commons.app.model.stack.modelsOnly
+import org.hnau.commons.app.model.stack.push
 import org.hnau.commons.app.model.stack.withModels
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
@@ -17,14 +18,18 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowA
 
 class LoggedModel(
     scope: CoroutineScope,
-    skeleton: Skeleton,
+    private val skeleton: Skeleton,
     private val dependencies: Dependencies,
 ) {
 
     @Pipe
     interface Dependencies {
 
-        fun main(): MainModel.Dependencies
+        fun main(
+            settingsOpener: SettingsModel.Opener,
+        ): MainModel.Dependencies
+
+        fun settings(): SettingsModel.Dependencies
     }
 
     @SealUp(
@@ -32,6 +37,10 @@ class LoggedModel(
             Variant(
                 type = MainModel::class,
                 identifier = "main",
+            ),
+            Variant(
+                type = SettingsModel::class,
+                identifier = "settings",
             )
         ],
         sealedInterfaceName = "LoggedModelStackElementModel",
@@ -49,7 +58,11 @@ class LoggedModel(
             Variant(
                 type = MainModel.Skeleton::class,
                 identifier = "main",
-            )
+            ),
+            Variant(
+                type = SettingsModel.Skeleton::class,
+                identifier = "settings",
+            ),
         ],
         sealedInterfaceName = "LoggedModelStackElementSkeleton",
         wrappedValuePropertyName = "skeleton",
@@ -80,6 +93,15 @@ class LoggedModel(
                 )
             }
 
+    private val settingsOpener
+        get() = SettingsModel.Opener(
+            openSettings = {
+                skeleton.stack.push(
+                    ElementSkeleton.settings(),
+                )
+            },
+        )
+
     private fun createModel(
         modelScope: CoroutineScope,
         skeleton: LoggedModelStackElementSkeleton,
@@ -88,7 +110,16 @@ class LoggedModel(
             ElementModel.main(
                 scope = modelScope,
                 skeleton = mainSkeleton,
-                dependencies = dependencies.main(),
+                dependencies = dependencies.main(
+                    settingsOpener = settingsOpener,
+                ),
+            )
+        },
+        ifSettings = { settingsSkeleton ->
+            ElementModel.settings(
+                scope = modelScope,
+                skeleton = settingsSkeleton,
+                dependencies = dependencies.settings(),
             )
         },
     )

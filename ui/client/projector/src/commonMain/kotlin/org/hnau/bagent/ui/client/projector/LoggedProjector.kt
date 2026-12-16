@@ -23,6 +23,8 @@ class LoggedProjector(
     interface Dependencies {
 
         fun main(): MainProjector.Dependencies
+
+        fun settings(): SettingsProjector.Dependencies
     }
 
     @SealUp(
@@ -30,6 +32,10 @@ class LoggedProjector(
             Variant(
                 type = MainProjector::class,
                 identifier = "main",
+            ),
+            Variant(
+                type = SettingsProjector::class,
+                identifier = "settings",
             ),
         ],
         wrappedValuePropertyName = "projector",
@@ -57,6 +63,13 @@ class LoggedProjector(
                             scope = scope,
                             model = mainModel,
                             dependencies = dependencies.main(),
+                        )
+                    },
+                    ifSettings = { settingsModel ->
+                        StackElementProjector.settings(
+                            scope = scope,
+                            model = settingsModel,
+                            dependencies = dependencies.settings(),
                         )
                     },
                 )

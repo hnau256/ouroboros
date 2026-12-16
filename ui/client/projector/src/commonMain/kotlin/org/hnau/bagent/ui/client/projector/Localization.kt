@@ -21,6 +21,7 @@ data class Localization(
     val unknownCredentials: String = "Неверный логин или пароль",
     val connectionError: String = "Не удалось связаться с сервером",
     val logout: String = "Выйти",
+    val settings: String = "Настройки",
 ) {
 
     companion object {

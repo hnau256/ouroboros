@@ -19,13 +19,15 @@ import org.hnau.remotestate.common.CallError
 class MainModel(
     scope: CoroutineScope,
     skeleton: Skeleton,
-    dependencies: Dependencies,
+    private val dependencies: Dependencies,
 ) {
 
     @Pipe
     interface Dependencies {
 
         val state: LoggedState
+
+        val settingsOpener: SettingsModel.Opener
     }
 
     @Serializable
@@ -44,14 +46,11 @@ class MainModel(
     val messages: Flow<Message>
         get() = messagesHolder.messages
 
-    val logout: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>> =
-        actionOrInProgressIfExecuting(scope) {
-            dependencies
-                .state
-                .logout
-                .invokeCatching()
-                .onLeft { error -> messagesHolder.sendMessage(Message.CallFailed(error)) }
-        }
+    fun openSettings() {
+        dependencies
+            .settingsOpener
+            .openSettings()
+    }
 
     val goBackHandler: GoBackHandler
         get() = NeverGoBackHandler

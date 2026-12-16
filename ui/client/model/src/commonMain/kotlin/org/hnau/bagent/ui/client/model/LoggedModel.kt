@@ -1,40 +1,104 @@
 package org.hnau.bagent.ui.client.model
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import org.hnau.bagent.ui.common.LoggedState
-import org.hnau.commons.app.model.messages.SharedMessagesHolder
-import org.hnau.commons.gen.fold.annotations.Fold
-import org.hnau.commons.kotlin.coroutines.ActionOrElse
-import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
-import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
-import org.hnau.remotestate.client.invokeCatching
-import org.hnau.remotestate.common.CallError
+import kotlinx.serialization.Serializable
+import org.hnau.commons.app.model.goback.GoBackHandler
+import org.hnau.commons.app.model.stack.NonEmptyStack
+import org.hnau.commons.app.model.stack.SkeletonWithModel
+import org.hnau.commons.app.model.stack.goBackHandler
+import org.hnau.commons.app.model.stack.modelsOnly
+import org.hnau.commons.app.model.stack.withModels
+import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.gen.sealup.annotations.SealUp
+import org.hnau.commons.gen.sealup.annotations.Variant
+import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 
 class LoggedModel(
     scope: CoroutineScope,
-    private val state: LoggedState,
+    skeleton: Skeleton,
+    private val dependencies: Dependencies,
 ) {
 
-    @Fold
-    sealed interface Message {
+    @Pipe
+    interface Dependencies {
 
-        data class CallFailed(
-            val error: CallError,
-        ) : Message
+        fun main(): MainModel.Dependencies
     }
 
-    private val messagesHolder: SharedMessagesHolder<Message> = SharedMessagesHolder()
+    @SealUp(
+        variants = [
+            Variant(
+                type = MainModel::class,
+                identifier = "main",
+            )
+        ],
+        sealedInterfaceName = "LoggedModelStackElementModel",
+        wrappedValuePropertyName = "model",
+    )
+    interface ElementModel {
 
-    val messages: Flow<Message>
-        get() = messagesHolder.messages
+        val goBackHandler: GoBackHandler
 
-    val logout: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>> =
-        actionOrInProgressIfExecuting(scope) {
-            state
-                .logout
-                .invokeCatching()
-                .onLeft { error -> messagesHolder.sendMessage(Message.CallFailed(error)) }
-        }
+        companion object
+    }
+
+    @SealUp(
+        variants = [
+            Variant(
+                type = MainModel.Skeleton::class,
+                identifier = "main",
+            )
+        ],
+        sealedInterfaceName = "LoggedModelStackElementSkeleton",
+        wrappedValuePropertyName = "skeleton",
+        serializable = true,
+    )
+    interface ElementSkeleton {
+
+        companion object
+    }
+
+    @Serializable
+    data class Skeleton(
+        val stack: MutableStateFlow<NonEmptyStack<LoggedModelStackElementSkeleton>> = NonEmptyStack(
+            tail = ElementSkeleton.main(),
+        ).toMutableStateFlowAsInitial(),
+    )
+
+    private val stackWithModels: StateFlow<NonEmptyStack<SkeletonWithModel<LoggedModelStackElementSkeleton, LoggedModelStackElementModel>>> =
+        skeleton
+            .stack
+            .withModels(
+                scope = scope,
+                getKey = LoggedModelStackElementSkeleton::ordinal,
+            ) { modelScope, skeleton ->
+                createModel(
+                    modelScope = modelScope,
+                    skeleton = skeleton,
+                )
+            }
+
+    private fun createModel(
+        modelScope: CoroutineScope,
+        skeleton: LoggedModelStackElementSkeleton,
+    ): LoggedModelStackElementModel = skeleton.fold(
+        ifMain = { mainSkeleton ->
+            ElementModel.main(
+                scope = modelScope,
+                skeleton = mainSkeleton,
+                dependencies = dependencies.main(),
+            )
+        },
+    )
+
+    val stack: StateFlow<NonEmptyStack<LoggedModelStackElementModel>> =
+        stackWithModels.modelsOnly(scope)
+
+    val goBackHandler: GoBackHandler = stackWithModels.goBackHandler(
+        scope = scope,
+        extractGoBackHandler = LoggedModelStackElementModel::goBackHandler,
+        updateSkeletonStack = skeleton.stack::value::set,
+    )
 }

@@ -9,6 +9,8 @@ import org.hnau.bagent.ui.common.LogoutedState
 import org.hnau.bagent.ui.common.auth.Credentials
 import org.hnau.bagent.ui.common.auth.Login
 import org.hnau.bagent.ui.common.auth.Password
+import org.hnau.commons.app.model.goback.GoBackHandler
+import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.app.model.input.InputModel
 import org.hnau.commons.app.model.input.InputSkeleton
 import org.hnau.commons.app.model.input.InputType
@@ -18,6 +20,7 @@ import org.hnau.commons.app.model.input.factory.toInputModelFactory
 import org.hnau.commons.app.model.input.parser.ParsingMapper
 import org.hnau.commons.app.model.messages.SharedMessagesHolder
 import org.hnau.commons.gen.fold.annotations.Fold
+import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.flow.state.combineState
@@ -30,9 +33,15 @@ import org.hnau.remotestate.common.CallError
 
 class LogoutedModel(
     scope: CoroutineScope,
-    private val state: LogoutedState,
     skeleton: Skeleton,
+    dependencies: Dependencies,
 ) {
+
+    @Pipe
+    interface Dependencies {
+
+        val state: LogoutedState
+    }
 
     @Serializable
     data class Skeleton(
@@ -91,7 +100,8 @@ class LogoutedModel(
 
     private val signInOperation: StateFlow<ActionOrElse<Credentials, CancelOrInProgress.InProgress>> =
         operationOrInProgressIfExecuting(scope) { _, credentials ->
-            state
+            dependencies
+                .state
                 .login
                 .invokeCatching(credentials)
                 .fold(
@@ -117,6 +127,9 @@ class LogoutedModel(
             ifElse = {},
         )
     }
+
+    val goBackHandler: GoBackHandler
+        get() = NeverGoBackHandler
 
     companion object {
 

@@ -3,7 +3,6 @@ package org.hnau.bagent.ui.server.presenter
 import kotlinx.coroutines.CoroutineScope
 import org.hnau.bagent.processor.UserProcessor
 import org.hnau.bagent.processor.circle.MainCircle
-import org.hnau.bagent.processor.circle.fold
 import org.hnau.bagent.ui.common.LoggedState
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
@@ -19,6 +18,8 @@ class LoggedPresenter(
     interface Dependencies {
 
         val userProcessor: UserProcessor
+
+        fun settings(): SettingsPresenter.Dependencies
     }
 
     val state: LoggedState = LoggedState(
@@ -32,5 +33,8 @@ class LoggedPresenter(
                 transform = MainCircle.State::toMainCircleState,
             )
             .toRemoteState(),
+        settings = SettingsPresenter(
+            dependencies = dependencies.settings(),
+        ).state,
     )
 }

@@ -8,4 +8,5 @@ import org.hnau.remotestate.common.RemoteState
 data class LoggedState(
     val logout: RemoteFunction<Unit, Unit>,
     val mainCircleState: RemoteState<MainCircleState>,
+    val settings: SettingsState,
 )

@@ -7,6 +7,12 @@ import org.hnau.remotestate.common.RemoteState
 
 @Serializable
 data class SettingsState(
-    val llmConnectionConfig: RemoteState<LLMConnectionConfig?>,
-    val setLLMConnectionConfig: RemoteFunction<LLMConnectionConfig, Unit>,
-)
+    val llmConnectionConfig: Item<LLMConnectionConfig?>,
+) {
+
+    @Serializable
+    data class Item<T>(
+        val current: RemoteState<T>,
+        val update: RemoteFunction<T, Unit>,
+    )
+}

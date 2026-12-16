@@ -8,7 +8,7 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 
 class UserProcessor internal constructor(
     scope: CoroutineScope,
-    dependencies: Dependencies,
+    private val dependencies: Dependencies,
 ) {
 
     @Pipe
@@ -27,6 +27,9 @@ class UserProcessor internal constructor(
             mailbox: Mailbox,
         ): MainCircle.Dependencies
     }
+
+    val settings: Settings
+        get() = dependencies.settings
 
     val mailbox = Mailbox(
         dependencies = dependencies.mailbox(

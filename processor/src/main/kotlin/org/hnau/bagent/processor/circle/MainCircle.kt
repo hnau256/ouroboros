@@ -8,11 +8,11 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.hnau.bagent.db.settings.Settings
+import org.hnau.bagent.dto.MainCircleState
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.processor.async.AsyncProcessor
 import org.hnau.bagent.processor.circle.tool.AlarmTool
 import org.hnau.bagent.processor.memory.Memory
-import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
@@ -46,21 +46,6 @@ class MainCircle(
         ): AsyncProcessor.Dependencies
     }
 
-    @Fold
-    sealed interface State {
-
-        data object WaitingForLLMConfig : State
-
-        data object WaitingForNewMemoryRecords : State
-
-        data object Working : State
-
-        data class IterationError(
-            val error: Throwable,
-            val tryAgain: () -> Unit,
-        ) : State
-    }
-
     private val iterationErrorBlockedBy: MutableStateFlow<Throwable?> =
         null.toMutableStateFlowAsInitial()
 
@@ -81,12 +66,12 @@ class MainCircle(
         ),
     )
 
-    val state: StateFlow<State> = iterationErrorBlockedBy.flatMapWithScope(
+    val state: StateFlow<MainCircleState> = iterationErrorBlockedBy.flatMapWithScope(
         scope = scope,
     ) { scope, iterationError ->
         iterationError.foldNullable(
             ifNotNull = { error ->
-                State.IterationError(
+                MainCircleState.IterationError(
                     error = error,
                     tryAgain = { iterationErrorBlockedBy.value = null },
                 ).toMutableStateFlowAsInitial()
@@ -101,14 +86,14 @@ class MainCircle(
 
     private fun launchIterations(
         scope: CoroutineScope,
-    ): StateFlow<State> {
-        val result: MutableStateFlow<State> = State
+    ): StateFlow<MainCircleState> {
+        val result: MutableStateFlow<MainCircleState> = MainCircleState
             .WaitingForNewMemoryRecords
             .toMutableStateFlowAsInitial()
 
         scope.launch {
 
-            result.value = State.WaitingForLLMConfig
+            result.value = MainCircleState.WaitingForLLMConfig
             val llmConfig = dependencies
                 .settings
                 .llmConfig
@@ -116,11 +101,11 @@ class MainCircle(
                 .filterNotNull()
                 .first()
 
-            result.value = State.WaitingForNewMemoryRecords
+            result.value = MainCircleState.WaitingForNewMemoryRecords
             val initialMemoryState = memory
                 .awaitStateWithNewRecords()
 
-            result.value = State.Working
+            result.value = MainCircleState.Working
             try {
                 MainCircleIteration.launch(
                     initialMemoryState = initialMemoryState,
@@ -141,3 +126,6 @@ class MainCircle(
         return result
     }
 }
+
+
+

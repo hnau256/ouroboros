@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import org.hnau.bagent.processor.UserProcessor
 import org.hnau.bagent.ui.common.LoggedState
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.remotestate.common.toRemoteState
 
 class LoggedPresenter(
     scope: CoroutineScope,
@@ -19,5 +20,10 @@ class LoggedPresenter(
 
     val state: LoggedState = LoggedState(
         logout = { logout() },
+        mainCircleState = dependencies
+            .userProcessor
+            .mainCircle
+            .state
+            .toRemoteState(),
     )
 }

@@ -1,6 +1,9 @@
 package org.hnau.bagent.processor.circle
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -9,12 +12,16 @@ import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.processor.async.AsyncProcessor
 import org.hnau.bagent.processor.circle.tool.AlarmTool
 import org.hnau.bagent.processor.memory.Memory
+import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
+import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
+import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
+import org.hnau.commons.kotlin.foldNullable
 
 class MainCircle(
     scope: CoroutineScope,
-    dependencies: Dependencies,
+    private val dependencies: Dependencies,
 ) {
 
     @Pipe
@@ -30,7 +37,6 @@ class MainCircle(
 
         fun circle(
             mailbox: Mailbox,
-            memory: Memory,
             asyncProcessor: AsyncProcessor,
             llmConnectionConfig: LLMConnectionConfig,
         ): MainCircleIteration.Dependencies
@@ -40,45 +46,98 @@ class MainCircle(
         ): AsyncProcessor.Dependencies
     }
 
+    @Fold
+    sealed interface State {
+
+        data object WaitingForLLMConfig : State
+
+        data object WaitingForNewMemoryRecords : State
+
+        data object Working : State
+
+        data class IterationError(
+            val error: Throwable,
+            val tryAgain: () -> Unit,
+        ) : State
+    }
+
+    private val iterationErrorBlockedBy: MutableStateFlow<Throwable?> =
+        null.toMutableStateFlowAsInitial()
+
     val memory = Memory(
         dependencies = dependencies.memory(),
     )
 
-    init {
+    private val asyncProcessor = AsyncProcessor(
+        scope = scope,
+        dependencies = dependencies.asyncProcessor(
+            memory = memory,
+        ),
+        asyncToolInfos = listOf(
+            KeyValue(
+                key = AlarmTool.id,
+                value = AlarmTool.createAsync(),
+            )
+        ),
+    )
 
-        val asyncProcessor = AsyncProcessor(
-            scope = scope,
-            dependencies = dependencies.asyncProcessor(
-                memory = memory,
-            ),
-            asyncToolInfos = listOf(
-                KeyValue(
-                    key = AlarmTool.id,
-                    value = AlarmTool.createAsync(),
+    val state: StateFlow<State> = iterationErrorBlockedBy.flatMapWithScope(
+        scope = scope,
+    ) { scope, iterationError ->
+        iterationError.foldNullable(
+            ifNotNull = { error ->
+                State.IterationError(
+                    error = error,
+                    tryAgain = { iterationErrorBlockedBy.value = null },
+                ).toMutableStateFlowAsInitial()
+            },
+            ifNull = {
+                launchIterations(
+                    scope = scope,
                 )
-            ),
+            }
         )
+    }
+
+    private fun launchIterations(
+        scope: CoroutineScope,
+    ): StateFlow<State> {
+        val result: MutableStateFlow<State> = State
+            .WaitingForNewMemoryRecords
+            .toMutableStateFlowAsInitial()
 
         scope.launch {
 
-            while (true) {
+            result.value = State.WaitingForLLMConfig
+            val llmConfig = dependencies
+                .settings
+                .llmConfig
+                .value
+                .filterNotNull()
+                .first()
 
-                val llmConnectionConfig = dependencies
-                    .settings
-                    .llmConfig
-                    .value
-                    .filterNotNull()
-                    .first()
+            result.value = State.WaitingForNewMemoryRecords
+            val initialMemoryState = memory
+                .awaitStateWithNewRecords()
 
+            result.value = State.Working
+            try {
                 MainCircleIteration.launch(
+                    initialMemoryState = initialMemoryState,
                     dependencies = dependencies.circle(
                         mailbox = dependencies.mailbox,
-                        memory = memory,
                         asyncProcessor = asyncProcessor,
-                        llmConnectionConfig = llmConnectionConfig,
-                    )
+                        llmConnectionConfig = llmConfig,
+                    ),
+                    updateMemory = memory::update,
                 )
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (th: Throwable) {
+                iterationErrorBlockedBy.value = th
             }
         }
+
+        return result
     }
 }

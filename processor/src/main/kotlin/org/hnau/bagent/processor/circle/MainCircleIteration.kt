@@ -4,6 +4,8 @@ import ai.koog.agents.core.tools.ToolRegistry
 import org.hnau.bagent.db.ToolId
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
 import org.hnau.bagent.dto.markdown.MarkDown
+import org.hnau.bagent.dto.memory.MemoryRecord
+import org.hnau.bagent.dto.memory.MemoryRecordAgeValues
 import org.hnau.bagent.koog.withAIAgentBuilder
 import org.hnau.bagent.processor.async.AsyncProcessor
 import org.hnau.bagent.processor.changes.CompositeDeferredChanges
@@ -12,7 +14,6 @@ import org.hnau.bagent.processor.circle.memory.CircleMemory
 import org.hnau.bagent.processor.circle.strategy.CircleStrategy
 import org.hnau.bagent.processor.circle.tool.ToolInfo
 import org.hnau.bagent.processor.circle.tool.createTool
-import org.hnau.bagent.processor.memory.Memory
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import kotlin.time.Clock
@@ -22,8 +23,6 @@ data object MainCircleIteration {
 
     @Pipe
     interface Dependencies {
-
-        val memory: Memory
 
         val asyncProcessor: AsyncProcessor
 
@@ -40,16 +39,17 @@ data object MainCircleIteration {
 
     suspend fun launch(
         dependencies: Dependencies,
+        initialMemoryState: MemoryRecordAgeValues<List<MemoryRecord>>,
+        updateMemory: suspend (
+            recordsToRemove: List<MemoryRecord>,
+            recordsToAddAsOld: List<MemoryRecord>,
+        ) -> Unit,
     ) {
-
-        val initialMemoryState = dependencies
-            .memory
-            .awaitStateWithNewRecords()
 
         val memory = CircleMemory(
             initialRecords = initialMemoryState,
             dependencies = dependencies.circleMemory(),
-            updateMemory = dependencies.memory::update,
+            updateMemory = updateMemory,
         )
 
         val circleAsyncRegistry = dependencies

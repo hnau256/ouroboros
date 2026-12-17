@@ -1,4 +1,4 @@
-package org.hnau.bagent.ui.client.model
+package org.hnau.bagent.ui.client.model.settings
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -16,15 +16,11 @@ import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
 import org.hnau.remotestate.client.invokeCatching
 import org.hnau.remotestate.common.CallError
 
-class SettingsModel(
+class SettingsMainModel(
     scope: CoroutineScope,
     dependencies: Dependencies,
     skeleton: Skeleton,
 ) {
-
-    data class Opener(
-        val openSettings: () -> Unit,
-    )
 
     @Pipe
     interface Dependencies {

@@ -8,6 +8,7 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
+                implementation(project(":dto"))
                 implementation(project(":ui:common"))
                 implementation(libs.remotestate.client)
                 implementation(hnau.commons.app.model)

@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
-import org.hnau.bagent.ui.client.model.SettingsModel
+import org.hnau.bagent.ui.client.model.settings.SettingsMainModel
 import org.hnau.bagent.ui.client.model.fold
 import org.hnau.commons.app.projector.fractal.SButton
 import org.hnau.commons.app.projector.fractal.SScreen
@@ -27,7 +27,7 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 
 class SettingsProjector(
     scope: CoroutineScope,
-    private val model: SettingsModel,
+    private val model: SettingsMainModel,
     private val dependencies: Dependencies,
 ) {
 

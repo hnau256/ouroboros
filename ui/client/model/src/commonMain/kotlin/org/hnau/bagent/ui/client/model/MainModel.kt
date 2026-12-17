@@ -2,18 +2,14 @@ package org.hnau.bagent.ui.client.model
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
+import org.hnau.bagent.ui.client.model.settings.SettingsMainModel
 import org.hnau.bagent.ui.common.LoggedState
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.app.model.messages.SharedMessagesHolder
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.commons.kotlin.coroutines.ActionOrElse
-import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
-import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
-import org.hnau.remotestate.client.invokeCatching
 import org.hnau.remotestate.common.CallError
 
 class MainModel(
@@ -27,7 +23,7 @@ class MainModel(
 
         val state: LoggedState
 
-        val settingsOpener: SettingsModel.Opener
+        val settingsOpener: SettingsMainModel.Opener
     }
 
     @Serializable

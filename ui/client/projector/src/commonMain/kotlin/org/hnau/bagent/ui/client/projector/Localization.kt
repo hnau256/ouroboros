@@ -22,6 +22,7 @@ data class Localization(
     val connectionError: String = "Не удалось связаться с сервером",
     val logout: String = "Выйти",
     val settings: String = "Настройки",
+    val llmConnectionConfig: String = "Подключение к LLM",
 ) {
 
     companion object {

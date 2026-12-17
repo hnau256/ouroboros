@@ -1,0 +1,53 @@
+package org.hnau.bagent.ui.client.projector.settings
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.Composable
+import kotlinx.coroutines.CoroutineScope
+import org.hnau.bagent.ui.client.model.settings.llmconfig.LLMConnectionConfigModel
+import org.hnau.bagent.ui.client.projector.Localization
+import org.hnau.commons.app.projector.fractal.SScreen
+import org.hnau.commons.app.projector.fractal.SText
+import org.hnau.commons.app.projector.uikit.bubble.BubblesShower
+import org.hnau.commons.gen.pipe.annotations.Pipe
+
+class LLMConnectionConfigProjector(
+    scope: CoroutineScope,
+    private val model: LLMConnectionConfigModel,
+    private val dependencies: Dependencies,
+) {
+
+    @Pipe
+    interface Dependencies {
+
+        val localization: Localization
+
+        val bubblesShower: BubblesShower
+    }
+
+    init {
+        /*dependencies.bubblesShower.showBubbles(
+            scope = scope,
+            bubbles = model
+                .messages
+                .map { message ->
+                    message
+                        .fold(
+                            ifCallFailed = { dependencies.localization.connectionError },
+                        )
+                        .let(::Bubble)
+                },
+        )*/
+    }
+
+    @Composable
+    fun Content(
+        contentPadding: PaddingValues,
+    ) {
+        SScreen(
+            contentPadding = contentPadding,
+            title = { SText(dependencies.localization.llmConnectionConfig) },
+        ) {
+
+        }
+    }
+}

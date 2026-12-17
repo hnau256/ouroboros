@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import org.hnau.bagent.ui.client.model.settings.SettingsModel
+import org.hnau.bagent.ui.common.LoggedState
+import org.hnau.bagent.ui.common.SettingsState
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.stack.NonEmptyStack
 import org.hnau.commons.app.model.stack.SkeletonWithModel
@@ -26,11 +28,15 @@ class LoggedModel(
     @Pipe
     interface Dependencies {
 
+        val loggedState: LoggedState
+
         fun main(
             settingsOpener: SettingsModel.Opener,
         ): MainModel.Dependencies
 
-        fun settings(): SettingsModel.Dependencies
+        fun settings(
+            settingsState: SettingsState,
+        ): SettingsModel.Dependencies
     }
 
     @SealUp(
@@ -120,7 +126,9 @@ class LoggedModel(
             ElementModel.settings(
                 scope = modelScope,
                 skeleton = settingsSkeleton,
-                dependencies = dependencies.settings(),
+                dependencies = dependencies.settings(
+                    settingsState = dependencies.loggedState.settings,
+                ),
             )
         },
     )

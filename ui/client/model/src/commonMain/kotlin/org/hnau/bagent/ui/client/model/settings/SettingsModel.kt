@@ -26,7 +26,7 @@ class SettingsModel(
     @Pipe
     interface Dependencies {
 
-        fun main(): MainModel.Dependencies
+        fun main(): SettingsMainModel.Dependencies
 
         fun llmConnectionConfig(): LLMConnectionConfigModel.Dependencies
     }
@@ -34,7 +34,7 @@ class SettingsModel(
     @SealUp(
         variants = [
             Variant(
-                type = MainModel::class,
+                type = SettingsMainModel::class,
                 identifier = "main",
             ),
             Variant(
@@ -55,7 +55,7 @@ class SettingsModel(
     @SealUp(
         variants = [
             Variant(
-                type = MainModel.Skeleton::class,
+                type = SettingsMainModel.Skeleton::class,
                 identifier = "main",
             ),
             Variant(

@@ -3,7 +3,7 @@ package org.hnau.bagent.ui.client.model
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
-import org.hnau.bagent.ui.client.model.settings.SettingsMainModel
+import org.hnau.bagent.ui.client.model.settings.SettingsModel
 import org.hnau.bagent.ui.common.LoggedState
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.goback.NeverGoBackHandler
@@ -21,9 +21,7 @@ class MainModel(
     @Pipe
     interface Dependencies {
 
-        val state: LoggedState
-
-        val settingsOpener: SettingsMainModel.Opener
+        val settingsOpener: SettingsModel.Opener
     }
 
     @Serializable

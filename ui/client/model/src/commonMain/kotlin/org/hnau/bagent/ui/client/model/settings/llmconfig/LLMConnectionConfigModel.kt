@@ -34,6 +34,7 @@ class LLMConnectionConfigModel(
     scope: CoroutineScope,
     dependencies: Dependencies,
     private val skeleton: Skeleton,
+    goBack: () -> Unit,
 ) {
 
     class Tab(
@@ -60,6 +61,7 @@ class LLMConnectionConfigModel(
 
         fun createPage(
             scope: CoroutineScope,
+            goBack: () -> Unit,
         ): LLMConnectionConfigModel = LLMConnectionConfigModel(
             scope = scope,
             dependencies = dependencies.page(),
@@ -71,7 +73,8 @@ class LLMConnectionConfigModel(
                             OllamaConfigModel.Skeleton.createForNew()
                         )
                     )
-                }
+                },
+            goBack = goBack,
         )
     }
 
@@ -181,7 +184,7 @@ class LLMConnectionConfigModel(
         }
     }
 
-    val saveOrInProgressOrDisabled: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>?> =
+    val saveAndExitOrInProgressOrDisabled: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>?> =
         derivedStateFlowOf(scope) { type.state.configOrNull.state }.flatMapWithScope(
             scope = scope,
         ) { scope, configOrNull ->
@@ -197,10 +200,14 @@ class LLMConnectionConfigModel(
                             .update
                             .invokeCatching(config)
                             .fold(
-                                ifLeft = Message::CallFailed,
-                                ifRight = { null },
+                                ifLeft = { error ->
+                                    error
+                                        .let(Message::CallFailed)
+                                        .let(messagesHolder::sendMessage)
+
+                                },
+                                ifRight = { goBack() }
                             )
-                            ?.let(messagesHolder::sendMessage)
                     }
                 }
             )

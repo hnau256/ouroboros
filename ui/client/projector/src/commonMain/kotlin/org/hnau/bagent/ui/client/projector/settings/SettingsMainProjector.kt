@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
 import org.hnau.bagent.ui.client.model.settings.SettingsMainModel
-import org.hnau.bagent.ui.client.model.fold
+import org.hnau.bagent.ui.client.model.settings.fold
 import org.hnau.bagent.ui.client.projector.Localization
 import org.hnau.commons.app.projector.fractal.SButton
 import org.hnau.commons.app.projector.fractal.SScreen
@@ -41,7 +41,7 @@ class SettingsMainProjector(
     }
 
     init {
-        /*dependencies.bubblesShower.showBubbles(
+        dependencies.bubblesShower.showBubbles(
             scope = scope,
             bubbles = model
                 .messages
@@ -52,7 +52,7 @@ class SettingsMainProjector(
                         )
                         .let(::Bubble)
                 },
-        )*/
+        )
     }
 
     @Composable

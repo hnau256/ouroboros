@@ -3,16 +3,20 @@ package org.hnau.bagent.ui.client.projector.settings
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.map
 import org.hnau.bagent.ui.client.model.settings.llmconfig.LLMConnectionConfigModel
+import org.hnau.bagent.ui.client.model.settings.llmconfig.fold
 import org.hnau.bagent.ui.client.projector.Localization
 import org.hnau.commons.app.projector.fractal.SScreen
 import org.hnau.commons.app.projector.fractal.SText
+import org.hnau.commons.app.projector.uikit.bubble.Bubble
 import org.hnau.commons.app.projector.uikit.bubble.BubblesShower
+import org.hnau.commons.app.projector.uikit.bubble.showBubbles
 import org.hnau.commons.gen.pipe.annotations.Pipe
 
 class LLMConnectionConfigProjector(
     scope: CoroutineScope,
-    private val model: LLMConnectionConfigModel,
+    model: LLMConnectionConfigModel,
     private val dependencies: Dependencies,
 ) {
 
@@ -25,7 +29,7 @@ class LLMConnectionConfigProjector(
     }
 
     init {
-        /*dependencies.bubblesShower.showBubbles(
+        dependencies.bubblesShower.showBubbles(
             scope = scope,
             bubbles = model
                 .messages
@@ -36,7 +40,7 @@ class LLMConnectionConfigProjector(
                         )
                         .let(::Bubble)
                 },
-        )*/
+        )
     }
 
     @Composable

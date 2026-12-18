@@ -49,6 +49,10 @@ class LogoutedModel(
             initialValue = None,
             state = "".toMutableStateFlowAsInitial(),
         ),
+        val password: InputSkeleton<String, Password> = InputSkeleton(
+            initialValue = None,
+            state = "".toMutableStateFlowAsInitial(),
+        ),
     )
 
     val login: InputModel<String, Login, Login.ValidationError, InputType.Edit> =
@@ -60,10 +64,7 @@ class LogoutedModel(
     val password: InputModel<String, Password, Password.ValidationError, InputType.Edit> =
         passwordInputFactory.createModel(
             scope = scope,
-            skeleton = InputSkeleton(
-                initialValue = None,
-                state = "".toMutableStateFlowAsInitial(),
-            ),
+            skeleton = skeleton.password,
         )
 
     @Fold

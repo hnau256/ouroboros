@@ -2,23 +2,38 @@ package org.hnau.bagent.ui.client.model.settings.llmconfig
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
+import org.hnau.bagent.ui.client.model.settings.llmconfig.type.DeepseekConfigModel
+import org.hnau.bagent.ui.client.model.settings.llmconfig.type.OllamaConfigModel
 import org.hnau.bagent.ui.common.SettingsState
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.app.model.messages.SharedMessagesHolder
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.gen.sealup.annotations.SealUp
+import org.hnau.commons.gen.sealup.annotations.Variant
+import org.hnau.commons.kotlin.coroutines.ActionOrElse
+import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
+import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
+import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
+import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
+import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
+import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
+import org.hnau.commons.kotlin.foldNullable
 import org.hnau.commons.kotlin.getOrInit
 import org.hnau.commons.kotlin.toAccessor
+import org.hnau.remotestate.client.invokeCatching
 import org.hnau.remotestate.common.CallError
 
 class LLMConnectionConfigModel(
     scope: CoroutineScope,
     dependencies: Dependencies,
-    skeleton: Skeleton,
+    private val skeleton: Skeleton,
 ) {
 
     class Tab(
@@ -50,7 +65,13 @@ class LLMConnectionConfigModel(
             dependencies = dependencies.page(),
             skeleton = skeleton::page
                 .toAccessor()
-                .getOrInit { LLMConnectionConfigModel.Skeleton() }
+                .getOrInit {
+                    LLMConnectionConfigModel.Skeleton.create(
+                        type = TypeSkeleton.ollama(
+                            OllamaConfigModel.Skeleton.createForNew()
+                        )
+                    )
+                }
         )
     }
 
@@ -60,8 +81,130 @@ class LLMConnectionConfigModel(
         val settingsState: SettingsState
     }
 
+    @SealUp(
+        variants = [
+            Variant(
+                type = DeepseekConfigModel::class,
+                identifier = "deepseek",
+            ),
+            Variant(
+                type = OllamaConfigModel::class,
+                identifier = "ollama",
+            ),
+        ],
+        wrappedValuePropertyName = "type",
+        sealedInterfaceName = "LLMConnectionConfigModelType",
+    )
+    interface Type {
+
+        val configOrNull: StateFlow<LLMConnectionConfig?>
+
+        companion object
+    }
+
+    @SealUp(
+        variants = [
+            Variant(
+                type = DeepseekConfigModel.Skeleton::class,
+                identifier = "deepseek",
+            ),
+            Variant(
+                type = OllamaConfigModel.Skeleton::class,
+                identifier = "ollama",
+            ),
+        ],
+        wrappedValuePropertyName = "type",
+        sealedInterfaceName = "LLMConnectionConfigModelTypeSkeleton",
+    )
+    interface TypeSkeleton {
+
+        companion object
+    }
+
     @Serializable
-    /*data*/ class Skeleton()
+    data class Skeleton(
+        val type: MutableStateFlow<LLMConnectionConfigModelTypeSkeleton>,
+    ) {
+
+        companion object {
+
+            fun create(
+                type: LLMConnectionConfigModelTypeSkeleton,
+            ): Skeleton = Skeleton(
+                type = type.toMutableStateFlowAsInitial(),
+            )
+        }
+    }
+
+    val type: StateFlow<LLMConnectionConfigModelType> = skeleton
+        .type
+        .mapWithScope(scope) { scope, type ->
+            type.fold(
+                ifDeepseek = { deepseekSkeleton ->
+                    Type.deepseek(
+                        scope = scope,
+                        skeleton = deepseekSkeleton,
+                    )
+                },
+                ifOllama = { ollamaSkeleton ->
+                    Type.ollama(
+                        scope = scope,
+                        skeleton = ollamaSkeleton,
+                    )
+                }
+            )
+        }
+
+    fun setType(
+        newType: LLMConnectionConfigType,
+    ) {
+        skeleton.type.update { current ->
+            val currentType = current.fold(
+                ifDeepseek = { LLMConnectionConfigType.Deepseek },
+                ifOllama = { LLMConnectionConfigType.Ollama },
+            )
+            if (newType == currentType) {
+                return@update current
+            }
+            newType.fold(
+                ifDeepseek = {
+                    TypeSkeleton.deepseek(
+                        deepseek = DeepseekConfigModel.Skeleton.createForNew(),
+                    )
+                },
+                ifOllama = {
+                    TypeSkeleton.ollama(
+                        ollama = OllamaConfigModel.Skeleton.createForNew(),
+                    )
+                }
+            )
+        }
+    }
+
+    val saveOrInProgressOrDisabled: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>?> =
+        derivedStateFlowOf(scope) { type.state.configOrNull.state }.flatMapWithScope(
+            scope = scope,
+        ) { scope, configOrNull ->
+            configOrNull.foldNullable(
+                ifNull = { null.toMutableStateFlowAsInitial() },
+                ifNotNull = { config ->
+                    actionOrInProgressIfExecuting(
+                        scope = scope,
+                    ) {
+                        dependencies
+                            .settingsState
+                            .llmConnectionConfig
+                            .update
+                            .invokeCatching(config)
+                            .fold(
+                                ifLeft = Message::CallFailed,
+                                ifRight = { null },
+                            )
+                            ?.let(messagesHolder::sendMessage)
+                    }
+                }
+            )
+        }
 
     @Fold
     sealed interface Message {

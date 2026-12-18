@@ -4,7 +4,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
-import org.hnau.bagent.ui.client.model.MainModel
 import org.hnau.bagent.ui.client.model.settings.llmconfig.LLMConnectionConfigModel
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.stack.NonEmptyStack
@@ -19,7 +18,7 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowA
 
 class SettingsModel(
     scope: CoroutineScope,
-    private val skeleton: Skeleton,
+    //private val skeleton: Skeleton,
     private val dependencies: Dependencies,
 ) {
 
@@ -38,14 +37,31 @@ class SettingsModel(
                 identifier = "main",
             ),
             Variant(
-                type = LLMConnectionConfigModel::class,
-                identifier = "llmConnectionConfig",
+                type = SettingsPage::class,
+                identifier = "page",
             ),
         ],
         sealedInterfaceName = "SettingsModelStackElementModel",
         wrappedValuePropertyName = "model",
     )
     interface ElementModel {
+
+        @SealUp(
+            variants = [
+                Variant(
+                    type = LLMConnectionConfigModel::class,
+                    identifier = "llmConnectionConfig",
+                ),
+            ],
+            sealedInterfaceName = "SettingsPage",
+            wrappedValuePropertyName = "page",
+        )
+        interface Page {
+
+            val goBackHandler: GoBackHandler
+
+            companion object
+        }
 
         val goBackHandler: GoBackHandler
 
@@ -59,7 +75,7 @@ class SettingsModel(
                 identifier = "main",
             ),
             Variant(
-                type = LLMConnectionConfigModel.Skeleton::class,
+                type = SettingsPageSkeleton::class,
                 identifier = "llmConnectionConfig",
             ),
         ],
@@ -69,6 +85,23 @@ class SettingsModel(
     )
     interface ElementSkeleton {
 
+        @SealUp(
+            variants = [
+                Variant(
+                    type = LLMConnectionConfigModel.Skeleton::class,
+                    identifier = "llmConnectionConfig",
+                ),
+            ],
+            sealedInterfaceName = "SettingsPageSkeleton",
+            wrappedValuePropertyName = "page",
+        )
+        interface Page {
+
+            val goBackHandler: GoBackHandler
+
+            companion object
+        }
+
         companion object
     }
 
@@ -76,7 +109,7 @@ class SettingsModel(
         val openSettings: () -> Unit,
     )
 
-    @Serializable
+    /*@Serializable
     data class Skeleton(
         val stack: MutableStateFlow<NonEmptyStack<SettingsModelStackElementSkeleton>> = NonEmptyStack(
             tail = ElementSkeleton.main(),
@@ -123,5 +156,5 @@ class SettingsModel(
         scope = scope,
         extractGoBackHandler = SettingsModelStackElementModel::goBackHandler,
         updateSkeletonStack = skeleton.stack::value::set,
-    )
+    )*/
 }

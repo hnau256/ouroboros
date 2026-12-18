@@ -10,5 +10,5 @@ pluginManagement {
 }
 
 plugins {
-    id("org.hnau.plugin.settings") version "1.34.1"
+    id("org.hnau.plugin.settings") version "1.34.2"
 }

@@ -10,6 +10,8 @@ import org.hnau.commons.app.model.stack.NonEmptyStack
 import org.hnau.commons.app.model.stack.SkeletonWithModel
 import org.hnau.commons.app.model.stack.goBackHandler
 import org.hnau.commons.app.model.stack.modelsOnly
+import org.hnau.commons.app.model.stack.push
+import org.hnau.commons.app.model.stack.tryDropLast
 import org.hnau.commons.app.model.stack.withModels
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
@@ -18,14 +20,16 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowA
 
 class SettingsModel(
     scope: CoroutineScope,
-    //private val skeleton: Skeleton,
+    private val skeleton: Skeleton,
     private val dependencies: Dependencies,
 ) {
 
     @Pipe
     interface Dependencies {
 
-        fun main(): SettingsMainModel.Dependencies
+        fun main(
+            settingsPageOpener: SettingsPageOpener,
+        ): SettingsMainModel.Dependencies
 
         fun llmConnectionConfig(): LLMConnectionConfigModel.Dependencies
     }
@@ -71,12 +75,12 @@ class SettingsModel(
     @SealUp(
         variants = [
             Variant(
-                type = SettingsMainModel.Skeleton::class,
+                type = Unit::class,
                 identifier = "main",
             ),
             Variant(
                 type = SettingsPageSkeleton::class,
-                identifier = "llmConnectionConfig",
+                identifier = "page",
             ),
         ],
         sealedInterfaceName = "SettingsModelStackElementSkeleton",
@@ -94,10 +98,9 @@ class SettingsModel(
             ],
             sealedInterfaceName = "SettingsPageSkeleton",
             wrappedValuePropertyName = "page",
+            serializable = true,
         )
         interface Page {
-
-            val goBackHandler: GoBackHandler
 
             companion object
         }
@@ -109,10 +112,10 @@ class SettingsModel(
         val openSettings: () -> Unit,
     )
 
-    /*@Serializable
+    @Serializable
     data class Skeleton(
         val stack: MutableStateFlow<NonEmptyStack<SettingsModelStackElementSkeleton>> = NonEmptyStack(
-            tail = ElementSkeleton.main(),
+            tail = ElementSkeleton.main,
         ).toMutableStateFlowAsInitial(),
     )
 
@@ -125,26 +128,42 @@ class SettingsModel(
             ) { modelScope, skeleton ->
                 createModel(
                     modelScope = modelScope,
-                    skeleton = skeleton,
+                    modelSkeleton = skeleton,
                 )
             }
 
     private fun createModel(
         modelScope: CoroutineScope,
-        skeleton: SettingsModelStackElementSkeleton,
-    ): SettingsModelStackElementModel = skeleton.fold(
-        ifMain = { mainSkeleton ->
+        modelSkeleton: SettingsModelStackElementSkeleton,
+    ): SettingsModelStackElementModel = modelSkeleton.fold(
+        ifMain = {
             ElementModel.main(
                 scope = modelScope,
-                skeleton = mainSkeleton,
-                dependencies = dependencies.main(),
+                dependencies = dependencies.main(
+                    settingsPageOpener = SettingsPageOpener(
+                        openSettingsPage = { pageSkeleton ->
+                            skeleton.stack.push(
+                                ElementSkeleton.page(
+                                    pageSkeleton
+                                )
+                            )
+                        }
+                    )
+                ),
             )
         },
-        ifLlmConnectionConfig = { llmConnectionConfigSkeleton ->
-            ElementModel.llmConnectionConfig(
-                scope = modelScope,
-                skeleton = llmConnectionConfigSkeleton,
-                dependencies = dependencies.llmConnectionConfig(),
+        ifPage = { pageSkeleton ->
+            ElementModel.page(
+                pageSkeleton.fold(
+                    ifLlmConnectionConfig = { llmConnectionConfigSkeleton ->
+                        ElementModel.Page.llmConnectionConfig(
+                            scope = modelScope,
+                            skeleton = llmConnectionConfigSkeleton,
+                            dependencies = dependencies.llmConnectionConfig(),
+                            goBack = { skeleton.stack.tryDropLast() },
+                        )
+                    }
+                )
             )
         },
     )
@@ -156,5 +175,5 @@ class SettingsModel(
         scope = scope,
         extractGoBackHandler = SettingsModelStackElementModel::goBackHandler,
         updateSkeletonStack = skeleton.stack::value::set,
-    )*/
+    )
 }

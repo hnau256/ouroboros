@@ -4,5 +4,7 @@ import org.hnau.commons.gen.enumvalues.annotations.EnumValues
 import org.hnau.commons.gen.fold.annotations.Fold
 
 @Fold
-@EnumValues
+@EnumValues(
+    serializable = true,
+)
 enum class SettingsTab { LLMConfig }

@@ -34,14 +34,34 @@ class SettingsProjector(
                 identifier = "main",
             ),
             Variant(
-                type = LLMConnectionConfigProjector::class,
-                identifier = "llmConnectionConfig",
+                type = SettingsPageProjector::class,
+                identifier = "page",
             ),
         ],
         wrappedValuePropertyName = "projector",
         sealedInterfaceName = "SettingsStackElementProjector",
     )
     interface StackElementProjector {
+
+        @SealUp(
+            variants = [
+                Variant(
+                    type = LLMConnectionConfigProjector::class,
+                    identifier = "llmConnectionConfig",
+                ),
+            ],
+            sealedInterfaceName = "SettingsPageProjector",
+            wrappedValuePropertyName = "page",
+        )
+        interface Page {
+
+            @Composable
+            fun Content(
+                contentPadding: PaddingValues,
+            )
+
+            companion object
+        }
 
         @Composable
         fun Content(
@@ -65,11 +85,17 @@ class SettingsProjector(
                             dependencies = dependencies.main(),
                         )
                     },
-                    ifLlmConnectionConfig = { settingsModel ->
-                        StackElementProjector.llmConnectionConfig(
-                            scope = scope,
-                            model = settingsModel,
-                            dependencies = dependencies.llmConnectionConfig(),
+                    ifPage = { pageModel ->
+                        StackElementProjector.page(
+                            pageModel.fold(
+                                ifLlmConnectionConfig = { lLMConnectionConfigModel ->
+                                    StackElementProjector.Page.llmConnectionConfig(
+                                        scope = scope,
+                                        model = lLMConnectionConfigModel,
+                                        dependencies = dependencies.llmConnectionConfig(),
+                                    )
+                                }
+                            ),
                         )
                     },
                 )

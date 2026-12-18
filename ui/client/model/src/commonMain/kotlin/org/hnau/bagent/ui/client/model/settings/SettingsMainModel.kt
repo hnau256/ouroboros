@@ -3,13 +3,15 @@ package org.hnau.bagent.ui.client.model.settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.serialization.Serializable
+import org.hnau.bagent.ui.client.model.settings.llmconfig.LLMConnectionConfigModel
 import org.hnau.bagent.ui.common.LoggedState
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.app.model.messages.SharedMessagesHolder
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.gen.sealup.annotations.SealUp
+import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
@@ -19,17 +21,55 @@ import org.hnau.remotestate.common.CallError
 class SettingsMainModel(
     scope: CoroutineScope,
     dependencies: Dependencies,
-    skeleton: Skeleton,
 ) {
 
     @Pipe
     interface Dependencies {
 
+        val settingsPageOpener: SettingsPageOpener
+
         val loggedState: LoggedState
+
+        fun llmConnectionConfig(): LLMConnectionConfigModel.Tab.Dependencies
     }
 
-    @Serializable
-    /*data*/ class Skeleton
+    @SealUp(
+        variants = [
+            Variant(
+                type = LLMConnectionConfigModel.Tab::class,
+                identifier = "llmConnectionConfig",
+            ),
+        ],
+        sealedInterfaceName = "SettingMainTab",
+        wrappedValuePropertyName = "tab",
+    )
+    interface Tab {
+
+        companion object
+    }
+
+    val tabs: List<Pair<LLMConnectionConfigModel.Tab, () -> Unit>> = SettingsTab
+        .entries
+        .map { tab ->
+            (val model = first, val createPageSkeleton = second) = tab.fold(
+                ifLLMConfig = {
+                    val model = LLMConnectionConfigModel.Tab(
+                        dependencies = dependencies.llmConnectionConfig(),
+                    )
+                    val createPageSkeleton: () -> SettingsPageSkeleton = {
+                        SettingsModel.ElementSkeleton.Page.llmConnectionConfig(
+                            model.createPageSkeleton()
+                        )
+                    }
+                    model to createPageSkeleton
+                }
+            )
+            val open = {
+                val skeleton = createPageSkeleton()
+                dependencies.settingsPageOpener.openSettingsPage(skeleton)
+            }
+            model to open
+        }
 
     @Fold
     sealed interface Message {

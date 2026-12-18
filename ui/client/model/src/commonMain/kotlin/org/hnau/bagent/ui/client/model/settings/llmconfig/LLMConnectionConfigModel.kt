@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import org.hnau.bagent.dto.llm.LLMConnectionConfig
+import org.hnau.bagent.dto.llm.foldRaw
 import org.hnau.bagent.ui.client.model.settings.llmconfig.type.DeepseekConfigModel
 import org.hnau.bagent.ui.client.model.settings.llmconfig.type.OllamaConfigModel
 import org.hnau.bagent.ui.common.SettingsState
@@ -25,8 +26,6 @@ import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.foldNullable
-import org.hnau.commons.kotlin.getOrInit
-import org.hnau.commons.kotlin.toAccessor
 import org.hnau.remotestate.client.invokeCatching
 import org.hnau.remotestate.common.CallError
 
@@ -38,8 +37,6 @@ class LLMConnectionConfigModel(
 ) {
 
     class Tab(
-        scope: CoroutineScope,
-        private val skeleton: Skeleton,
         private val dependencies: Dependencies,
     ) {
 
@@ -51,31 +48,19 @@ class LLMConnectionConfigModel(
             fun page(): LLMConnectionConfigModel.Dependencies
         }
 
-        @Serializable
-        data class Skeleton(
-            var page: LLMConnectionConfigModel.Skeleton? = null,
-        )
+        fun createPageSkeleton(): Skeleton = dependencies
+            .settingsState
+            .llmConnectionConfig
+            .current
+            .state
+            .value
+            .foldNullable(
+                ifNull = Skeleton::createForNew,
+                ifNotNull = Skeleton::createForEdit,
+            )
 
         val llmConnectionConfig: StateFlow<LLMConnectionConfig?>
             get() = dependencies.settingsState.llmConnectionConfig.current.state
-
-        fun createPage(
-            scope: CoroutineScope,
-            goBack: () -> Unit,
-        ): LLMConnectionConfigModel = LLMConnectionConfigModel(
-            scope = scope,
-            dependencies = dependencies.page(),
-            skeleton = skeleton::page
-                .toAccessor()
-                .getOrInit {
-                    LLMConnectionConfigModel.Skeleton.create(
-                        type = TypeSkeleton.ollama(
-                            OllamaConfigModel.Skeleton.createForNew()
-                        )
-                    )
-                },
-            goBack = goBack,
-        )
     }
 
     @Pipe
@@ -131,10 +116,33 @@ class LLMConnectionConfigModel(
 
         companion object {
 
-            fun create(
+            private fun create(
                 type: LLMConnectionConfigModelTypeSkeleton,
             ): Skeleton = Skeleton(
                 type = type.toMutableStateFlowAsInitial(),
+            )
+
+            fun createForNew(): Skeleton = create(
+                type = TypeSkeleton.ollama(
+                    OllamaConfigModel.Skeleton.createForNew(),
+                )
+            )
+
+            fun createForEdit(
+                config: LLMConnectionConfig,
+            ): Skeleton = create(
+                type = config.foldRaw(
+                    ifDeepSeek = { deepseekConfig ->
+                        TypeSkeleton.deepseek(
+                            DeepseekConfigModel.Skeleton.createForEdit(deepseekConfig)
+                        )
+                    },
+                    ifOllama = { ollamaConfig ->
+                        TypeSkeleton.ollama(
+                            OllamaConfigModel.Skeleton.createForEdit(ollamaConfig)
+                        )
+                    }
+                )
             )
         }
     }

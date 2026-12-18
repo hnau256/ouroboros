@@ -36,7 +36,7 @@ class LLMConnectionConfigModel(
     goBack: () -> Unit,
 ) {
 
-    class Tab(
+    data class Tab(
         private val dependencies: Dependencies,
     ) {
 

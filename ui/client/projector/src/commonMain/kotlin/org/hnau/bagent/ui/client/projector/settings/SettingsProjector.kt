@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.hnau.bagent.ui.client.model.settings.SettingsModel
 import org.hnau.bagent.ui.client.model.settings.SettingsModelStackElementModel
 import org.hnau.bagent.ui.client.model.settings.fold
+import org.hnau.bagent.ui.client.projector.settings.llmconnection.LLMConnectionConfigProjector
 import org.hnau.commons.app.projector.stack.Content
 import org.hnau.commons.app.projector.stack.StackProjectorTail
 import org.hnau.commons.gen.pipe.annotations.Pipe

@@ -7,6 +7,7 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
+                implementation(project(":dto"))
                 implementation(project(":ui:client:model"))
                 implementation(project(":ui:common"))
                 implementation(hnau.commons.app.projector)

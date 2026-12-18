@@ -23,6 +23,7 @@ data class Localization(
     val logout: String = "Выйти",
     val settings: String = "Настройки",
     val llmConnectionConfig: String = "Подключение к LLM",
+    val notConfigured: String = "Не настроено",
 ) {
 
     companion object {

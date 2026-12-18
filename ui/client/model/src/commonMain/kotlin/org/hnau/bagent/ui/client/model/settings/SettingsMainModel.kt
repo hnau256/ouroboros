@@ -48,17 +48,17 @@ class SettingsMainModel(
         companion object
     }
 
-    val tabs: List<Pair<LLMConnectionConfigModel.Tab, () -> Unit>> = SettingsTab
+    val tabs: List<Pair<SettingMainTab, () -> Unit>> = SettingsTab
         .entries
         .map { tab ->
             (val model = first, val createPageSkeleton = second) = tab.fold(
                 ifLLMConfig = {
-                    val model = LLMConnectionConfigModel.Tab(
+                    val model =  Tab.llmConnectionConfig(
                         dependencies = dependencies.llmConnectionConfig(),
                     )
                     val createPageSkeleton: () -> SettingsPageSkeleton = {
                         SettingsModel.ElementSkeleton.Page.llmConnectionConfig(
-                            model.createPageSkeleton()
+                            model.tab.createPageSkeleton()
                         )
                     }
                     model to createPageSkeleton

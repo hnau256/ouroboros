@@ -1,0 +1,40 @@
+package org.hnau.ouroboros.ui.server.presenter
+
+import kotlinx.coroutines.CoroutineScope
+import org.hnau.ouroboros.processor.UserProcessor
+import org.hnau.ouroboros.processor.circle.MainCircle
+import org.hnau.ouroboros.ui.common.LoggedState
+import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.coroutines.flow.state.mapState
+import org.hnau.remotestate.common.toRemoteState
+
+class LoggedPresenter(
+    scope: CoroutineScope,
+    dependencies: Dependencies,
+    logout: suspend () -> Unit,
+) {
+
+    @Pipe
+    interface Dependencies {
+
+        val userProcessor: UserProcessor
+
+        fun settings(): SettingsPresenter.Dependencies
+    }
+
+    val state: LoggedState = LoggedState(
+        logout = { logout() },
+        mainCircleState = dependencies
+            .userProcessor
+            .mainCircle
+            .state
+            .mapState(
+                scope = scope,
+                transform = MainCircle.State::toMainCircleState,
+            )
+            .toRemoteState(),
+        settings = SettingsPresenter(
+            dependencies = dependencies.settings(),
+        ).state,
+    )
+}

@@ -1,4 +1,4 @@
-rootProject.name = "BAgent"
+rootProject.name = "Ouroboros"
 
 pluginManagement {
     repositories {

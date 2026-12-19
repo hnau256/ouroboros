@@ -1,0 +1,70 @@
+package org.hnau.ouroboros.ui.client.model
+
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
+import org.hnau.ouroboros.ui.common.RootState
+import org.hnau.commons.app.model.goback.GoBackHandler
+import org.hnau.commons.app.model.goback.NeverGoBackHandler
+import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
+import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
+import org.hnau.commons.kotlin.getOrInit
+import org.hnau.commons.kotlin.toAccessor
+import org.hnau.remotestate.client.ConnectionState
+import org.hnau.remotestate.client.connectRemoteState
+import org.hnau.remotestate.client.fold
+import org.hnau.remotestate.client.map
+
+class RootModel(
+    scope: CoroutineScope,
+    private val dependencies: Dependencies,
+    private val skeleton: Skeleton,
+) {
+
+    @Pipe(fromArguments = true)
+    interface Dependencies {
+
+        val httpClient: HttpClient
+
+        val serverUrl: String
+
+        fun connected(): ConnectedModel.Dependencies
+
+        companion object
+    }
+
+    @Serializable
+    data class Skeleton(
+        var connected: ConnectedModel.Skeleton? = null,
+    )
+
+    val state: StateFlow<ConnectionState<ConnectedModel>> = dependencies
+        .httpClient
+        .connectRemoteState(
+            scope = scope,
+            url = dependencies.serverUrl + RootState.path,
+            serializer = RootState.serializer(),
+        )
+        .mapWithScope(scope) { scope, connectionState ->
+            connectionState.map { rootState ->
+                ConnectedModel(
+                    scope = scope,
+                    root = rootState,
+                    dependencies = dependencies.connected(),
+                    skeleton = skeleton::connected
+                        .toAccessor()
+                        .getOrInit { ConnectedModel.Skeleton() },
+                )
+            }
+        }
+
+    val goBackHandler: GoBackHandler = derivedStateFlowOf(scope) {
+        state.state.fold(
+            ifConnecting = { null },
+            ifDisconnected = { _, _, _ -> null },
+            ifConnected = { it.goBackHandler.state },
+        )
+    }
+}

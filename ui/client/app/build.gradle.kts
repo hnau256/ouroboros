@@ -24,6 +24,6 @@ kotlin {
 
 compose.desktop {
     application {
-        mainClass = "org.hnau.bagent.ui.client.app.DesktopAppKt"
+        mainClass = "org.hnau.ouroboros.ui.client.app.DesktopAppKt"
     }
 }

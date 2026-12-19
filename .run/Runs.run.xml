@@ -1,7 +1,7 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="MainKt" type="JetRunConfigurationType" nameIsGenerated="true">
-    <option name="MAIN_CLASS_NAME" value="org.hnau.bagent.app.MainKt" />
-    <module name="BAgent.app.main" />
+    <option name="MAIN_CLASS_NAME" value="org.hnau.ouroboros.app.MainKt" />
+    <module name="Ouroboros.app.main" />
     <shortenClasspath name="NONE" />
     <method v="2">
       <option name="Make" enabled="true" />

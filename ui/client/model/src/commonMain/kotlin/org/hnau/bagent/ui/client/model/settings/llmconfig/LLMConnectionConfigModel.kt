@@ -23,6 +23,7 @@ import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
+import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.foldNullable
@@ -37,6 +38,7 @@ class LLMConnectionConfigModel(
 ) {
 
     data class Tab(
+        val scope: CoroutineScope,
         private val dependencies: Dependencies,
     ) {
 
@@ -61,6 +63,9 @@ class LLMConnectionConfigModel(
 
         val llmConnectionConfig: StateFlow<LLMConnectionConfig?>
             get() = dependencies.settingsState.llmConnectionConfig.current.state
+
+        val isSuccess: StateFlow<Boolean> =
+            llmConnectionConfig.mapState(scope) { it != null }
     }
 
     @Pipe

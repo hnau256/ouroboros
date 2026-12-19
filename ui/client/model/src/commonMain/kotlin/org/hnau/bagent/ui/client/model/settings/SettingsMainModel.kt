@@ -53,8 +53,9 @@ class SettingsMainModel(
         .map { tab ->
             (val model = first, val createPageSkeleton = second) = tab.fold(
                 ifLLMConfig = {
-                    val model =  Tab.llmConnectionConfig(
+                    val model = Tab.llmConnectionConfig(
                         dependencies = dependencies.llmConnectionConfig(),
+                        scope = scope,
                     )
                     val createPageSkeleton: () -> SettingsPageSkeleton = {
                         SettingsModel.ElementSkeleton.Page.llmConnectionConfig(

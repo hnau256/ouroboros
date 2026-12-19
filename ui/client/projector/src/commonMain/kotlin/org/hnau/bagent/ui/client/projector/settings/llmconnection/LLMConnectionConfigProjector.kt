@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import org.hnau.bagent.dto.llm.fold
 import org.hnau.bagent.ui.client.model.settings.llmconfig.LLMConnectionConfigModel
@@ -36,6 +37,9 @@ class LLMConnectionConfigProjector(
             val localization: Localization
         }
 
+        val isSuccess: StateFlow<Boolean>
+            get() = model.isSuccess
+
         @Composable
         fun Content() {
             model
@@ -44,19 +48,11 @@ class LLMConnectionConfigProjector(
                 .value
                 .foldNullable(
                     ifNull = {
-                        FContext(
-                            update = {
-                                this.copy(
-                                    mood = Mood.Error,
-                                )
-                            }
-                        ) {
-                            SText(
-                                text = dependencies
-                                    .localization
-                                    .notConfigured,
-                            )
-                        }
+                        SText(
+                            text = dependencies
+                                .localization
+                                .notConfigured,
+                        )
                     },
                     ifNotNull = { config ->
                         SText(

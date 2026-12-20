@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import org.hnau.ouroboros.ui.client.model.LoggedModel
-import org.hnau.ouroboros.ui.client.model.LoggedModelStackElementModel
+import org.hnau.ouroboros.ui.client.model.LoggedModelElement
 import org.hnau.ouroboros.ui.client.model.fold
 import org.hnau.ouroboros.ui.client.projector.settings.SettingsMainProjector
 import org.hnau.ouroboros.ui.client.projector.settings.SettingsProjector
@@ -31,19 +31,11 @@ class LoggedProjector(
 
     @SealUp(
         variants = [
-            Variant(
-                type = MainProjector::class,
-                identifier = "main",
-            ),
-            Variant(
-                type = SettingsProjector::class,
-                identifier = "settings",
-            ),
+            Variant(type = MainProjector::class),
+            Variant(type = SettingsProjector::class),
         ],
-        wrappedValuePropertyName = "projector",
-        sealedInterfaceName = "LoggedStackElementProjector",
     )
-    interface StackElementProjector {
+    interface Element {
 
         @Composable
         fun Content(
@@ -53,22 +45,22 @@ class LoggedProjector(
         companion object
     }
 
-    private val tail: StateFlow<StackProjectorTail<Int, LoggedStackElementProjector>> =
+    private val tail: StateFlow<StackProjectorTail<Int, LoggedProjectorElement>> =
         StackProjectorTail(
             scope = scope,
             modelsStack = model.stack,
-            extractKey = LoggedModelStackElementModel::ordinal,
+            extractKey = LoggedModelElement::ordinal,
             createProjector = { scope, model ->
                 model.fold(
-                    ifMain = { mainModel ->
-                        StackElementProjector.main(
+                    ifMainModel = { mainModel ->
+                        Element.mainProjector(
                             scope = scope,
                             model = mainModel,
                             dependencies = dependencies.main(),
                         )
                     },
-                    ifSettings = { settingsModel ->
-                        StackElementProjector.settings(
+                    ifSettingsModel = { settingsModel ->
+                        Element.settingsProjector(
                             scope = scope,
                             model = settingsModel,
                             dependencies = dependencies.settings(),

@@ -62,13 +62,8 @@ class SettingsMainProjector(
 
     @SealUp(
         variants = [
-            Variant(
-                type = LLMConnectionConfigProjector.Tab::class,
-                identifier = "llmConnectionConfig",
-            ),
+            Variant(type = LLMConnectionConfigProjector.Tab::class),
         ],
-        sealedInterfaceName = "SettingMainTab",
-        wrappedValuePropertyName = "tab",
     )
     interface Tab {
 
@@ -82,7 +77,7 @@ class SettingsMainProjector(
 
     private data class TabInfo(
         val title: String,
-        val projector: SettingMainTab,
+        val projector: SettingsMainProjectorTab,
         val open: () -> Unit,
     )
 
@@ -90,9 +85,9 @@ class SettingsMainProjector(
         .tabs
         .map { (val tab = first, val open = second) ->
             (val title = first, val projector = second) = tab.fold(
-                ifLlmConnectionConfig = { lLMConnectionConfigModel ->
-                    val projector = Tab.llmConnectionConfig(
-                        model = lLMConnectionConfigModel,
+                ifLlmConnectionConfigModelTab = { llmConnectionConfigModel ->
+                    val projector = Tab.llmConnectionConfigProjectorTab(
+                        model = llmConnectionConfigModel,
                         dependencies = dependencies.llmConnectionConfig(),
                     )
                     val title = dependencies
@@ -160,7 +155,7 @@ class SettingsMainProjector(
                                         Drawable.Painter(
                                             rememberVectorPainter(
                                                 projector.fold(
-                                                    ifLlmConnectionConfig = { Icons.Default.Key },
+                                                    ifLlmConnectionConfigProjectorTab = { Icons.Default.Key },
                                                 )
                                             )
                                         )

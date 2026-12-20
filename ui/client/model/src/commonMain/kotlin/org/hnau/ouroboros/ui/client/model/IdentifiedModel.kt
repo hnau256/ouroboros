@@ -44,19 +44,11 @@ class IdentifiedModel(
 
     @SealUp(
         variants = [
-            Variant(
-                type = LogoutedModel::class,
-                identifier = "logouted",
-            ),
-            Variant(
-                type = LoggedModel::class,
-                identifier = "logged",
-            ),
+            Variant(type = LogoutedModel::class),
+            Variant(type = LoggedModel::class),
         ],
-        sealedInterfaceName = "IdentifiedModelStateModel",
-        wrappedValuePropertyName = "model",
     )
-    interface StateModel {
+    interface State {
 
         val goBackHandler: GoBackHandler
 
@@ -65,17 +57,9 @@ class IdentifiedModel(
 
     @SealUp(
         variants = [
-            Variant(
-                type = LogoutedModel.Skeleton::class,
-                identifier = "logouted",
-            ),
-            Variant(
-                type = LoggedModel.Skeleton::class,
-                identifier = "logged",
-            )
+            Variant(type = LogoutedModel.Skeleton::class),
+            Variant(type = LoggedModel.Skeleton::class),
         ],
-        sealedInterfaceName = "IdentifiedModelStateSkeleton",
-        wrappedValuePropertyName = "skeleton",
         serializable = true,
     )
     interface StateSkeleton {
@@ -83,32 +67,32 @@ class IdentifiedModel(
         companion object
     }
 
-    val state: StateFlow<IdentifiedModelStateModel> = dependencies
+    val state: StateFlow<IdentifiedModelState> = dependencies
         .state
         .state
         .mapWithScope(scope) { scope, logoutedOrLogged ->
             logoutedOrLogged.fold(
                 ifLeft = { logouted ->
-                    StateModel.logouted(
+                    State.logoutedModel(
                         scope = scope,
                         skeleton = skeleton::state
                             .toAccessor()
-                            .shrinkType<_, IdentifiedModelStateSkeleton.Logouted>()
-                            .getOrInit { StateSkeleton.logouted() }
-                            .skeleton,
+                            .shrinkType<_, IdentifiedModelStateSkeleton.LogoutedModelSkeleton>()
+                            .getOrInit { StateSkeleton.logoutedModelSkeleton() }
+                            .stateSkeleton,
                         dependencies = dependencies.logouted(
                             state = logouted,
                         ),
                     )
                 },
                 ifRight = { logged ->
-                    StateModel.logged(
+                    State.loggedModel(
                         scope = scope,
                         skeleton = skeleton::state
                             .toAccessor()
-                            .shrinkType<_, IdentifiedModelStateSkeleton.Logged>()
-                            .getOrInit { StateSkeleton.logged() }
-                            .skeleton,
+                            .shrinkType<_, IdentifiedModelStateSkeleton.LoggedModelSkeleton>()
+                            .getOrInit { StateSkeleton.loggedModelSkeleton() }
+                            .stateSkeleton,
                         dependencies = dependencies.logged(
                             state = logged,
                         ),

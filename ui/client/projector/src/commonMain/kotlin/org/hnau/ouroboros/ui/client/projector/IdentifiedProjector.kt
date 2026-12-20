@@ -30,19 +30,11 @@ class IdentifiedProjector(
 
     @SealUp(
         variants = [
-            Variant(
-                type = LogoutedProjector::class,
-                identifier = "logouted",
-            ),
-            Variant(
-                type = LoggedProjector::class,
-                identifier = "logged",
-            ),
+            Variant(type = LogoutedProjector::class),
+            Variant(type = LoggedProjector::class),
         ],
-        wrappedValuePropertyName = "projector",
-        sealedInterfaceName = "IdentifierStateProjector",
     )
-    interface StackElementProjector {
+    interface Element {
 
         @Composable
         fun Content(
@@ -52,19 +44,19 @@ class IdentifiedProjector(
         companion object
     }
 
-    private val state: StateFlow<IdentifierStateProjector> = model
+    private val state: StateFlow<IdentifiedProjectorElement> = model
         .state
         .mapWithScope(scope) { scope, state ->
             state.fold(
-                ifLogouted = { logouted ->
-                    StackElementProjector.logouted(
+                ifLogoutedModel = { logouted ->
+                    Element.logoutedProjector(
                         scope = scope,
                         model = logouted,
                         dependencies = dependencies.logouted(),
                     )
                 },
-                ifLogged = { logged ->
-                    StackElementProjector.logged(
+                ifLoggedModel = { logged ->
+                    Element.loggedProjector(
                         scope = scope,
                         model = logged,
                         dependencies = dependencies.logged(),
@@ -83,7 +75,7 @@ class IdentifiedProjector(
             .StateContent(
                 label = "logouted_or_logged",
                 transitionSpec = TransitionSpec.rememberCrossfade(),
-                contentKey = IdentifierStateProjector::ordinal,
+                contentKey = IdentifiedProjectorElement::ordinal,
             ) { stateProjector ->
                 stateProjector.Content(
                     contentPadding = contentPadding,

@@ -41,19 +41,11 @@ class LoggedModel(
 
     @SealUp(
         variants = [
-            Variant(
-                type = MainModel::class,
-                identifier = "main",
-            ),
-            Variant(
-                type = SettingsModel::class,
-                identifier = "settings",
-            )
+            Variant(type = MainModel::class),
+            Variant(type = SettingsModel::class),
         ],
-        sealedInterfaceName = "LoggedModelStackElementModel",
-        wrappedValuePropertyName = "model",
     )
-    interface ElementModel {
+    interface Element {
 
         val goBackHandler: GoBackHandler
 
@@ -62,17 +54,9 @@ class LoggedModel(
 
     @SealUp(
         variants = [
-            Variant(
-                type = MainModel.Skeleton::class,
-                identifier = "main",
-            ),
-            Variant(
-                type = SettingsModel.Skeleton::class,
-                identifier = "settings",
-            ),
+            Variant(type = MainModel.Skeleton::class),
+            Variant(type = SettingsModel.Skeleton::class),
         ],
-        sealedInterfaceName = "LoggedModelStackElementSkeleton",
-        wrappedValuePropertyName = "skeleton",
         serializable = true,
     )
     interface ElementSkeleton {
@@ -82,17 +66,17 @@ class LoggedModel(
 
     @Serializable
     data class Skeleton(
-        val stack: MutableStateFlow<NonEmptyStack<LoggedModelStackElementSkeleton>> = NonEmptyStack(
-            tail = ElementSkeleton.main(),
+        val stack: MutableStateFlow<NonEmptyStack<LoggedModelElementSkeleton>> = NonEmptyStack(
+            tail = ElementSkeleton.mainModelSkeleton(),
         ).toMutableStateFlowAsInitial(),
     )
 
-    private val stackWithModels: StateFlow<NonEmptyStack<SkeletonWithModel<LoggedModelStackElementSkeleton, LoggedModelStackElementModel>>> =
+    private val stackWithModels: StateFlow<NonEmptyStack<SkeletonWithModel<LoggedModelElementSkeleton, LoggedModelElement>>> =
         skeleton
             .stack
             .withModels(
                 scope = scope,
-                getKey = LoggedModelStackElementSkeleton::ordinal,
+                getKey = LoggedModelElementSkeleton::ordinal,
             ) { modelScope, skeleton ->
                 createModel(
                     modelScope = modelScope,
@@ -104,17 +88,17 @@ class LoggedModel(
         get() = SettingsModel.Opener(
             openSettings = {
                 skeleton.stack.push(
-                    ElementSkeleton.settings(),
+                    ElementSkeleton.settingsModelSkeleton(),
                 )
             },
         )
 
     private fun createModel(
         modelScope: CoroutineScope,
-        skeleton: LoggedModelStackElementSkeleton,
-    ): LoggedModelStackElementModel = skeleton.fold(
-        ifMain = { mainSkeleton ->
-            ElementModel.main(
+        skeleton: LoggedModelElementSkeleton,
+    ): LoggedModelElement = skeleton.fold(
+        ifMainModelSkeleton = { mainSkeleton ->
+            Element.mainModel(
                 scope = modelScope,
                 skeleton = mainSkeleton,
                 dependencies = dependencies.main(
@@ -122,8 +106,8 @@ class LoggedModel(
                 ),
             )
         },
-        ifSettings = { settingsSkeleton ->
-            ElementModel.settings(
+        ifSettingsModelSkeleton = { settingsSkeleton ->
+            Element.settingsModel(
                 scope = modelScope,
                 skeleton = settingsSkeleton,
                 dependencies = dependencies.settings(
@@ -133,12 +117,12 @@ class LoggedModel(
         },
     )
 
-    val stack: StateFlow<NonEmptyStack<LoggedModelStackElementModel>> =
+    val stack: StateFlow<NonEmptyStack<LoggedModelElement>> =
         stackWithModels.modelsOnly(scope)
 
     val goBackHandler: GoBackHandler = stackWithModels.goBackHandler(
         scope = scope,
-        extractGoBackHandler = LoggedModelStackElementModel::goBackHandler,
+        extractGoBackHandler = LoggedModelElement::goBackHandler,
         updateSkeletonStack = skeleton.stack::value::set,
     )
 }

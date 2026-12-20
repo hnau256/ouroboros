@@ -35,30 +35,25 @@ class SettingsMainModel(
 
     @SealUp(
         variants = [
-            Variant(
-                type = LLMConnectionConfigModel.Tab::class,
-                identifier = "llmConnectionConfig",
-            ),
+            Variant(type = LLMConnectionConfigModel.Tab::class),
         ],
-        sealedInterfaceName = "SettingMainTab",
-        wrappedValuePropertyName = "tab",
     )
     interface Tab {
 
         companion object
     }
 
-    val tabs: List<Pair<SettingMainTab, () -> Unit>> = SettingsTab
+    val tabs: List<Pair<SettingsMainModelTab, () -> Unit>> = SettingsTab
         .entries
         .map { tab ->
             (val model = first, val createPageSkeleton = second) = tab.fold(
                 ifLLMConfig = {
-                    val model = Tab.llmConnectionConfig(
+                    val model = Tab.llmConnectionConfigModelTab(
                         dependencies = dependencies.llmConnectionConfig(),
                         scope = scope,
                     )
-                    val createPageSkeleton: () -> SettingsPageSkeleton = {
-                        SettingsModel.ElementSkeleton.Page.llmConnectionConfig(
+                    val createPageSkeleton: () -> SettingsModelElementSkeletonPage = {
+                        SettingsModel.ElementSkeleton.Page.llmConnectionConfigModelSkeleton(
                             model.tab.createPageSkeleton()
                         )
                     }

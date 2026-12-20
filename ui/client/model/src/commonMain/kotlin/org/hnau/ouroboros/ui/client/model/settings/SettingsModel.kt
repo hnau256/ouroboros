@@ -36,29 +36,16 @@ class SettingsModel(
 
     @SealUp(
         variants = [
-            Variant(
-                type = SettingsMainModel::class,
-                identifier = "main",
-            ),
-            Variant(
-                type = SettingsPage::class,
-                identifier = "page",
-            ),
+            Variant(type = SettingsMainModel::class),
+            Variant(type = SettingsModelElementPage::class),
         ],
-        sealedInterfaceName = "SettingsModelStackElementModel",
-        wrappedValuePropertyName = "model",
     )
-    interface ElementModel {
+    interface Element {
 
         @SealUp(
             variants = [
-                Variant(
-                    type = LLMConnectionConfigModel::class,
-                    identifier = "llmConnectionConfig",
-                ),
+                Variant(type = LLMConnectionConfigModel::class),
             ],
-            sealedInterfaceName = "SettingsPage",
-            wrappedValuePropertyName = "page",
         )
         interface Page {
 
@@ -78,26 +65,16 @@ class SettingsModel(
                 type = Unit::class,
                 identifier = "main",
             ),
-            Variant(
-                type = SettingsPageSkeleton::class,
-                identifier = "page",
-            ),
+            Variant(type = SettingsModelElementSkeletonPage::class),
         ],
-        sealedInterfaceName = "SettingsModelStackElementSkeleton",
-        wrappedValuePropertyName = "skeleton",
         serializable = true,
     )
     interface ElementSkeleton {
 
         @SealUp(
             variants = [
-                Variant(
-                    type = LLMConnectionConfigModel.Skeleton::class,
-                    identifier = "llmConnectionConfig",
-                ),
+                Variant(type = LLMConnectionConfigModel.Skeleton::class),
             ],
-            sealedInterfaceName = "SettingsPageSkeleton",
-            wrappedValuePropertyName = "page",
             serializable = true,
         )
         interface Page {
@@ -114,17 +91,17 @@ class SettingsModel(
 
     @Serializable
     data class Skeleton(
-        val stack: MutableStateFlow<NonEmptyStack<SettingsModelStackElementSkeleton>> = NonEmptyStack(
+        val stack: MutableStateFlow<NonEmptyStack<SettingsModelElementSkeleton>> = NonEmptyStack(
             tail = ElementSkeleton.main,
         ).toMutableStateFlowAsInitial(),
     )
 
-    private val stackWithModels: StateFlow<NonEmptyStack<SkeletonWithModel<SettingsModelStackElementSkeleton, SettingsModelStackElementModel>>> =
+    private val stackWithModels: StateFlow<NonEmptyStack<SkeletonWithModel<SettingsModelElementSkeleton, SettingsModelElement>>> =
         skeleton
             .stack
             .withModels(
                 scope = scope,
-                getKey = SettingsModelStackElementSkeleton::ordinal,
+                getKey = SettingsModelElementSkeleton::ordinal,
             ) { modelScope, skeleton ->
                 createModel(
                     modelScope = modelScope,
@@ -134,16 +111,16 @@ class SettingsModel(
 
     private fun createModel(
         modelScope: CoroutineScope,
-        modelSkeleton: SettingsModelStackElementSkeleton,
-    ): SettingsModelStackElementModel = modelSkeleton.fold(
+        modelSkeleton: SettingsModelElementSkeleton,
+    ): SettingsModelElement = modelSkeleton.fold(
         ifMain = {
-            ElementModel.main(
+            Element.settingsMainModel(
                 scope = modelScope,
                 dependencies = dependencies.main(
                     settingsPageOpener = SettingsPageOpener(
                         openSettingsPage = { pageSkeleton ->
                             skeleton.stack.push(
-                                ElementSkeleton.page(
+                                ElementSkeleton.settingsModelElementSkeletonPage(
                                     pageSkeleton
                                 )
                             )
@@ -152,11 +129,11 @@ class SettingsModel(
                 ),
             )
         },
-        ifPage = { pageSkeleton ->
-            ElementModel.page(
+        ifSettingsModelElementSkeletonPage = { pageSkeleton ->
+            Element.settingsModelElementPage(
                 pageSkeleton.fold(
-                    ifLlmConnectionConfig = { llmConnectionConfigSkeleton ->
-                        ElementModel.Page.llmConnectionConfig(
+                    ifLlmConnectionConfigModelSkeleton = { llmConnectionConfigSkeleton ->
+                        Element.Page.llmConnectionConfigModel(
                             scope = modelScope,
                             skeleton = llmConnectionConfigSkeleton,
                             dependencies = dependencies.llmConnectionConfig(),
@@ -168,12 +145,12 @@ class SettingsModel(
         },
     )
 
-    val stack: StateFlow<NonEmptyStack<SettingsModelStackElementModel>> =
+    val stack: StateFlow<NonEmptyStack<SettingsModelElement>> =
         stackWithModels.modelsOnly(scope)
 
     val goBackHandler: GoBackHandler = stackWithModels.goBackHandler(
         scope = scope,
-        extractGoBackHandler = SettingsModelStackElementModel::goBackHandler,
+        extractGoBackHandler = SettingsModelElement::goBackHandler,
         updateSkeletonStack = skeleton.stack::value::set,
     )
 }

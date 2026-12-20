@@ -76,17 +76,9 @@ class LLMConnectionConfigModel(
 
     @SealUp(
         variants = [
-            Variant(
-                type = DeepseekConfigModel::class,
-                identifier = "deepseek",
-            ),
-            Variant(
-                type = OllamaConfigModel::class,
-                identifier = "ollama",
-            ),
+            Variant(type = DeepseekConfigModel::class),
+            Variant(type = OllamaConfigModel::class),
         ],
-        wrappedValuePropertyName = "type",
-        sealedInterfaceName = "LLMConnectionConfigModelType",
     )
     interface Type {
 
@@ -97,17 +89,9 @@ class LLMConnectionConfigModel(
 
     @SealUp(
         variants = [
-            Variant(
-                type = DeepseekConfigModel.Skeleton::class,
-                identifier = "deepseek",
-            ),
-            Variant(
-                type = OllamaConfigModel.Skeleton::class,
-                identifier = "ollama",
-            ),
+            Variant(type = DeepseekConfigModel.Skeleton::class),
+            Variant(type = OllamaConfigModel.Skeleton::class),
         ],
-        wrappedValuePropertyName = "type",
-        sealedInterfaceName = "LLMConnectionConfigModelTypeSkeleton",
     )
     interface TypeSkeleton {
 
@@ -128,7 +112,7 @@ class LLMConnectionConfigModel(
             )
 
             fun createForNew(): Skeleton = create(
-                type = TypeSkeleton.ollama(
+                type = TypeSkeleton.ollamaConfigModelSkeleton(
                     OllamaConfigModel.Skeleton.createForNew(),
                 )
             )
@@ -138,12 +122,12 @@ class LLMConnectionConfigModel(
             ): Skeleton = create(
                 type = config.foldRaw(
                     ifDeepSeek = { deepseekConfig ->
-                        TypeSkeleton.deepseek(
+                        TypeSkeleton.deepseekConfigModelSkeleton(
                             DeepseekConfigModel.Skeleton.createForEdit(deepseekConfig)
                         )
                     },
                     ifOllama = { ollamaConfig ->
-                        TypeSkeleton.ollama(
+                        TypeSkeleton.ollamaConfigModelSkeleton(
                             OllamaConfigModel.Skeleton.createForEdit(ollamaConfig)
                         )
                     }
@@ -156,14 +140,14 @@ class LLMConnectionConfigModel(
         .type
         .mapWithScope(scope) { scope, type ->
             type.fold(
-                ifDeepseek = { deepseekSkeleton ->
-                    Type.deepseek(
+                ifDeepseekConfigModelSkeleton = { deepseekSkeleton ->
+                    Type.deepseekConfigModel(
                         scope = scope,
                         skeleton = deepseekSkeleton,
                     )
                 },
-                ifOllama = { ollamaSkeleton ->
-                    Type.ollama(
+                ifOllamaConfigModelSkeleton = { ollamaSkeleton ->
+                    Type.ollamaConfigModel(
                         scope = scope,
                         skeleton = ollamaSkeleton,
                     )
@@ -176,21 +160,21 @@ class LLMConnectionConfigModel(
     ) {
         skeleton.type.update { current ->
             val currentType = current.fold(
-                ifDeepseek = { LLMConnectionConfigType.Deepseek },
-                ifOllama = { LLMConnectionConfigType.Ollama },
+                ifDeepseekConfigModelSkeleton = { LLMConnectionConfigType.Deepseek },
+                ifOllamaConfigModelSkeleton = { LLMConnectionConfigType.Ollama },
             )
             if (newType == currentType) {
                 return@update current
             }
             newType.fold(
                 ifDeepseek = {
-                    TypeSkeleton.deepseek(
-                        deepseek = DeepseekConfigModel.Skeleton.createForNew(),
+                    TypeSkeleton.deepseekConfigModelSkeleton(
+                        DeepseekConfigModel.Skeleton.createForNew(),
                     )
                 },
                 ifOllama = {
-                    TypeSkeleton.ollama(
-                        ollama = OllamaConfigModel.Skeleton.createForNew(),
+                    TypeSkeleton.ollamaConfigModelSkeleton(
+                        OllamaConfigModel.Skeleton.createForNew(),
                     )
                 }
             )

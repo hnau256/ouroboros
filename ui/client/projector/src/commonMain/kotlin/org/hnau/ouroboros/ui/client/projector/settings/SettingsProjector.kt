@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import org.hnau.ouroboros.ui.client.model.settings.SettingsModel
-import org.hnau.ouroboros.ui.client.model.settings.SettingsModelStackElementModel
+import org.hnau.ouroboros.ui.client.model.settings.SettingsModelElement
 import org.hnau.ouroboros.ui.client.model.settings.fold
 import org.hnau.ouroboros.ui.client.projector.settings.llmconnection.LLMConnectionConfigProjector
 import org.hnau.commons.app.projector.stack.Content
@@ -30,29 +30,16 @@ class SettingsProjector(
 
     @SealUp(
         variants = [
-            Variant(
-                type = SettingsMainProjector::class,
-                identifier = "main",
-            ),
-            Variant(
-                type = SettingsPageProjector::class,
-                identifier = "page",
-            ),
+            Variant(type = SettingsMainProjector::class),
+            Variant(type = SettingsProjectorElementPage::class),
         ],
-        wrappedValuePropertyName = "projector",
-        sealedInterfaceName = "SettingsStackElementProjector",
     )
-    interface StackElementProjector {
+    interface Element {
 
         @SealUp(
             variants = [
-                Variant(
-                    type = LLMConnectionConfigProjector::class,
-                    identifier = "llmConnectionConfig",
-                ),
+                Variant(type = LLMConnectionConfigProjector::class),
             ],
-            sealedInterfaceName = "SettingsPageProjector",
-            wrappedValuePropertyName = "page",
         )
         interface Page {
 
@@ -72,25 +59,25 @@ class SettingsProjector(
         companion object
     }
 
-    private val tail: StateFlow<StackProjectorTail<Int, SettingsStackElementProjector>> =
+    private val tail: StateFlow<StackProjectorTail<Int, SettingsProjectorElement>> =
         StackProjectorTail(
             scope = scope,
             modelsStack = model.stack,
-            extractKey = SettingsModelStackElementModel::ordinal,
+            extractKey = SettingsModelElement::ordinal,
             createProjector = { scope, model ->
                 model.fold(
-                    ifMain = { mainModel ->
-                        StackElementProjector.main(
+                    ifSettingsMainModel = { mainModel ->
+                        Element.settingsMainProjector(
                             scope = scope,
                             model = mainModel,
                             dependencies = dependencies.main(),
                         )
                     },
-                    ifPage = { pageModel ->
-                        StackElementProjector.page(
+                    ifSettingsModelElementPage = { pageModel ->
+                        Element.settingsProjectorElementPage(
                             pageModel.fold(
-                                ifLlmConnectionConfig = { lLMConnectionConfigModel ->
-                                    StackElementProjector.Page.llmConnectionConfig(
+                                ifLlmConnectionConfigModel = { lLMConnectionConfigModel ->
+                                    Element.Page.llmConnectionConfigProjector(
                                         scope = scope,
                                         model = lLMConnectionConfigModel,
                                         dependencies = dependencies.llmConnectionConfig(),

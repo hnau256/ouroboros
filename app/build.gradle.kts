@@ -1,6 +1,11 @@
 plugins {
+    application
     id(hnau.plugins.ksp.get().pluginId)
     id(hnau.plugins.hnau.jvm.get().pluginId)
+}
+
+application {
+    mainClass = "org.hnau.ouroboros.app.MainKt"
 }
 
 dependencies {
@@ -15,13 +20,7 @@ dependencies {
 }
 
 dependencies {
-    testImplementation(kotlin("test-junit5"))
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation(hnau.ktor.client.cio)
     testImplementation(libs.remotestate.client)
     testImplementation(libs.bcrypt)
-}
-
-tasks.test {
-    useJUnitPlatform()
 }

@@ -1,11 +1,10 @@
 package org.hnau.ouroboros.processor.changes
 
 import arrow.core.Either
-import arrow.core.raise.context.bind
 import arrow.core.raise.either
 import arrow.core.toNonEmptyListOrNull
-import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.KeyValue
+import org.hnau.ouroboros.dto.markdown.MarkDown
 
 internal class CompositeDeferredChanges(
     private val parts: List<KeyValue<String, DeferredChanges>>,

@@ -7,10 +7,10 @@ import ai.koog.prompt.executor.ollama.client.OllamaClient
 import ai.koog.prompt.executor.ollama.client.toLLModel
 import ai.koog.prompt.llm.DeepSeekLLMProvider
 import ai.koog.prompt.llm.LLModel
-import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
-import org.hnau.ouroboros.dto.llm.fold
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.ifNull
+import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
+import org.hnau.ouroboros.dto.llm.fold
 
 internal suspend fun LLMConnectionConfig.createClientWithModel(): KeyValue<LLMClient, LLModel> =
     fold(

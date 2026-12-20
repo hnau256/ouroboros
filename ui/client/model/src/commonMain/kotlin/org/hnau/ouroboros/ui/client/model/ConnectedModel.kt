@@ -6,11 +6,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.serialization.Serializable
-import org.hnau.ouroboros.ui.common.InstallationId
-import org.hnau.ouroboros.ui.common.LoggedState
-import org.hnau.ouroboros.ui.common.LogoutedState
-import org.hnau.ouroboros.ui.common.RootState
-import org.hnau.ouroboros.ui.common.fold
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.Loadable
@@ -22,6 +17,11 @@ import org.hnau.commons.kotlin.getOrInit
 import org.hnau.commons.kotlin.it
 import org.hnau.commons.kotlin.map
 import org.hnau.commons.kotlin.toAccessor
+import org.hnau.ouroboros.ui.common.InstallationId
+import org.hnau.ouroboros.ui.common.LoggedState
+import org.hnau.ouroboros.ui.common.LogoutedState
+import org.hnau.ouroboros.ui.common.RootState
+import org.hnau.ouroboros.ui.common.fold
 import org.hnau.remotestate.client.invokeCatching
 import org.hnau.remotestate.common.RemoteState
 

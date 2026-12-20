@@ -6,11 +6,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
-import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
-import org.hnau.ouroboros.dto.llm.foldRaw
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.type.DeepseekConfigModel
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.type.OllamaConfigModel
-import org.hnau.ouroboros.ui.common.SettingsState
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.app.model.messages.SharedMessagesHolder
@@ -27,6 +22,11 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.foldNullable
+import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
+import org.hnau.ouroboros.dto.llm.foldRaw
+import org.hnau.ouroboros.ui.client.model.settings.llmconfig.type.DeepseekConfigModel
+import org.hnau.ouroboros.ui.client.model.settings.llmconfig.type.OllamaConfigModel
+import org.hnau.ouroboros.ui.common.SettingsState
 import org.hnau.remotestate.client.invokeCatching
 import org.hnau.remotestate.common.CallError
 

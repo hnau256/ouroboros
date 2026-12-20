@@ -7,17 +7,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import org.hnau.ouroboros.db.settings.Settings
-import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
-import org.hnau.ouroboros.processor.async.AsyncProcessor
-import org.hnau.ouroboros.processor.circle.tool.AlarmTool
-import org.hnau.ouroboros.processor.memory.Memory
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.foldNullable
+import org.hnau.ouroboros.db.settings.Settings
+import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
+import org.hnau.ouroboros.processor.async.AsyncProcessor
+import org.hnau.ouroboros.processor.circle.tool.AlarmTool
+import org.hnau.ouroboros.processor.memory.Memory
 
 class MainCircle(
     scope: CoroutineScope,

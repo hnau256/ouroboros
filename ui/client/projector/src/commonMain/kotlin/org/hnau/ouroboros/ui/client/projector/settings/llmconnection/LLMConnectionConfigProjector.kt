@@ -6,19 +6,17 @@ import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
-import org.hnau.ouroboros.dto.llm.fold
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.LLMConnectionConfigModel
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.fold
-import org.hnau.ouroboros.ui.client.projector.Localization
 import org.hnau.commons.app.projector.fractal.SScreen
 import org.hnau.commons.app.projector.fractal.SText
-import org.hnau.commons.app.projector.fractal.context.FContext
-import org.hnau.commons.app.projector.fractal.utils.Mood
 import org.hnau.commons.app.projector.uikit.bubble.Bubble
 import org.hnau.commons.app.projector.uikit.bubble.BubblesShower
 import org.hnau.commons.app.projector.uikit.bubble.showBubbles
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.foldNullable
+import org.hnau.ouroboros.dto.llm.fold
+import org.hnau.ouroboros.ui.client.model.settings.llmconfig.LLMConnectionConfigModel
+import org.hnau.ouroboros.ui.client.model.settings.llmconfig.fold
+import org.hnau.ouroboros.ui.client.projector.Localization
 
 class LLMConnectionConfigProjector(
     scope: CoroutineScope,

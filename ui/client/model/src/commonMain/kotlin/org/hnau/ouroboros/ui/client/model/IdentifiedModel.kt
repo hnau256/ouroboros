@@ -4,8 +4,6 @@ import arrow.core.Either
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
-import org.hnau.ouroboros.ui.common.LoggedState
-import org.hnau.ouroboros.ui.common.LogoutedState
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
@@ -15,6 +13,8 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.getOrInit
 import org.hnau.commons.kotlin.shrinkType
 import org.hnau.commons.kotlin.toAccessor
+import org.hnau.ouroboros.ui.common.LoggedState
+import org.hnau.ouroboros.ui.common.LogoutedState
 import org.hnau.remotestate.common.RemoteState
 
 class IdentifiedModel(

@@ -22,10 +22,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
-import org.hnau.ouroboros.ui.client.model.LogoutedModel
-import org.hnau.ouroboros.ui.client.model.fold
-import org.hnau.ouroboros.ui.common.auth.fold
-import org.hnau.ouroboros.ui.common.fold
 import org.hnau.commons.app.projector.fractal.SButton
 import org.hnau.commons.app.projector.fractal.SIcon
 import org.hnau.commons.app.projector.fractal.context.LocalFContext
@@ -45,6 +41,10 @@ import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.app.projector.utils.plus
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.ouroboros.ui.client.model.LogoutedModel
+import org.hnau.ouroboros.ui.client.model.fold
+import org.hnau.ouroboros.ui.common.auth.fold
+import org.hnau.ouroboros.ui.common.fold
 
 class LogoutedProjector(
     scope: CoroutineScope,

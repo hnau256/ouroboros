@@ -5,12 +5,12 @@ import io.ktor.server.engine.embeddedServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.db.PasswordCredentialsStorage
 import org.hnau.ouroboros.db.SessionsStorage
 import org.hnau.ouroboros.ui.server.auth.Authenticator
 import org.hnau.ouroboros.ui.server.ouroborosModule
 import org.hnau.ouroboros.ui.server.presenter.RootPresenter
-import org.hnau.commons.gen.pipe.annotations.Pipe
 
 @Pipe
 interface HandleUIServerDependencies {

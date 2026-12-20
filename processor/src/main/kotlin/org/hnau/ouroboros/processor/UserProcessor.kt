@@ -1,10 +1,10 @@
 package org.hnau.ouroboros.processor
 
 import kotlinx.coroutines.CoroutineScope
+import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.db.settings.Settings
 import org.hnau.ouroboros.processor.circle.Mailbox
 import org.hnau.ouroboros.processor.circle.MainCircle
-import org.hnau.commons.gen.pipe.annotations.Pipe
 
 class UserProcessor internal constructor(
     scope: CoroutineScope,

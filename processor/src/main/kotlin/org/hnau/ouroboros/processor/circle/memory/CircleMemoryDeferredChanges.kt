@@ -2,11 +2,10 @@ package org.hnau.ouroboros.processor.circle.memory
 
 import arrow.core.Either
 import arrow.core.raise.either
+import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.changes.DeferredChanges
-import org.hnau.ouroboros.processor.memory.dto.MemoryRecordId
 import org.hnau.ouroboros.processor.memory.dto.markDown
-import org.hnau.commons.kotlin.foldNullable
 
 class CircleMemoryDeferredChanges(
     initialState: CircleMemoryState,

@@ -7,8 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
-import org.hnau.ouroboros.ui.client.model.MainModel
-import org.hnau.ouroboros.ui.client.model.fold
 import org.hnau.commons.app.projector.fractal.SScreen
 import org.hnau.commons.app.projector.fractal.SText
 import org.hnau.commons.app.projector.uikit.bubble.Bubble
@@ -19,6 +17,8 @@ import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.instant
+import org.hnau.ouroboros.ui.client.model.MainModel
+import org.hnau.ouroboros.ui.client.model.fold
 
 class MainProjector(
     scope: CoroutineScope,

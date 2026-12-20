@@ -5,9 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import org.hnau.ouroboros.ui.client.model.RootModel
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
+import org.hnau.ouroboros.ui.client.model.RootModel
 import org.hnau.remotestate.client.ConnectionState
 import org.hnau.remotestate.client.map
 import org.hnau.remotestate.utils.ui.ConnectionStateContent

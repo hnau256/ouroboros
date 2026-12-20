@@ -1,12 +1,12 @@
 package org.hnau.ouroboros.processor.async
 
 import kotlinx.coroutines.CoroutineScope
+import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.KeyValue
 import org.hnau.ouroboros.db.ToolId
 import org.hnau.ouroboros.dto.memory.MemoryRecord
 import org.hnau.ouroboros.processor.circle.async.CircleAsyncProcessor
 import org.hnau.ouroboros.processor.memory.Memory
-import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.commons.kotlin.KeyValue
 
 class AsyncProcessor(
     scope: CoroutineScope,

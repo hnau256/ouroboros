@@ -1,7 +1,7 @@
 package org.hnau.ouroboros.processor.circle
 
-import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.commons.kotlin.KeyValue
+import org.hnau.ouroboros.dto.markdown.MarkDown
 
 internal fun List<KeyValue<String, MarkDown>>.toPrompt(): MarkDown = joinToString(
     separator = "\n\n",

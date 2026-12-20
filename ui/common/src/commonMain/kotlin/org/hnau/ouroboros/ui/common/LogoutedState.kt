@@ -9,8 +9,8 @@ import arrow.core.serialization.EitherSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import org.hnau.ouroboros.ui.common.auth.Credentials
 import org.hnau.commons.gen.fold.annotations.Fold
+import org.hnau.ouroboros.ui.common.auth.Credentials
 import org.hnau.remotestate.common.RemoteFunction
 
 

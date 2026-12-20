@@ -3,13 +3,12 @@ package org.hnau.ouroboros.ui.client.model
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
-import org.hnau.ouroboros.ui.client.model.settings.SettingsModel
-import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.app.model.messages.SharedMessagesHolder
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.ouroboros.ui.client.model.settings.SettingsModel
 import org.hnau.remotestate.common.CallError
 
 class MainModel(

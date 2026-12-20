@@ -7,8 +7,6 @@ import arrow.core.right
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
-import org.hnau.ouroboros.dto.llm.ApiKey
-import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.commons.app.model.input.InputModel
 import org.hnau.commons.app.model.input.InputSkeleton
 import org.hnau.commons.app.model.input.InputType
@@ -20,6 +18,8 @@ import org.hnau.commons.app.model.input.parser.ParsingMapper
 import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.foldNullable
+import org.hnau.ouroboros.dto.llm.ApiKey
+import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 
 class DeepseekConfigModel(
     scope: CoroutineScope,

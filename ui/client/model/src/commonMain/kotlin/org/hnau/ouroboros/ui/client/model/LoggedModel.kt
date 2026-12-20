@@ -4,9 +4,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
-import org.hnau.ouroboros.ui.client.model.settings.SettingsModel
-import org.hnau.ouroboros.ui.common.LoggedState
-import org.hnau.ouroboros.ui.common.SettingsState
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.stack.NonEmptyStack
 import org.hnau.commons.app.model.stack.SkeletonWithModel
@@ -18,6 +15,9 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
+import org.hnau.ouroboros.ui.client.model.settings.SettingsModel
+import org.hnau.ouroboros.ui.common.LoggedState
+import org.hnau.ouroboros.ui.common.SettingsState
 
 class LoggedModel(
     scope: CoroutineScope,

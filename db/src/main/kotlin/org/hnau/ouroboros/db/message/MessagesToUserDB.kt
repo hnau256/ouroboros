@@ -1,13 +1,13 @@
 package org.hnau.ouroboros.db.message
 
 import kotlinx.serialization.json.Json
+import org.hnau.commons.kotlin.Timestamped
+import org.hnau.commons.kotlin.mapper.Mapper
+import org.hnau.commons.kotlin.mapper.toMapper
 import org.hnau.ouroboros.db.DatabaseMappers
 import org.hnau.ouroboros.db.utils.buildList
 import org.hnau.ouroboros.dto.message.MessageToUser
 import org.hnau.ouroboros.dto.user.UserId
-import org.hnau.commons.kotlin.Timestamped
-import org.hnau.commons.kotlin.mapper.Mapper
-import org.hnau.commons.kotlin.mapper.toMapper
 import java.sql.Connection
 import java.sql.PreparedStatement
 

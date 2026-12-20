@@ -1,9 +1,9 @@
 package org.hnau.ouroboros.ui.server.presenter
 
+import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.db.settings.Setting
 import org.hnau.ouroboros.processor.UserProcessor
 import org.hnau.ouroboros.ui.common.SettingsState
-import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.remotestate.common.toRemoteState
 
 class SettingsPresenter(

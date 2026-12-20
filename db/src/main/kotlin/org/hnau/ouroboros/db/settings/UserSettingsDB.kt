@@ -1,8 +1,8 @@
 package org.hnau.ouroboros.db.settings
 
+import org.hnau.commons.kotlin.ifFalse
 import org.hnau.ouroboros.db.UsersDBConstants
 import org.hnau.ouroboros.dto.user.UserId
-import org.hnau.commons.kotlin.ifFalse
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.Types

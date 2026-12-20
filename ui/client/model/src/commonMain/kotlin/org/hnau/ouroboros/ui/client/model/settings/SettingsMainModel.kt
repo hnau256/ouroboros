@@ -3,8 +3,6 @@ package org.hnau.ouroboros.ui.client.model.settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.LLMConnectionConfigModel
-import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.app.model.messages.SharedMessagesHolder
@@ -15,6 +13,8 @@ import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
+import org.hnau.ouroboros.ui.client.model.settings.llmconfig.LLMConnectionConfigModel
+import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.remotestate.client.invokeCatching
 import org.hnau.remotestate.common.CallError
 

@@ -7,13 +7,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.db.insertUser
 import org.hnau.ouroboros.db.settings.Settings
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.async.AsyncRegistry
 import org.hnau.ouroboros.processor.circle.Mailbox
-import org.hnau.commons.gen.pipe.annotations.Pipe
 
 class UsersProcessor private constructor(
     private val scope: CoroutineScope,

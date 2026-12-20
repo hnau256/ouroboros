@@ -14,10 +14,6 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
-import org.hnau.ouroboros.ui.client.model.settings.SettingsMainModel
-import org.hnau.ouroboros.ui.client.model.settings.fold
-import org.hnau.ouroboros.ui.client.projector.Localization
-import org.hnau.ouroboros.ui.client.projector.settings.llmconnection.LLMConnectionConfigProjector
 import org.hnau.commons.app.projector.fractal.SButton
 import org.hnau.commons.app.projector.fractal.SIcon
 import org.hnau.commons.app.projector.fractal.SItem
@@ -42,7 +38,10 @@ import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.instant
 import org.hnau.commons.kotlin.foldBoolean
-import org.hnau.commons.kotlin.mapFirst
+import org.hnau.ouroboros.ui.client.model.settings.SettingsMainModel
+import org.hnau.ouroboros.ui.client.model.settings.fold
+import org.hnau.ouroboros.ui.client.projector.Localization
+import org.hnau.ouroboros.ui.client.projector.settings.llmconnection.LLMConnectionConfigProjector
 
 class SettingsMainProjector(
     scope: CoroutineScope,

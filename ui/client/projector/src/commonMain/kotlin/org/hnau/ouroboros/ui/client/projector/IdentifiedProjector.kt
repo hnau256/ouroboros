@@ -5,14 +5,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import org.hnau.ouroboros.ui.client.model.IdentifiedModel
-import org.hnau.ouroboros.ui.client.model.fold
 import org.hnau.commons.app.projector.uikit.state.StateContent
 import org.hnau.commons.app.projector.uikit.transition.TransitionSpec
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
+import org.hnau.ouroboros.ui.client.model.IdentifiedModel
+import org.hnau.ouroboros.ui.client.model.fold
 
 class IdentifiedProjector(
     scope: CoroutineScope,

@@ -10,16 +10,16 @@ import ai.koog.serialization.kotlinx.toKoogJSONObject
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.toNonEmptyListOrNull
-import org.hnau.ouroboros.db.ToolId
-import org.hnau.ouroboros.dto.markdown.MarkDown
-import org.hnau.ouroboros.processor.changes.DeferredChanges
-import org.hnau.ouroboros.processor.circle.CircleConfig
-import org.hnau.ouroboros.processor.circle.tool.ToolInfo
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.commons.kotlin.it
+import org.hnau.ouroboros.db.ToolId
+import org.hnau.ouroboros.dto.markdown.MarkDown
+import org.hnau.ouroboros.processor.changes.DeferredChanges
+import org.hnau.ouroboros.processor.circle.CircleConfig
+import org.hnau.ouroboros.processor.circle.tool.ToolInfo
 
 
 data class CircleStrategy(

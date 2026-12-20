@@ -1,5 +1,8 @@
 package org.hnau.ouroboros.processor.circle.memory
 
+import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.KeyValue
+import org.hnau.commons.kotlin.Mutable
 import org.hnau.ouroboros.db.ToolId
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.dto.memory.MemoryRecord
@@ -8,9 +11,6 @@ import org.hnau.ouroboros.dto.memory.MemoryRecordAgeValues
 import org.hnau.ouroboros.processor.circle.tool.ToolInfo
 import org.hnau.ouroboros.processor.memory.dto.MemoryRecordId
 import org.hnau.ouroboros.processor.memory.dto.markDown
-import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.commons.kotlin.KeyValue
-import org.hnau.commons.kotlin.Mutable
 
 class CircleMemory(
     private val initialRecords: MemoryRecordAgeValues<List<MemoryRecord>>,

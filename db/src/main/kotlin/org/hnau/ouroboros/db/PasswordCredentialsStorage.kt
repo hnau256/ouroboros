@@ -1,8 +1,8 @@
 package org.hnau.ouroboros.db
 
+import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.user.UserId
-import org.hnau.commons.gen.pipe.annotations.Pipe
 import java.sql.Connection
 
 class PasswordCredentialsStorage(

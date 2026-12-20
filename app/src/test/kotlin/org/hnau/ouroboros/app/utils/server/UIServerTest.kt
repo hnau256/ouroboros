@@ -16,10 +16,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.hnau.ouroboros.db.utils.DBAccessor
-import org.hnau.ouroboros.processor.circle.CircleConfig
 import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.UsersProcessor
 import org.hnau.ouroboros.processor.UsersProcessorDependenciesImpl
+import org.hnau.ouroboros.processor.circle.CircleConfig
 import org.hnau.ouroboros.ui.common.InstallationId
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.LogoutedState

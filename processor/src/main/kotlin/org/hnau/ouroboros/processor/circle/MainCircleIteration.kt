@@ -1,6 +1,8 @@
 package org.hnau.ouroboros.processor.circle
 
 import ai.koog.agents.core.tools.ToolRegistry
+import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.KeyValue
 import org.hnau.ouroboros.db.ToolId
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.markdown.MarkDown
@@ -14,8 +16,6 @@ import org.hnau.ouroboros.processor.circle.memory.CircleMemory
 import org.hnau.ouroboros.processor.circle.strategy.CircleStrategy
 import org.hnau.ouroboros.processor.circle.tool.ToolInfo
 import org.hnau.ouroboros.processor.circle.tool.createTool
-import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.commons.kotlin.KeyValue
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 

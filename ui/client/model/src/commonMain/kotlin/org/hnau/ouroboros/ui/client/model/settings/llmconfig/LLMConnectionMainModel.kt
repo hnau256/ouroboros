@@ -1,0 +1,25 @@
+package org.hnau.ouroboros.ui.client.model.settings.llmconfig
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.serialization.Serializable
+import org.hnau.commons.app.model.goback.GoBackHandler
+import org.hnau.commons.app.model.goback.NeverGoBackHandler
+import org.hnau.commons.gen.pipe.annotations.Pipe
+
+class LLMConnectionMainModel(
+    scope: CoroutineScope,
+    skeleton: Skeleton,
+    dependencies: Dependencies,
+) {
+
+    @Pipe
+    interface Dependencies
+
+    @Serializable
+    /*data*/ class Skeleton(
+
+    )
+
+    val goBackHandler: GoBackHandler
+        get() = NeverGoBackHandler
+}

@@ -113,12 +113,15 @@ class LLMConnectionModel(
     @Pipe
     interface Dependencies {
 
-        fun llmConnectionConfig(): LLMProviderModel.Dependencies
+        fun llmProvider(): LLMProviderModel.Dependencies
+
+        fun llmConnectionMainConfig(): LLMConnectionMainModel.Dependencies
     }
 
     @SealUp(
         variants = [
             Variant(type = LLMProviderModel::class),
+            Variant(type = LLMConnectionMainModel::class),
         ],
     )
     interface Element {
@@ -131,6 +134,7 @@ class LLMConnectionModel(
     @SealUp(
         variants = [
             Variant(type = LLMProviderModel.Skeleton::class),
+            Variant(type = LLMConnectionMainModel.Skeleton::class),
         ],
         serializable = true,
     )
@@ -166,10 +170,17 @@ class LLMConnectionModel(
         ifLlmProviderModelSkeleton = { lLMConnectionTypeModelSkeleton ->
             Element.llmProviderModel(
                 scope = modelScope,
-                dependencies = dependencies.llmConnectionConfig(),
+                dependencies = dependencies.llmProvider(),
                 skeleton = lLMConnectionTypeModelSkeleton,
             )
         },
+        ifLlmConnectionMainModelSkeleton = { llmConnectionMainModelSkeleton ->
+            Element.llmConnectionMainModel(
+                scope = modelScope,
+                dependencies = dependencies.llmConnectionMainConfig(),
+                skeleton = llmConnectionMainModelSkeleton,
+            )
+        }
     )
 
     val stack: StateFlow<NonEmptyStack<LLMConnectionModelElement>> =

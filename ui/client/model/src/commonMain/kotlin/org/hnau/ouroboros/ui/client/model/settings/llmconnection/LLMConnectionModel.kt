@@ -22,6 +22,7 @@ import org.hnau.commons.kotlin.fold
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.dto.llm.LLMProviderConfig
 import org.hnau.ouroboros.dto.llm.ModelId
+import org.hnau.ouroboros.ui.client.model.settings.llmconnection.main.LLMConnectionMainModel
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.LLMProviderModel
 import org.hnau.ouroboros.ui.common.SettingsState
 import org.hnau.ouroboros.ui.common.fold

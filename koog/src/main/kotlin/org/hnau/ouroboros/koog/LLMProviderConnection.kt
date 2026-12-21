@@ -23,8 +23,6 @@ interface LLMProviderConnection {
 
     val llmProvider: LLMProvider
 
-    val supportsManualModel: Boolean
-
     suspend fun getModel(
         id: ModelId,
     ): Result<LLModel>
@@ -48,7 +46,6 @@ private fun <C : LLMClient> LLMProviderConnection(
     createClient: () -> C,
     getModelOrNull: suspend (ClientProvider<C>, ModelId) -> LLModel?,
     getModelsOrThrow: suspend (ClientProvider<C>) -> List<LLModel>,
-    supportsManualModel: Boolean,
 ): LLMProviderConnection = object : LLMProviderConnection {
 
     private val clientProvider: ClientProvider<C> = object : ClientProvider<C> {
@@ -62,9 +59,6 @@ private fun <C : LLMClient> LLMProviderConnection(
 
     override val llmProvider: LLMProvider
         get() = llmProvider
-
-    override val supportsManualModel: Boolean
-        get() = supportsManualModel
 
     override suspend fun <R> useClient(
         block: suspend (LLMClient) -> R,
@@ -95,7 +89,6 @@ fun LLMProviderConnectionConfig.toConnection(): LLMProviderConnection = fold(
                     apiKey = apiKey.value,
                 )
             },
-            supportsManualModel = false,
             getModelsOrThrow = { clientProvider ->
                 clientProvider.useClient { client -> client.models() }
             },
@@ -121,7 +114,6 @@ fun LLMProviderConnectionConfig.toConnection(): LLMProviderConnection = fold(
                     baseUrl = baseUrl,
                 )
             },
-            supportsManualModel = true,
             getModelsOrThrow = { clientProvider ->
                 clientProvider.useClient { client ->
                     client

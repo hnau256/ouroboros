@@ -16,7 +16,7 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.LLMConnectionConfigModel
+import org.hnau.ouroboros.ui.client.model.settings.llmconfig.LLMConnectionModel
 
 class SettingsModel(
     scope: CoroutineScope,
@@ -31,7 +31,7 @@ class SettingsModel(
             settingsPageOpener: SettingsPageOpener,
         ): SettingsMainModel.Dependencies
 
-        fun llmConnectionConfig(): LLMConnectionConfigModel.Dependencies
+        fun llmConnectionConfig(): LLMConnectionModel.Dependencies
     }
 
     @SealUp(
@@ -44,7 +44,7 @@ class SettingsModel(
 
         @SealUp(
             variants = [
-                Variant(type = LLMConnectionConfigModel::class),
+                Variant(type = LLMConnectionModel::class),
             ],
         )
         interface Page {
@@ -73,7 +73,7 @@ class SettingsModel(
 
         @SealUp(
             variants = [
-                Variant(type = LLMConnectionConfigModel.Skeleton::class),
+                Variant(type = LLMConnectionModel.Skeleton::class),
             ],
             serializable = true,
         )
@@ -132,8 +132,8 @@ class SettingsModel(
         ifSettingsModelElementSkeletonPage = { pageSkeleton ->
             Element.settingsModelElementPage(
                 pageSkeleton.fold(
-                    ifLlmConnectionConfigModelSkeleton = { llmConnectionConfigSkeleton ->
-                        Element.Page.llmConnectionConfigModel(
+                    ifLlmConnectionModelSkeleton = { llmConnectionConfigSkeleton ->
+                        Element.Page.llmConnectionModel(
                             scope = modelScope,
                             skeleton = llmConnectionConfigSkeleton,
                             dependencies = dependencies.llmConnectionConfig(),

@@ -34,6 +34,7 @@ class LoggedPresenter(
             )
             .toRemoteState(),
         settings = SettingsPresenter(
+            scope = scope,
             dependencies = dependencies.settings(),
         ).state,
     )

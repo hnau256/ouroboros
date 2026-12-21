@@ -1,4 +1,4 @@
-package org.hnau.ouroboros.ui.client.model.settings.llmconfig.type
+package org.hnau.ouroboros.ui.client.model.settings.llmconfig.provider.type
 
 import arrow.core.Either
 import arrow.core.None
@@ -9,6 +9,8 @@ import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
+import org.hnau.commons.app.model.goback.GoBackHandler
+import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.app.model.input.InputModel
 import org.hnau.commons.app.model.input.InputSkeleton
 import org.hnau.commons.app.model.input.InputType
@@ -21,6 +23,7 @@ import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.it
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
+import org.hnau.ouroboros.dto.llm.LLMProviderConnectionConfig
 
 class OllamaConfigModel(
     scope: CoroutineScope,
@@ -30,30 +33,21 @@ class OllamaConfigModel(
     @Serializable
     data class Skeleton(
         val url: InputSkeleton<String, String?>,
-        val model: InputSkeleton<String, String>,
     ) {
 
         companion object {
 
             fun createForEdit(
-                ollama: LLMConnectionConfig.Ollama,
+                ollama: LLMProviderConnectionConfig.Ollama,
             ): Skeleton = Skeleton(
                 url = urlFactory.createSkeleton(
                     value = ollama.url,
-                    useValueAsInitial = true,
-                ),
-                model = modelFactory.createSkeleton(
-                    value = ollama.model,
                     useValueAsInitial = true,
                 ),
             )
 
             fun createForNew(): Skeleton = Skeleton(
                 url = InputSkeleton(
-                    initialValue = None,
-                    state = "".toMutableStateFlowAsInitial(),
-                ),
-                model = InputSkeleton(
                     initialValue = None,
                     state = "".toMutableStateFlowAsInitial(),
                 ),
@@ -66,17 +60,11 @@ class OllamaConfigModel(
         skeleton = skeleton.url,
     )
 
-    val model: InputModel<String, String, Unit, InputType.Edit> = modelFactory.createModel(
-        scope = scope,
-        skeleton = skeleton.model,
-    )
-
-    val configOrNull: StateFlow<LLMConnectionConfig.Ollama?> =
+    val configOrNull: StateFlow<LLMProviderConnectionConfig.Ollama?> =
         derivedStateFlowOf(scope) {
             either {
-                LLMConnectionConfig.Ollama(
+                LLMProviderConnectionConfig.Ollama(
                     url = url.valueOrError.state.bind(),
-                    model = model.valueOrError.state.bind(),
                 )
             }.getOrNull()
         }
@@ -98,18 +86,8 @@ class OllamaConfigModel(
                     }
                 )
             )
-
-        private val modelFactory: InputModelFactory<String, String, Unit, InputType.Edit> =
-            InputType.Edit.toInputModelFactory(
-                parsingMapper = ParsingMapper(
-                    encode = ::it,
-                    parse = { model ->
-                        model.trim()
-                            .takeIf(String::isNotEmpty)
-                            .toOption()
-                            .toEither { }
-                    }
-                )
-            )
     }
+
+    val goBackHandler: GoBackHandler
+        get() = NeverGoBackHandler
 }

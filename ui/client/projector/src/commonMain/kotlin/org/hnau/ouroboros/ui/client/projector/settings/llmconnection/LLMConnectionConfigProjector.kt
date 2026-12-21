@@ -14,18 +14,17 @@ import org.hnau.commons.app.projector.uikit.bubble.showBubbles
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.dto.llm.fold
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.LLMConnectionConfigModel
 import org.hnau.ouroboros.ui.client.model.settings.llmconfig.fold
 import org.hnau.ouroboros.ui.client.projector.Localization
 
 class LLMConnectionConfigProjector(
     scope: CoroutineScope,
-    model: LLMConnectionConfigModel,
+    model: LLMProviderModel,
     private val dependencies: Dependencies,
 ) {
 
     class Tab(
-        private val model: LLMConnectionConfigModel.Tab,
+        private val model: LLMProviderModel.Tab,
         private val dependencies: Dependencies,
     ) {
 

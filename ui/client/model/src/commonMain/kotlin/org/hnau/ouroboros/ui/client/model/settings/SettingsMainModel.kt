@@ -13,7 +13,7 @@ import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.LLMConnectionConfigModel
+import org.hnau.ouroboros.ui.client.model.settings.llmconfig.LLMConnectionModel
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.remotestate.client.invokeCatching
 import org.hnau.remotestate.common.CallError
@@ -30,12 +30,12 @@ class SettingsMainModel(
 
         val loggedState: LoggedState
 
-        fun llmConnectionConfig(): LLMConnectionConfigModel.Tab.Dependencies
+        fun llmConnectionConfig(): LLMConnectionModel.Tab.Dependencies
     }
 
     @SealUp(
         variants = [
-            Variant(type = LLMConnectionConfigModel.Tab::class),
+            Variant(type = LLMConnectionModel.Tab::class),
         ],
     )
     interface Tab {
@@ -48,12 +48,12 @@ class SettingsMainModel(
         .map { tab ->
             (val model = first, val createPageSkeleton = second) = tab.fold(
                 ifLLMConfig = {
-                    val model = Tab.llmConnectionConfigModelTab(
+                    val model = Tab.llmConnectionModelTab(
                         dependencies = dependencies.llmConnectionConfig(),
                         scope = scope,
                     )
                     val createPageSkeleton: () -> SettingsModelElementSkeletonPage = {
-                        SettingsModel.ElementSkeleton.Page.llmConnectionConfigModelSkeleton(
+                        SettingsModel.ElementSkeleton.Page.llmConnectionModelSkeleton(
                             model.tab.createPageSkeleton()
                         )
                     }

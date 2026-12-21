@@ -1,4 +1,4 @@
-package org.hnau.ouroboros.ui.client.model.settings.llmconfig.provider
+package org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,10 +15,9 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.fold
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.provider.llmProviderChooseModelSkeleton
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.provider.type.DeepseekConfigModel
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.provider.type.OllamaConfigModel
+import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.llmProviderChooseModelSkeleton
+import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.type.DeepSeekConfigModel
+import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.type.OllamaConfigModel
 
 class LLMProviderModel(
     scope: CoroutineScope,
@@ -87,9 +86,9 @@ class LLMProviderModel(
                     skeleton.stack.push(
                         ElementSkeleton.llmProviderTypeModelSkeleton(
                             type = type.fold(
-                                ifDeepseek = {
-                                    LLMProviderTypeModel.ElementSkeleton.deepseekConfigModelSkeleton(
-                                        DeepseekConfigModel.Skeleton.createForNew()
+                                ifDeepSeek = {
+                                    LLMProviderTypeModel.ElementSkeleton.deepSeekConfigModelSkeleton(
+                                        DeepSeekConfigModel.Skeleton.createForNew()
                                     )
                                 },
                                 ifOllama = {

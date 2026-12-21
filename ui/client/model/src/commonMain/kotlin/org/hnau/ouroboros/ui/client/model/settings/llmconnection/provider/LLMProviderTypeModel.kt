@@ -1,4 +1,4 @@
-package org.hnau.ouroboros.ui.client.model.settings.llmconfig.provider
+package org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -16,9 +16,9 @@ import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.foldNullable
-import org.hnau.ouroboros.dto.llm.LLMProviderConnectionConfig
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.provider.type.DeepseekConfigModel
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.provider.type.OllamaConfigModel
+import org.hnau.ouroboros.dto.llm.LLMProviderConfig
+import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.type.DeepSeekConfigModel
+import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.type.OllamaConfigModel
 import org.hnau.ouroboros.ui.common.SettingsState
 import org.hnau.remotestate.client.invokeCatching
 import org.hnau.remotestate.common.CallError
@@ -31,13 +31,13 @@ class LLMProviderTypeModel(
 
     @SealUp(
         variants = [
-            Variant(type = DeepseekConfigModel::class),
+            Variant(type = DeepSeekConfigModel::class),
             Variant(type = OllamaConfigModel::class),
         ],
     )
     interface Element {
 
-        val configOrNull: StateFlow<LLMProviderConnectionConfig?>
+        val configOrNull: StateFlow<LLMProviderConfig?>
 
         val goBackHandler: GoBackHandler
 
@@ -46,7 +46,7 @@ class LLMProviderTypeModel(
 
     @SealUp(
         variants = [
-            Variant(type = DeepseekConfigModel.Skeleton::class),
+            Variant(type = DeepSeekConfigModel.Skeleton::class),
             Variant(type = OllamaConfigModel.Skeleton::class),
         ],
         serializable = true,
@@ -81,8 +81,8 @@ class LLMProviderTypeModel(
         get() = messagesHolder.messages
 
     val type: LLMProviderTypeModelElement = skeleton.type.fold(
-        ifDeepseekConfigModelSkeleton = { deepseekSkeleton ->
-            Element.deepseekConfigModel(
+        ifDeepSeekConfigModelSkeleton = { deepseekSkeleton ->
+            Element.deepSeekConfigModel(
                 scope = scope,
                 skeleton = deepseekSkeleton,
             )
@@ -106,7 +106,7 @@ class LLMProviderTypeModel(
                             dependencies
                                 .settingsState
                                 .llmConnectionConfig
-                                .setConnection
+                                .setProvider
                                 .invokeCatching(config)
                                 .onLeft { error ->
                                     error

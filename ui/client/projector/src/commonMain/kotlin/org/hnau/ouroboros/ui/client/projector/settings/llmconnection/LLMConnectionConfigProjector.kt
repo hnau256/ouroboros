@@ -14,7 +14,7 @@ import org.hnau.commons.app.projector.uikit.bubble.showBubbles
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.dto.llm.fold
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.fold
+import org.hnau.ouroboros.ui.client.model.settings.llmconnection.fold
 import org.hnau.ouroboros.ui.client.projector.Localization
 
 class LLMConnectionConfigProjector(
@@ -55,7 +55,7 @@ class LLMConnectionConfigProjector(
                         SText(
                             text = config
                                 .fold(
-                                    ifDeepSeek = { _, model -> "Deepseek" to model },
+                                    ifDeepSeek = { _, model -> "DeepSeek" to model },
                                     ifOllama = { url, model ->
                                         val urlSuffix = url
                                             ?.let { url -> "($url)" }

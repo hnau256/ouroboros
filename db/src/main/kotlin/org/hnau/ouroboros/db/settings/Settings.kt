@@ -24,7 +24,7 @@ import org.hnau.ouroboros.dto.user.UserId
 import kotlin.time.Instant
 
 class Settings private constructor(
-    val llmConfig: Setting<LLMConnectionConfig?>,
+    val llmConnectionConfig: Setting<LLMConnectionConfig?>,
     val memory: Setting<MemoryRecordAgeValues<List<MemoryRecord>>>,
     val lastReadMessageTimestamp: Setting<Instant?>,
 ) {
@@ -92,7 +92,7 @@ class Settings private constructor(
             }
 
             return Settings(
-                llmConfig = createSetting(
+                llmConnectionConfig = createSetting(
                     column = UserSettingsColumn.LLMConnectionConfig,
                     valuesFromDB = valuesFromDB,
                     mapper = Mapper.takeIf(

@@ -1,4 +1,4 @@
-package org.hnau.ouroboros.ui.client.model.settings.llmconfig
+package org.hnau.ouroboros.ui.client.model.settings.llmconnection
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.Serializable

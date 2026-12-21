@@ -1,9 +1,11 @@
-package org.hnau.ouroboros.ui.client.model.settings.llmconfig.provider.type
+package org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.type
 
+import arrow.core.Either
 import arrow.core.None
-import arrow.core.left
 import arrow.core.raise.either
 import arrow.core.right
+import arrow.core.toOption
+import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -19,33 +21,33 @@ import org.hnau.commons.app.model.input.factory.toInputModelFactory
 import org.hnau.commons.app.model.input.parser.ParsingMapper
 import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.commons.kotlin.foldNullable
-import org.hnau.ouroboros.dto.llm.ApiKey
-import org.hnau.ouroboros.dto.llm.LLMProviderConnectionConfig
+import org.hnau.commons.kotlin.it
+import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
+import org.hnau.ouroboros.dto.llm.LLMProviderConfig
 
-class DeepseekConfigModel(
+class OllamaConfigModel(
     scope: CoroutineScope,
     skeleton: Skeleton,
 ) {
 
     @Serializable
     data class Skeleton(
-        val apiKey: InputSkeleton<String, ApiKey>,
+        val url: InputSkeleton<String, String?>,
     ) {
 
         companion object {
 
             fun createForEdit(
-                deepseek: LLMProviderConnectionConfig.DeepSeek,
+                ollama: LLMProviderConfig.Ollama,
             ): Skeleton = Skeleton(
-                apiKey = apiKeyFactory.createSkeleton(
-                    value = deepseek.apiKey,
+                url = urlFactory.createSkeleton(
+                    value = ollama.url,
                     useValueAsInitial = true,
                 ),
             )
 
             fun createForNew(): Skeleton = Skeleton(
-                apiKey = InputSkeleton(
+                url = InputSkeleton(
                     initialValue = None,
                     state = "".toMutableStateFlowAsInitial(),
                 ),
@@ -53,34 +55,34 @@ class DeepseekConfigModel(
         }
     }
 
-    val apiKey: InputModel<String, ApiKey, Unit, InputType.Edit> = apiKeyFactory.createModel(
+    val url: InputModel<String, String?, Unit, InputType.Edit> = urlFactory.createModel(
         scope = scope,
-        skeleton = skeleton.apiKey,
+        skeleton = skeleton.url,
     )
 
-    val configOrNull: StateFlow<LLMProviderConnectionConfig.DeepSeek?> =
+    val configOrNull: StateFlow<LLMProviderConfig.Ollama?> =
         derivedStateFlowOf(scope) {
             either {
-                LLMProviderConnectionConfig.DeepSeek(
-                    apiKey = apiKey.valueOrError.state.bind(),
+                LLMProviderConfig.Ollama(
+                    url = url.valueOrError.state.bind(),
                 )
             }.getOrNull()
         }
 
     companion object {
 
-        private val apiKeyFactory: InputModelFactory<String, ApiKey, Unit, InputType.Edit> =
+        private val urlFactory: InputModelFactory<String, String?, Unit, InputType.Edit> =
             InputType.Edit.toInputModelFactory(
                 parsingMapper = ParsingMapper(
-                    encode = ApiKey::value,
-                    parse = { encodedApiKey ->
-                        encodedApiKey
-                            .trim()
-                            .let(ApiKey::tryCreate)
-                            .foldNullable(
-                                ifNull = { Unit.left() },
-                                ifNotNull = ApiKey::right,
-                            )
+                    encode = { it.orEmpty() },
+                    parse = { encodedUrl ->
+                        val trimmed = encodedUrl.trim()
+                        if (trimmed.isEmpty()) {
+                            return@ParsingMapper null.right()
+                        }
+                        Either
+                            .catch { Url(trimmed); trimmed }
+                            .mapLeft { }
                     }
                 )
             )

@@ -10,7 +10,7 @@ suspend fun <T> LLMConnectionConfig.withAIAgentBuilder(
     block: suspend (AIAgentBuilder) -> T,
 ): Result<T> = result {
 
-    val connection = connection.toConnection()
+    val connection = provider.toConnection()
 
     val model = connection
         .getModel(modelId)

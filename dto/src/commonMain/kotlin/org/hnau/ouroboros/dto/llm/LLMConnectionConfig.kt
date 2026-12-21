@@ -4,6 +4,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class LLMConnectionConfig(
-    val connection: LLMProviderConnectionConfig,
+    val provider: LLMProviderConfig,
     val modelId: ModelId,
 )

@@ -108,9 +108,9 @@ class MainCircle(
         scope.launch {
 
             result.value = State.WaitingForLLMConfig
-            val llmConfig = dependencies
+            val llmConnectionConfig = dependencies
                 .settings
-                .llmConfig
+                .llmConnectionConfig
                 .value
                 .filterNotNull()
                 .first()
@@ -126,7 +126,7 @@ class MainCircle(
                     dependencies = dependencies.circle(
                         mailbox = dependencies.mailbox,
                         asyncProcessor = asyncProcessor,
-                        llmConnectionConfig = llmConfig,
+                        llmConnectionConfig = llmConnectionConfig,
                     ),
                     updateMemory = memory::update,
                 )

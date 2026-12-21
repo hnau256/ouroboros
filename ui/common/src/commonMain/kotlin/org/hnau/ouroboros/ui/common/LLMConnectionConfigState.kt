@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.kotlin.Loadable
-import org.hnau.ouroboros.dto.llm.LLMProviderConnectionConfig
+import org.hnau.ouroboros.dto.llm.LLMProviderConfig
 import org.hnau.ouroboros.dto.llm.ModelId
 import org.hnau.remotestate.common.RemoteFunction
 import org.hnau.remotestate.common.RemoteState
@@ -12,12 +12,12 @@ import org.hnau.remotestate.common.RemoteState
 @Serializable
 data class LLMConnectionConfigState(
     val connection: RemoteState<Connection?>,
-    val setConnection: RemoteFunction<LLMProviderConnectionConfig, Unit>,
+    val setProvider: RemoteFunction<LLMProviderConfig, Unit>,
 ) {
 
     @Serializable
     data class Connection(
-        val config: LLMProviderConnectionConfig,
+        val provider: LLMProviderConfig,
         val models: RemoteState<Loadable<LoadModelsResult>>,
         val setModelManual: RemoteFunction<ModelId, Unit>?,
     ) {

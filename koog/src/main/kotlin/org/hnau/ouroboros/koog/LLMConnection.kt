@@ -15,11 +15,11 @@ import ai.koog.prompt.llm.OllamaLLMProvider
 import arrow.core.raise.result
 import org.hnau.commons.kotlin.coroutines.runCatchingCancellable
 import org.hnau.commons.kotlin.ifNull
-import org.hnau.ouroboros.dto.llm.LLMProviderConnectionConfig
+import org.hnau.ouroboros.dto.llm.LLMProviderConfig
 import org.hnau.ouroboros.dto.llm.ModelId
 import org.hnau.ouroboros.dto.llm.fold
 
-interface LLMProviderConnection {
+interface LLMConnection {
 
     val llmProvider: LLMProvider
 
@@ -41,12 +41,12 @@ private interface ClientProvider<C> {
     ): R
 }
 
-private fun <C : LLMClient> LLMProviderConnection(
+private fun <C : LLMClient> LLMConnection(
     llmProvider: LLMProvider,
     createClient: () -> C,
     getModelOrNull: suspend (ClientProvider<C>, ModelId) -> LLModel?,
     getModelsOrThrow: suspend (ClientProvider<C>) -> List<LLModel>,
-): LLMProviderConnection = object : LLMProviderConnection {
+): LLMConnection = object : LLMConnection {
 
     private val clientProvider: ClientProvider<C> = object : ClientProvider<C> {
 
@@ -79,10 +79,10 @@ private fun <C : LLMClient> LLMProviderConnection(
     }
 }
 
-fun LLMProviderConnectionConfig.toConnection(): LLMProviderConnection = fold(
+fun LLMProviderConfig.toConnection(): LLMConnection = fold(
     ifDeepSeek = { apiKey ->
         val provider = DeepSeekLLMProvider
-        LLMProviderConnection(
+        LLMConnection(
             llmProvider = provider,
             createClient = {
                 DeepSeekLLMClient(
@@ -106,7 +106,7 @@ fun LLMProviderConnectionConfig.toConnection(): LLMProviderConnection = fold(
         )
     },
     ifOllama = { urlOrNull ->
-        LLMProviderConnection(
+        LLMConnection(
             llmProvider = OllamaLLMProvider,
             createClient = {
                 val baseUrl = urlOrNull ?: OllamaClient.DEFAULT_BASE_URL

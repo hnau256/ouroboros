@@ -16,7 +16,7 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.LLMConnectionModel
+import org.hnau.ouroboros.ui.client.model.settings.llmconnection.LLMConnectionModel
 
 class SettingsModel(
     scope: CoroutineScope,

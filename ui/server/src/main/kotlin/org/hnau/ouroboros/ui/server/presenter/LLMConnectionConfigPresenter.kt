@@ -17,7 +17,7 @@ import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.ifTrue
 import org.hnau.ouroboros.db.settings.Setting
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
-import org.hnau.ouroboros.dto.llm.LLMProviderConnectionConfig
+import org.hnau.ouroboros.dto.llm.LLMProviderConfig
 import org.hnau.ouroboros.dto.llm.ModelId
 import org.hnau.ouroboros.koog.toConnection
 import org.hnau.ouroboros.processor.UserProcessor
@@ -35,48 +35,48 @@ class LLMConnectionConfigPresenter(
         val userProcessor: UserProcessor
     }
 
-    private val llmConfig: Setting<LLMConnectionConfig?> = dependencies
+    private val llmConnectionConfig: Setting<LLMConnectionConfig?> = dependencies
         .userProcessor
         .settings
-        .llmConfig
+        .llmConnectionConfig
 
-    private val connectionOverride: MutableStateFlow<LLMProviderConnectionConfig?> =
+    private val providerOverride: MutableStateFlow<LLMProviderConfig?> =
         null.toMutableStateFlowAsInitial()
 
-    private val connection: StateFlow<LLMProviderConnectionConfig?> = combineState(
+    private val provider: StateFlow<LLMProviderConfig?> = combineState(
         scope = scope,
-        first = llmConfig.value.mapState(scope) { it?.connection },
-        second = connectionOverride,
+        first = llmConnectionConfig.value.mapState(scope) { it?.provider },
+        second = providerOverride,
     ) { setting, override ->
         override ?: setting
     }
 
     private suspend fun setModel(
-        connection: LLMProviderConnectionConfig,
+        provider: LLMProviderConfig,
         modelId: ModelId,
     ) {
-        llmConfig.update {
+        llmConnectionConfig.update {
             LLMConnectionConfig(
-                connection = connection,
+                provider = provider,
                 modelId = modelId,
             ) to Unit
         }
-        connectionOverride.value = null
+        providerOverride.value = null
     }
 
     private fun createModel(
         scope: CoroutineScope,
-        connection: LLMProviderConnectionConfig,
+        provider: LLMProviderConfig,
         model: LLModel,
     ): LLMConnectionConfigState.Connection.Model {
         val id = model.id.let(::ModelId)
         return LLMConnectionConfigState.Connection.Model(
             id = id,
-            state = llmConfig
+            state = llmConnectionConfig
                 .value
                 .mapState(scope) { config ->
                     config
-                        ?.takeIf { it.connection == connection }
+                        ?.takeIf { it.provider == provider }
                         ?.modelId == id
                 }
                 .mapState(scope) { isSelected ->
@@ -87,7 +87,7 @@ class LLMConnectionConfigPresenter(
                         ifFalse = {
                             LLMConnectionConfigState.Connection.Model.State.NotSelected {
                                 setModel(
-                                    connection = connection,
+                                    provider = provider,
                                     modelId = id,
                                 )
                             }
@@ -100,13 +100,13 @@ class LLMConnectionConfigPresenter(
 
     private fun createModelsOnce(
         scope: CoroutineScope,
-        connection: LLMProviderConnectionConfig,
+        provider: LLMProviderConfig,
         retry: () -> Unit,
     ): StateFlow<Loadable<LLMConnectionConfigState.Connection.LoadModelsResult>> =
         LoadableStateFlow(
             scope = scope,
         ) {
-            connection
+            provider
                 .toConnection()
                 .getModels()
                 .fold(
@@ -122,7 +122,7 @@ class LLMConnectionConfigPresenter(
                                 createModel(
                                     scope = scope,
                                     model = model,
-                                    connection = connection,
+                                    provider = provider,
                                 )
                             }
                             .let(
@@ -134,13 +134,13 @@ class LLMConnectionConfigPresenter(
 
     private fun createModels(
         scope: CoroutineScope,
-        connection: LLMProviderConnectionConfig,
+        provider: LLMProviderConfig,
     ): StateFlow<Loadable<LLMConnectionConfigState.Connection.LoadModelsResult>> {
         val modelsVersion = 0.toMutableStateFlowAsInitial()
         return modelsVersion.flatMapWithScope(scope) { scope, _ ->
             createModelsOnce(
                 scope = scope,
-                connection = connection,
+                provider = provider,
                 retry = { modelsVersion.update { it + 1 } },
             )
         }
@@ -148,36 +148,36 @@ class LLMConnectionConfigPresenter(
 
     private fun createConnection(
         scope: CoroutineScope,
-        connection: LLMProviderConnectionConfig,
+        provider: LLMProviderConfig,
     ): LLMConnectionConfigState.Connection = LLMConnectionConfigState.Connection(
-        config = connection,
-        setModelManual = connection.supportsManualModel.ifTrue {
+        provider = provider,
+        setModelManual = provider.supportsManualModel.ifTrue {
             { manualModel ->
                 setModel(
-                    connection = connection,
+                    provider = provider,
                     modelId = manualModel,
                 )
             }
         },
         models = createModels(
             scope = scope,
-            connection = connection,
+            provider = provider,
         ).toRemoteState()
     )
 
     val state: LLMConnectionConfigState = LLMConnectionConfigState(
-        connection = connection
-            .mapWithScope(scope) { scope, connectionOrNull ->
-                connectionOrNull?.let { connection ->
+        connection = provider
+            .mapWithScope(scope) { scope, providerOrNull ->
+                providerOrNull?.let { provider ->
                     createConnection(
                         scope = scope,
-                        connection = connection,
+                        provider = provider,
                     )
                 }
             }
             .toRemoteState(),
-        setConnection = { newConnection ->
-            connectionOverride.value = newConnection
+        setProvider = { newProvider ->
+            providerOverride.value = newProvider
         },
     )
 }

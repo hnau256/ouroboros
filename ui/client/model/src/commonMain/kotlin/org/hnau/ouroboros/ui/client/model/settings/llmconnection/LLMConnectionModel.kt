@@ -1,4 +1,4 @@
-package org.hnau.ouroboros.ui.client.model.settings.llmconfig
+package org.hnau.ouroboros.ui.client.model.settings.llmconnection
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,9 +20,9 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.fold
 import org.hnau.commons.kotlin.foldNullable
-import org.hnau.ouroboros.dto.llm.LLMProviderConnectionConfig
+import org.hnau.ouroboros.dto.llm.LLMProviderConfig
 import org.hnau.ouroboros.dto.llm.ModelId
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.provider.LLMProviderModel
+import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.LLMProviderModel
 import org.hnau.ouroboros.ui.common.SettingsState
 import org.hnau.ouroboros.ui.common.fold
 
@@ -48,7 +48,7 @@ class LLMConnectionModel(
 
         fun createPageSkeleton(): Skeleton = Skeleton()
 
-        val llmConnectionConfig: StateFlow<KeyValue<LLMProviderConnectionConfig, ModelId?>?> =
+        val llmConnectionConfig: StateFlow<KeyValue<LLMProviderConfig, ModelId?>?> =
             dependencies
                 .settingsState
                 .llmConnectionConfig
@@ -99,7 +99,7 @@ class LLMConnectionModel(
                                 }
                             modelId.mapState(scope) { modelId ->
                                 KeyValue(
-                                    key = connection.config,
+                                    key = connection.provider,
                                     value = modelId,
                                 )
                             }

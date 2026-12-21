@@ -13,7 +13,7 @@ import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
-import org.hnau.ouroboros.ui.client.model.settings.llmconfig.LLMConnectionModel
+import org.hnau.ouroboros.ui.client.model.settings.llmconnection.LLMConnectionModel
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.remotestate.client.invokeCatching
 import org.hnau.remotestate.common.CallError

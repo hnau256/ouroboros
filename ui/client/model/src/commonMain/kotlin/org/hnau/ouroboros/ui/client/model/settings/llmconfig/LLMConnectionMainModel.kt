@@ -10,6 +10,7 @@ class LLMConnectionMainModel(
     scope: CoroutineScope,
     skeleton: Skeleton,
     dependencies: Dependencies,
+    openProviderConfig: () -> Unit,
 ) {
 
     @Pipe

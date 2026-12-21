@@ -9,6 +9,7 @@ import org.hnau.commons.app.model.stack.NonEmptyStack
 import org.hnau.commons.app.model.stack.SkeletonWithModel
 import org.hnau.commons.app.model.stack.goBackHandler
 import org.hnau.commons.app.model.stack.modelsOnly
+import org.hnau.commons.app.model.stack.push
 import org.hnau.commons.app.model.stack.withModels
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
@@ -146,7 +147,7 @@ class LLMConnectionModel(
     @Serializable
     data class Skeleton(
         val stack: MutableStateFlow<NonEmptyStack<LLMConnectionModelElementSkeleton>> = NonEmptyStack(
-            tail = ElementSkeleton.llmProviderModelSkeleton(),
+            tail = ElementSkeleton.llmConnectionMainModelSkeleton(),
         ).toMutableStateFlowAsInitial(),
     )
 
@@ -179,6 +180,11 @@ class LLMConnectionModel(
                 scope = modelScope,
                 dependencies = dependencies.llmConnectionMainConfig(),
                 skeleton = llmConnectionMainModelSkeleton,
+                openProviderConfig = {
+                    skeleton.stack.push(
+                        ElementSkeleton.llmProviderModelSkeleton()
+                    )
+                }
             )
         }
     )

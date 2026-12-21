@@ -10,8 +10,10 @@ dependencies {
 
     implementation(project(":ui:common"))
     implementation(libs.remotestate.server)
+    implementation(libs.koog.agents)
 
     implementation(project(":dto"))
     implementation(project(":db"))
+    implementation(project(":koog"))
     implementation(project(":processor"))
 }

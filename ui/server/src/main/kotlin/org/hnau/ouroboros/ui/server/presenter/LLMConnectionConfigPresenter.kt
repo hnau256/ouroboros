@@ -15,6 +15,7 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.ifTrue
+import org.hnau.ouroboros.db.settings.Setting
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.llm.LLMProviderConnectionConfig
 import org.hnau.ouroboros.dto.llm.ModelId
@@ -34,7 +35,7 @@ class LLMConnectionConfigPresenter(
         val userProcessor: UserProcessor
     }
 
-    private val llmConfig = dependencies
+    private val llmConfig: Setting<LLMConnectionConfig?> = dependencies
         .userProcessor
         .settings
         .llmConfig
@@ -60,6 +61,7 @@ class LLMConnectionConfigPresenter(
                 modelId = modelId,
             ) to Unit
         }
+        connectionOverride.value = null
     }
 
     private fun createModel(
@@ -164,14 +166,16 @@ class LLMConnectionConfigPresenter(
     )
 
     val state: LLMConnectionConfigState = LLMConnectionConfigState(
-        connection = connection.mapWithScope(scope) { scope, connectionOrNull ->
-            connectionOrNull?.let { connection ->
-                createConnection(
-                    scope = scope,
-                    connection = connection,
-                )
+        connection = connection
+            .mapWithScope(scope) { scope, connectionOrNull ->
+                connectionOrNull?.let { connection ->
+                    createConnection(
+                        scope = scope,
+                        connection = connection,
+                    )
+                }
             }
-        }.toRemoteState(),
+            .toRemoteState(),
         setConnection = { newConnection ->
             connectionOverride.value = newConnection
         },

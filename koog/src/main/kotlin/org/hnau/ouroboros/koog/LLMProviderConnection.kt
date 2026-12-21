@@ -12,7 +12,9 @@ import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.llm.OllamaLLMProvider
+import arrow.core.raise.result
 import org.hnau.commons.kotlin.coroutines.runCatchingCancellable
+import org.hnau.commons.kotlin.ifNull
 import org.hnau.ouroboros.dto.llm.LLMProviderConnectionConfig
 import org.hnau.ouroboros.dto.llm.ModelId
 import org.hnau.ouroboros.dto.llm.fold
@@ -23,9 +25,9 @@ interface LLMProviderConnection {
 
     val supportsManualModel: Boolean
 
-    suspend fun getModelOrNull(
+    suspend fun getModel(
         id: ModelId,
-    ): Result<LLModel?>
+    ): Result<LLModel>
 
     suspend fun <R> useClient(
         block: suspend (LLMClient) -> R,
@@ -72,10 +74,14 @@ private fun <C : LLMClient> LLMProviderConnection(
         getModelsOrThrow(clientProvider)
     }
 
-    override suspend fun getModelOrNull(
+    override suspend fun getModel(
         id: ModelId,
-    ): Result<LLModel?> = runCatchingCancellable {
-        getModelOrNull(clientProvider, id)
+    ): Result<LLModel> = result {
+        runCatchingCancellable {
+            getModelOrNull(clientProvider, id).ifNull {
+                raise(IllegalStateException("Model ${id.id} not found"))
+            }
+        }.bind()
     }
 }
 

@@ -1,8 +1,11 @@
 package org.hnau.ouroboros.processor.circle
 
 import ai.koog.agents.core.tools.ToolRegistry
+import arrow.core.raise.context.bind
+import arrow.core.raise.context.result
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
+import org.hnau.commons.kotlin.coroutines.runCatchingCancellable
 import org.hnau.ouroboros.db.ToolId
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.markdown.MarkDown
@@ -44,7 +47,7 @@ data object MainCircleIteration {
             recordsToRemove: List<MemoryRecord>,
             recordsToAddAsOld: List<MemoryRecord>,
         ) -> Unit,
-    ) {
+    ): Result<Unit> = result {
 
         val memory = CircleMemory(
             initialRecords = initialMemoryState,
@@ -119,17 +122,21 @@ data object MainCircleIteration {
                 }
             }
 
-        dependencies.llmConnectionConfig.withAIAgentBuilder { aiAgentBuilder ->
-            aiAgentBuilder
-                .systemPrompt(CirclePrompt.System.text)
-                .toolRegistry(tools)
-                .functionalStrategy(circleStrategy)
-                .build()
-                .run(
-                    agentInput = circleUserMessage.text,
-                    sessionId = Uuid.random().toString(),
-                )
-        }
+        dependencies
+            .llmConnectionConfig
+            .withAIAgentBuilder { aiAgentBuilder ->
+                runCatchingCancellable {
+                    aiAgentBuilder
+                        .systemPrompt(CirclePrompt.System.text)
+                        .toolRegistry(tools)
+                        .functionalStrategy(circleStrategy)
+                        .build()
+                        .run(
+                            agentInput = circleUserMessage.text,
+                            sessionId = Uuid.random().toString(),
+                        )
+                }.bind()
+            }.bind()
     }
 }
 

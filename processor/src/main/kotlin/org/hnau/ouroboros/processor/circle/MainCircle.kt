@@ -1,6 +1,5 @@
 package org.hnau.ouroboros.processor.circle
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -121,8 +120,8 @@ class MainCircle(
                 .awaitStateWithNewRecords()
 
             result.value = State.Working
-            try {
-                MainCircleIteration.launch(
+            MainCircleIteration
+                .launch(
                     initialMemoryState = initialMemoryState,
                     dependencies = dependencies.circle(
                         mailbox = dependencies.mailbox,
@@ -131,11 +130,9 @@ class MainCircle(
                     ),
                     updateMemory = memory::update,
                 )
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (th: Throwable) {
-                iterationErrorBlockedBy.value = th
-            }
+                .onFailure { error ->
+                    iterationErrorBlockedBy.value = error
+                }
         }
 
         return result

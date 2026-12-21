@@ -3,34 +3,24 @@ package org.hnau.ouroboros.koog
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.agent.AIAgentBuilder
 import ai.koog.prompt.executor.llms.MultiLLMPromptExecutor
-import ai.koog.prompt.llm.LLMCapability
-import ai.koog.prompt.llm.LLModel
+import arrow.core.raise.result
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 
 suspend fun <T> LLMConnectionConfig.withAIAgentBuilder(
     block: suspend (AIAgentBuilder) -> T,
-): T {
+): Result<T> = result {
+
     val connection = connection.toConnection()
-    return connection.useClient { client ->
+
+    val model = connection
+        .getModel(modelId)
+        .bind()
+
+    connection.useClient { client ->
         AIAgent
             .builder()
-            .apply {
-                promptExecutor(MultiLLMPromptExecutor(client))
-                modelId?.let { id ->
-                    llmModel(
-                        LLModel(
-                            provider = connection.llmProvider,
-                            id = id.id,
-                            capabilities = listOf(
-                                LLMCapability.Completion,
-                                LLMCapability.Tools,
-                            )
-                        )
-                    )
-                }
-            }
-            .let { agentBuilder ->
-                block(agentBuilder)
-            }
+            .promptExecutor(MultiLLMPromptExecutor(client))
+            .llmModel(model)
+            .let { builder -> block(builder) }
     }
 }

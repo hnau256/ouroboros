@@ -118,16 +118,24 @@ fun LLMProviderConfig.toConnection(): LLMConnection = fold(
                 clientProvider.useClient { client ->
                     client
                         .getModels()
-                        .map(OllamaModelCard::toLLModel)
+                        .map(OllamaModelCard::toLLModelLocal)
                 }
             },
             getModelOrNull = { clientProvider, id ->
                 clientProvider.useClient { client ->
                     client
                         .getModelOrNull(id.id)
-                        ?.toLLModel()
+                        ?.toLLModelLocal()
                 }
             },
         )
     }
+)
+
+@Deprecated("Use toLLModel() from koog after will be fixed")
+private fun OllamaModelCard.toLLModelLocal(): LLModel = LLModel(
+    provider = OllamaLLMProvider,
+    id = name,
+    capabilities = capabilities,
+    contextLength = contextLength ?: 4096,
 )

@@ -18,48 +18,27 @@ data class LLMConnectionConfigState(
     @Serializable
     data class Connection(
         val provider: LLMProviderConfig,
-        val models: RemoteState<Loadable<LoadModelsResult>>,
-        val setModelManual: RemoteFunction<ModelId, Unit>?,
+        val models: RemoteState<Loadable<Models>>,
+        val selectedModel: RemoteState<ModelId?>,
+        val setModel: RemoteFunction<ModelId, Unit>,
     ) {
 
         @Serializable
         @Fold
-        sealed interface LoadModelsResult {
+        sealed interface Models {
 
             @Serializable
             @SerialName("error")
             data class Error(
                 val message: String?,
                 val retry: RemoteFunction<Unit, Unit>,
-            ) : LoadModelsResult
+            ) : Models
 
             @Serializable
             @SerialName("success")
-            data class Models(
-                val models: List<Model>,
-            ) : LoadModelsResult
-        }
-
-        @Serializable
-        data class Model(
-            val id: ModelId,
-            val state: RemoteState<State>,
-        ) {
-
-            @Serializable
-            @Fold
-            sealed interface State {
-
-                @Serializable
-                @SerialName("selected")
-                data object Selected : State
-
-                @Serializable
-                @SerialName("not_selected")
-                data class NotSelected(
-                    val select: RemoteFunction<Unit, Unit>,
-                ) : State
-            }
+            data class Success(
+                val models: List<ModelId>,
+            ) : Models
         }
     }
 }

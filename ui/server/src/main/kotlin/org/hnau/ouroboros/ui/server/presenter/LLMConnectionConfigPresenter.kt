@@ -1,6 +1,5 @@
 package org.hnau.ouroboros.ui.server.presenter
 
-import ai.koog.prompt.llm.LLModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,8 +12,6 @@ import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.commons.kotlin.foldBoolean
-import org.hnau.commons.kotlin.ifTrue
 import org.hnau.ouroboros.db.settings.Setting
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.llm.LLMProviderConfig
@@ -64,45 +61,11 @@ class LLMConnectionConfigPresenter(
         providerOverride.value = null
     }
 
-    private fun createModel(
-        scope: CoroutineScope,
-        provider: LLMProviderConfig,
-        model: LLModel,
-    ): LLMConnectionConfigState.Connection.Model {
-        val id = model.id.let(::ModelId)
-        return LLMConnectionConfigState.Connection.Model(
-            id = id,
-            state = llmConnectionConfig
-                .value
-                .mapState(scope) { config ->
-                    config
-                        ?.takeIf { it.provider == provider }
-                        ?.modelId == id
-                }
-                .mapState(scope) { isSelected ->
-                    isSelected.foldBoolean(
-                        ifTrue = {
-                            LLMConnectionConfigState.Connection.Model.State.Selected
-                        },
-                        ifFalse = {
-                            LLMConnectionConfigState.Connection.Model.State.NotSelected {
-                                setModel(
-                                    provider = provider,
-                                    modelId = id,
-                                )
-                            }
-                        }
-                    )
-                }
-                .toRemoteState()
-        )
-    }
-
     private fun createModelsOnce(
         scope: CoroutineScope,
         provider: LLMProviderConfig,
         retry: () -> Unit,
-    ): StateFlow<Loadable<LLMConnectionConfigState.Connection.LoadModelsResult>> =
+    ): StateFlow<Loadable<LLMConnectionConfigState.Connection.Models>> =
         LoadableStateFlow(
             scope = scope,
         ) {
@@ -111,22 +74,18 @@ class LLMConnectionConfigPresenter(
                 .getModels()
                 .fold(
                     onFailure = { error ->
-                        LLMConnectionConfigState.Connection.LoadModelsResult.Error(
+                        LLMConnectionConfigState.Connection.Models.Error(
                             message = error.message,
                             retry = { retry() },
                         )
                     },
                     onSuccess = { models ->
                         models
-                            .map { model ->
-                                createModel(
-                                    scope = scope,
-                                    model = model,
-                                    provider = provider,
-                                )
+                            .mapNotNull { model ->
+                                ModelId.tryCreate(model.id)
                             }
                             .let(
-                                LLMConnectionConfigState.Connection.LoadModelsResult::Models
+                                LLMConnectionConfigState.Connection.Models::Success
                             )
                     }
                 )
@@ -135,7 +94,7 @@ class LLMConnectionConfigPresenter(
     private fun createModels(
         scope: CoroutineScope,
         provider: LLMProviderConfig,
-    ): StateFlow<Loadable<LLMConnectionConfigState.Connection.LoadModelsResult>> {
+    ): StateFlow<Loadable<LLMConnectionConfigState.Connection.Models>> {
         val modelsVersion = 0.toMutableStateFlowAsInitial()
         return modelsVersion.flatMapWithScope(scope) { scope, _ ->
             createModelsOnce(
@@ -151,18 +110,24 @@ class LLMConnectionConfigPresenter(
         provider: LLMProviderConfig,
     ): LLMConnectionConfigState.Connection = LLMConnectionConfigState.Connection(
         provider = provider,
-        setModelManual = provider.supportsManualModel.ifTrue {
-            { manualModel ->
-                setModel(
-                    provider = provider,
-                    modelId = manualModel,
-                )
-            }
-        },
         models = createModels(
             scope = scope,
             provider = provider,
-        ).toRemoteState()
+        ).toRemoteState(),
+        selectedModel = llmConnectionConfig
+            .value
+            .mapState(scope) { config ->
+                config
+                    ?.takeIf { it.provider == provider }
+                    ?.modelId
+            }
+            .toRemoteState(),
+        setModel = { modelId ->
+            setModel(
+                provider = provider,
+                modelId = modelId,
+            )
+        },
     )
 
     val state: LLMConnectionConfigState = LLMConnectionConfigState(

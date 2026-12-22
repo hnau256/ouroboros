@@ -2,7 +2,7 @@
 set -euo pipefail
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-db_file="${1:-$root_dir/db.sqlite}"
+db_file="${1:-$root_dir/app/db.sqlite}"
 
 fail() {
     echo "$1" >&2

@@ -124,10 +124,7 @@ fun LLMProviderConfig.toConnection(): LLMConnection = fold(
             getModelOrNull = { clientProvider, id ->
                 clientProvider.useClient { client ->
                     client
-                        .getModelOrNull(
-                            name = id.id,
-                            pullIfMissing = true,
-                        )
+                        .getModelOrNull(id.id)
                         ?.toLLModel()
                 }
             },

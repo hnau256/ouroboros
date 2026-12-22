@@ -8,9 +8,6 @@ import org.hnau.commons.gen.fold.annotations.Fold
 @Serializable
 sealed interface LLMProviderConfig {
 
-    val supportsManualModel: Boolean
-        get() = false
-
     @Serializable
     @SerialName("deepseek")
     data class DeepSeek(
@@ -21,8 +18,5 @@ sealed interface LLMProviderConfig {
     @SerialName("ollama")
     data class Ollama(
         val url: String? = null,
-    ) : LLMProviderConfig {
-
-        override val supportsManualModel: Boolean = true
-    }
+    ) : LLMProviderConfig
 }

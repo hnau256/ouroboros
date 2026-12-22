@@ -68,7 +68,6 @@ class LogoutedProjector(
                 .map { message ->
                     message
                         .fold(
-                            ifCallFailed = { dependencies.localization.connectionError },
                             ifLoginFailed = { loginError ->
                                 loginError.fold(
                                     ifUnknownCredentials = { dependencies.localization.unknownCredentials },

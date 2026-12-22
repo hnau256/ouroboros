@@ -1,12 +1,9 @@
 package org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import org.hnau.commons.app.model.goback.GoBackHandler
-import org.hnau.commons.app.model.messages.SharedMessagesHolder
-import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
@@ -17,11 +14,11 @@ import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.dto.llm.LLMProviderConfig
+import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.type.DeepSeekConfigModel
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.type.OllamaConfigModel
 import org.hnau.ouroboros.ui.common.SettingsState
 import org.hnau.remotestate.client.invokeCatching
-import org.hnau.remotestate.common.CallError
 
 class LLMProviderTypeModel(
     scope: CoroutineScope,
@@ -60,25 +57,14 @@ class LLMProviderTypeModel(
     interface Dependencies {
 
         val settingsState: SettingsState
+
+        val networkErrorShower: NetworkErrorShower
     }
 
     @Serializable
     data class Skeleton(
         val type: LLMProviderTypeModelElementSkeleton,
     )
-
-    @Fold
-    sealed interface Message {
-
-        data class CallFailed(
-            val error: CallError,
-        ) : Message
-    }
-
-    private val messagesHolder: SharedMessagesHolder<Message> = SharedMessagesHolder()
-
-    val messages: Flow<Message>
-        get() = messagesHolder.messages
 
     val type: LLMProviderTypeModelElement = skeleton.type.fold(
         ifDeepSeekConfigModelSkeleton = { deepseekSkeleton ->
@@ -108,11 +94,7 @@ class LLMProviderTypeModel(
                                 .llmConnectionConfig
                                 .setProvider
                                 .invokeCatching(config)
-                                .onLeft { error ->
-                                    error
-                                        .let(Message::CallFailed)
-                                        .let(messagesHolder::sendMessage)
-                                }
+                                .onLeft(dependencies.networkErrorShower::show)
                         }
                     }
                 )

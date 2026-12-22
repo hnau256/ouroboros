@@ -29,7 +29,6 @@ import org.hnau.ouroboros.ui.common.auth.Credentials
 import org.hnau.ouroboros.ui.common.auth.Login
 import org.hnau.ouroboros.ui.common.auth.Password
 import org.hnau.remotestate.client.invokeCatching
-import org.hnau.remotestate.common.CallError
 
 class LogoutedModel(
     scope: CoroutineScope,
@@ -41,6 +40,8 @@ class LogoutedModel(
     interface Dependencies {
 
         val state: LogoutedState
+
+        val networkErrorShower: NetworkErrorShower
     }
 
     @Serializable
@@ -69,10 +70,6 @@ class LogoutedModel(
 
     @Fold
     sealed interface Message {
-
-        data class CallFailed(
-            val error: CallError,
-        ) : Message
 
         data class LoginFailed(
             val error: LogoutedState.LoginError,
@@ -106,10 +103,14 @@ class LogoutedModel(
                 .login
                 .invokeCatching(credentials)
                 .fold(
-                    ifLeft = Message::CallFailed,
-                    ifRight = { result -> result.leftOrNull()?.let(Message::LoginFailed) },
+                    ifLeft = dependencies.networkErrorShower::show,
+                    ifRight = { result ->
+                        result
+                            .leftOrNull()
+                            ?.let(Message::LoginFailed)
+                            ?.let(messagesHolder::sendMessage)
+                    },
                 )
-                ?.let(messagesHolder::sendMessage)
         }
 
     val signIn: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>?> = combineState(

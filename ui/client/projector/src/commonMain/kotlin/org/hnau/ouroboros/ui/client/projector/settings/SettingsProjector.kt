@@ -76,7 +76,7 @@ class SettingsProjector(
                     ifSettingsModelElementPage = { pageModel ->
                         Element.settingsProjectorElementPage(
                             pageModel.fold(
-                                ifLlmConnectionConfigModel = { lLMConnectionConfigModel ->
+                                ifLlmConnectionModel = { lLMConnectionConfigModel ->
                                     Element.Page.llmConnectionConfigProjector(
                                         scope = scope,
                                         model = lLMConnectionConfigModel,

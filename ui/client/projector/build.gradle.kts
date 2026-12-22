@@ -11,6 +11,7 @@ kotlin {
                 implementation(project(":ui:client:model"))
                 implementation(project(":ui:common"))
                 implementation(hnau.commons.app.projector)
+                implementation(libs.remotestate.common)
                 implementation(libs.remotestate.utils.ui)
             }
         }

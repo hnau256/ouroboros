@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import org.hnau.commons.app.projector.fractal.SButton
 import org.hnau.commons.app.projector.fractal.SIcon
 import org.hnau.commons.app.projector.fractal.SItem
@@ -26,9 +25,6 @@ import org.hnau.commons.app.projector.fractal.table.lazy.cell
 import org.hnau.commons.app.projector.fractal.table.lazy.cells
 import org.hnau.commons.app.projector.fractal.table.lazy.separator
 import org.hnau.commons.app.projector.fractal.utils.Mood
-import org.hnau.commons.app.projector.uikit.bubble.Bubble
-import org.hnau.commons.app.projector.uikit.bubble.BubblesShower
-import org.hnau.commons.app.projector.uikit.bubble.showBubbles
 import org.hnau.commons.app.projector.utils.Drawable
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
@@ -53,8 +49,6 @@ class SettingsMainProjector(
     interface Dependencies {
 
         val localization: Localization
-
-        val bubblesShower: BubblesShower
 
         fun llmConnectionConfig(): LLMConnectionConfigProjector.Tab.Dependencies
     }
@@ -84,7 +78,7 @@ class SettingsMainProjector(
         .tabs
         .map { (val tab = first, val open = second) ->
             (val title = first, val projector = second) = tab.fold(
-                ifLlmConnectionConfigModelTab = { llmConnectionConfigModel ->
+                ifLlmConnectionModelTab = { llmConnectionConfigModel ->
                     val projector = Tab.llmConnectionConfigProjectorTab(
                         model = llmConnectionConfigModel,
                         dependencies = dependencies.llmConnectionConfig(),
@@ -101,21 +95,6 @@ class SettingsMainProjector(
                 open = open,
             )
         }
-
-    init {
-        dependencies.bubblesShower.showBubbles(
-            scope = scope,
-            bubbles = model
-                .messages
-                .map { message ->
-                    message
-                        .fold(
-                            ifCallFailed = { dependencies.localization.connectionError },
-                        )
-                        .let(::Bubble)
-                },
-        )
-    }
 
     @Composable
     fun Content(

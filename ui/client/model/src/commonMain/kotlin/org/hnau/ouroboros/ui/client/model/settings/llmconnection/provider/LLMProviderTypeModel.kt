@@ -24,6 +24,7 @@ class LLMProviderTypeModel(
     scope: CoroutineScope,
     skeleton: Skeleton,
     dependencies: Dependencies,
+    private val close: () -> Unit,
 ) {
 
     @SealUp(
@@ -94,7 +95,10 @@ class LLMProviderTypeModel(
                                 .llmConnectionConfig
                                 .setProvider
                                 .invokeCatching(config)
-                                .onLeft(dependencies.networkErrorShower::show)
+                                .fold(
+                                    ifLeft = dependencies.networkErrorShower::show,
+                                    ifRight = { close() },
+                                )
                         }
                     }
                 )

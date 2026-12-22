@@ -11,7 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import org.hnau.commons.app.projector.fractal.SButton
 import org.hnau.commons.app.projector.fractal.SIcon
@@ -37,10 +36,9 @@ import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.ouroboros.ui.client.model.settings.SettingsMainModel
 import org.hnau.ouroboros.ui.client.model.settings.fold
 import org.hnau.ouroboros.ui.client.projector.Localization
-import org.hnau.ouroboros.ui.client.projector.settings.llmconnection.LLMConnectionConfigProjector
+import org.hnau.ouroboros.ui.client.projector.settings.llmconnection.LLMConnectionProjector
 
 class SettingsMainProjector(
-    scope: CoroutineScope,
     private val model: SettingsMainModel,
     private val dependencies: Dependencies,
 ) {
@@ -50,12 +48,12 @@ class SettingsMainProjector(
 
         val localization: Localization
 
-        fun llmConnectionConfig(): LLMConnectionConfigProjector.Tab.Dependencies
+        fun llmConnectionConfig(): LLMConnectionProjector.Tab.Dependencies
     }
 
     @SealUp(
         variants = [
-            Variant(type = LLMConnectionConfigProjector.Tab::class),
+            Variant(type = LLMConnectionProjector.Tab::class),
         ],
     )
     interface Tab {
@@ -79,7 +77,7 @@ class SettingsMainProjector(
         .map { (val tab = first, val open = second) ->
             (val title = first, val projector = second) = tab.fold(
                 ifLlmConnectionModelTab = { llmConnectionConfigModel ->
-                    val projector = Tab.llmConnectionConfigProjectorTab(
+                    val projector = Tab.llmConnectionProjectorTab(
                         model = llmConnectionConfigModel,
                         dependencies = dependencies.llmConnectionConfig(),
                     )
@@ -133,7 +131,7 @@ class SettingsMainProjector(
                                         Drawable.Painter(
                                             rememberVectorPainter(
                                                 projector.fold(
-                                                    ifLlmConnectionConfigProjectorTab = { Icons.Default.Key },
+                                                    ifLlmConnectionProjectorTab = { Icons.Default.Key },
                                                 )
                                             )
                                         )

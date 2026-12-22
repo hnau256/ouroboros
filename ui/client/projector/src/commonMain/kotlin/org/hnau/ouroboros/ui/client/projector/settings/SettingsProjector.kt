@@ -12,7 +12,7 @@ import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.ouroboros.ui.client.model.settings.SettingsModel
 import org.hnau.ouroboros.ui.client.model.settings.SettingsModelElement
 import org.hnau.ouroboros.ui.client.model.settings.fold
-import org.hnau.ouroboros.ui.client.projector.settings.llmconnection.LLMConnectionConfigProjector
+import org.hnau.ouroboros.ui.client.projector.settings.llmconnection.LLMConnectionProjector
 
 class SettingsProjector(
     private val scope: CoroutineScope,
@@ -25,7 +25,7 @@ class SettingsProjector(
 
         fun main(): SettingsMainProjector.Dependencies
 
-        fun llmConnectionConfig(): LLMConnectionConfigProjector.Dependencies
+        fun llmConnectionConfig(): LLMConnectionProjector.Dependencies
     }
 
     @SealUp(
@@ -38,7 +38,7 @@ class SettingsProjector(
 
         @SealUp(
             variants = [
-                Variant(type = LLMConnectionConfigProjector::class),
+                Variant(type = LLMConnectionProjector::class),
             ],
         )
         interface Page {
@@ -68,7 +68,6 @@ class SettingsProjector(
                 model.fold(
                     ifSettingsMainModel = { mainModel ->
                         Element.settingsMainProjector(
-                            scope = scope,
                             model = mainModel,
                             dependencies = dependencies.main(),
                         )
@@ -77,7 +76,7 @@ class SettingsProjector(
                         Element.settingsProjectorElementPage(
                             pageModel.fold(
                                 ifLlmConnectionModel = { lLMConnectionConfigModel ->
-                                    Element.Page.llmConnectionConfigProjector(
+                                    Element.Page.llmConnectionProjector(
                                         scope = scope,
                                         model = lLMConnectionConfigModel,
                                         dependencies = dependencies.llmConnectionConfig(),

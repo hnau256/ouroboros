@@ -14,6 +14,7 @@ import org.hnau.commons.app.model.stack.withModels
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
+import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.llmProviderChooseModelSkeleton
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.type.DeepSeekConfigModel
@@ -23,6 +24,7 @@ class LLMProviderModel(
     scope: CoroutineScope,
     private val skeleton: Skeleton,
     private val dependencies: Dependencies,
+    private val close: () -> Unit,
 ) {
 
     @Pipe
@@ -104,9 +106,12 @@ class LLMProviderModel(
         },
         ifLlmProviderTypeModelSkeleton = { type ->
             Element.llmProviderTypeModel(
-                scope = modelScope,
-                dependencies = dependencies.type(),
-                skeleton = type,
+                LLMProviderTypeModel(
+                    scope = modelScope,
+                    dependencies = dependencies.type(),
+                    skeleton = type,
+                    close = close,
+                )
             )
         }
     )
@@ -114,9 +119,11 @@ class LLMProviderModel(
     val stack: StateFlow<NonEmptyStack<LLMProviderModelElement>> =
         stackWithModels.modelsOnly(scope)
 
-    val goBackHandler: GoBackHandler = stackWithModels.goBackHandler(
-        scope = scope,
-        extractGoBackHandler = LLMProviderModelElement::goBackHandler,
-        updateSkeletonStack = skeleton.stack::value::set,
-    )
+    val goBackHandler: GoBackHandler = stackWithModels
+        .goBackHandler(
+            scope = scope,
+            extractGoBackHandler = LLMProviderModelElement::goBackHandler,
+            updateSkeletonStack = skeleton.stack::value::set,
+        )
+        .mapState(scope) { goBackOrNull -> goBackOrNull ?: close }
 }

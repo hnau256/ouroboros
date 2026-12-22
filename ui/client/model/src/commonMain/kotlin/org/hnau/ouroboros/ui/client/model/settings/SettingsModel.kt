@@ -10,7 +10,6 @@ import org.hnau.commons.app.model.stack.SkeletonWithModel
 import org.hnau.commons.app.model.stack.goBackHandler
 import org.hnau.commons.app.model.stack.modelsOnly
 import org.hnau.commons.app.model.stack.push
-import org.hnau.commons.app.model.stack.tryDropLast
 import org.hnau.commons.app.model.stack.withModels
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
@@ -137,7 +136,6 @@ class SettingsModel(
                             scope = modelScope,
                             skeleton = llmConnectionConfigSkeleton,
                             dependencies = dependencies.llmConnectionConfig(),
-                            goBack = { skeleton.stack.tryDropLast() },
                         )
                     }
                 )

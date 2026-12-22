@@ -23,7 +23,23 @@ data class Localization(
     val logout: String = "Выйти",
     val settings: String = "Настройки",
     val llmConnectionConfig: String = "Подключение к LLM",
+    val llmProvider: String = "Провайдер",
+    val chooseProvider: String = "Выберите провайдера",
+    val deepSeek: String = "DeepSeek",
+    val ollama: String = "Ollama",
+    val apiKey: String = "API-ключ",
+    val apiKeyShouldNotBeEmpty: String = "Введите API-ключ",
+    val ollamaUrl: String = "URL сервера Ollama",
+    val ollamaUrlIncorrect: String = "Некорректный URL",
+    val configureProvider: String = "Настроить провайдера",
+    val changeProvider: String = "Изменить провайдера",
+    val save: String = "Сохранить",
     val notConfigured: String = "Не настроено",
+    val models: String = "Модели",
+    val modelsLoading: String = "Загрузка моделей…",
+    val modelsLoadError: String = "Не удалось загрузить модели",
+    val modelsEmpty: String = "Модели не найдены",
+    val retry: String = "Повторить",
 ) {
 
     companion object {

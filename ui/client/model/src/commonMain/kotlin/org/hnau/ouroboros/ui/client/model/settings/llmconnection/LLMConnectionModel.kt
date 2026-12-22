@@ -10,6 +10,7 @@ import org.hnau.commons.app.model.stack.SkeletonWithModel
 import org.hnau.commons.app.model.stack.goBackHandler
 import org.hnau.commons.app.model.stack.modelsOnly
 import org.hnau.commons.app.model.stack.push
+import org.hnau.commons.app.model.stack.tryDropLast
 import org.hnau.commons.app.model.stack.withModels
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
@@ -31,7 +32,6 @@ class LLMConnectionModel(
     scope: CoroutineScope,
     private val skeleton: Skeleton,
     private val dependencies: Dependencies,
-    goBack: () -> Unit,
 ) {
 
     data class Tab(
@@ -43,8 +43,6 @@ class LLMConnectionModel(
         interface Dependencies {
 
             val settingsState: SettingsState
-
-            fun page(): LLMProviderModel.Dependencies
         }
 
         fun createPageSkeleton(): Skeleton = Skeleton()
@@ -137,6 +135,7 @@ class LLMConnectionModel(
                 scope = modelScope,
                 dependencies = dependencies.llmProvider(),
                 skeleton = lLMConnectionTypeModelSkeleton,
+                close = { skeleton.stack.tryDropLast() },
             )
         },
         ifLlmConnectionMainModelSkeleton = { llmConnectionMainModelSkeleton ->

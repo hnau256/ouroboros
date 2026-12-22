@@ -49,7 +49,6 @@ class LLMConnectionEmptyProjector(
                     SPanel(
                         modifier = Modifier.fillMaxWidth(),
                         actionOrElseOrDisabled = ActionOrElse.instant(model.openProviderConfig),
-                        importanceToActivate = null,
                     ) {
                         SItem(
                             startAccessory = {

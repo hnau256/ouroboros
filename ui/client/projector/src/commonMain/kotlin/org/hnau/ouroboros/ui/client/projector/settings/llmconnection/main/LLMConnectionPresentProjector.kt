@@ -65,7 +65,6 @@ class LLMConnectionPresentProjector(
                     SPanel(
                         modifier = Modifier.fillMaxWidth(),
                         actionOrElseOrDisabled = ActionOrElse.instant(model.openProviderConfig),
-                        importanceToActivate = null,
                     ) {
                         SItem(
                             startAccessory = {
@@ -172,7 +171,6 @@ class LLMConnectionPresentProjector(
                                         SPanel(
                                             modifier = Modifier.fillMaxWidth(),
                                             actionOrElseOrDisabled = actionOrNull,
-                                            importanceToActivate = null,
                                         ) {
                                             SItem(
                                                 endAccessory = isSelected

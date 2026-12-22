@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.Key
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import org.hnau.commons.app.projector.fractal.SIcon
@@ -55,19 +53,8 @@ class LLMProviderChooseProjector(
                     SPanel(
                         modifier = Modifier.fillMaxWidth(),
                         actionOrElseOrDisabled = ActionOrElse.instant { model.onChoose(type) },
-                        importanceToActivate = null,
                     ) {
                         SItem(
-                            startAccessory = {
-                                SIcon(
-                                    Drawable.Vector(
-                                        type.fold(
-                                            ifDeepSeek = { Icons.Default.Key },
-                                            ifOllama = { Icons.Default.Cloud },
-                                        )
-                                    )
-                                )
-                            },
                             endAccessory = {
                                 SIcon(
                                     Drawable.Vector(Icons.Default.ChevronRight)

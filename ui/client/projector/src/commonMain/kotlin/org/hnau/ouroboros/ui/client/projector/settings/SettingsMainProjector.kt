@@ -123,7 +123,6 @@ class SettingsMainProjector(
                         SPanel(
                             actionOrElseOrDisabled = ActionOrElse.instant(open),
                             contentOrientation = Orientation.Horizontal,
-                            importanceToActivate = null,
                         ) {
                             SItem(
                                 startAccessory = {

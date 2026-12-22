@@ -14,7 +14,6 @@ import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.commons.kotlin.foldNullable
 import org.hnau.commons.kotlin.map
 import org.hnau.ouroboros.dto.llm.LLMProviderConfig
 import org.hnau.ouroboros.dto.llm.ModelId
@@ -36,10 +35,6 @@ class LLMConnectionPresentModel(
         val connection: LLMConnectionConfigState.Connection
 
         val networkErrorShower: NetworkErrorShower
-
-        fun models(
-            models: List<ModelId>,
-        ): LLMConnectionModelsModel.Dependencies
     }
 
     @Serializable

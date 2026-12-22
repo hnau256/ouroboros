@@ -49,64 +49,27 @@ class LLMConnectionModel(
 
         fun createPageSkeleton(): Skeleton = Skeleton()
 
-        val llmConnectionConfig: StateFlow<KeyValue<LLMProviderConfig, ModelId?>?> =
-            dependencies
-                .settingsState
-                .llmConnectionConfig
-                .connection
-                .state
-                .flatMapWithScope(scope) { scope, connectionOrNull ->
-                    connectionOrNull.foldNullable(
-                        ifNull = { null.toMutableStateFlowAsInitial() },
-                        ifNotNull = { connection ->
-                            val modelId: StateFlow<ModelId?> = connection
-                                .models
-                                .state
-                                .flatMapWithScope(scope) { scope, modelsOrLoading ->
-                                    modelsOrLoading.fold(
-                                        ifLoading = { null.toMutableStateFlowAsInitial() },
-                                        ifReady = { modelsOrError ->
-                                            modelsOrError.fold(
-                                                ifError = { _, _ ->
-                                                    null.toMutableStateFlowAsInitial()
-                                                },
-                                                ifModels = { models ->
-                                                    models.fold<_, StateFlow<ModelId?>>(
-                                                        initial = null.toMutableStateFlowAsInitial()
-                                                    ) { acc, model ->
-                                                        acc.flatMapWithScope(scope) { scope, selectedOrNull ->
-                                                            selectedOrNull.foldNullable(
-                                                                ifNotNull = { selected ->
-                                                                    selected.toMutableStateFlowAsInitial()
-                                                                },
-                                                                ifNull = {
-                                                                    model
-                                                                        .state
-                                                                        .state
-                                                                        .mapState(scope) { state ->
-                                                                            state.fold(
-                                                                                ifNotSelected = { null },
-                                                                                ifSelected = { model.id }
-                                                                            )
-                                                                        }
-                                                                }
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            )
-                                        }
-                                    )
-                                }
-                            modelId.mapState(scope) { modelId ->
+        val llmConnectionConfig: StateFlow<KeyValue<LLMProviderConfig, ModelId?>?> = dependencies
+            .settingsState
+            .llmConnectionConfig
+            .connection
+            .state
+            .flatMapWithScope(scope) { scope, connectionOrNull ->
+                connectionOrNull.foldNullable(
+                    ifNull = { null.toMutableStateFlowAsInitial() },
+                    ifNotNull = { connection ->
+                        connection
+                            .selectedModel
+                            .state
+                            .mapState(scope) { modelId ->
                                 KeyValue(
                                     key = connection.provider,
                                     value = modelId,
                                 )
                             }
-                        }
-                    )
-                }
+                    }
+                )
+            }
 
         val isSuccess: StateFlow<Boolean> =
             llmConnectionConfig.mapState(scope) { it != null }

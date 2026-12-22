@@ -35,6 +35,10 @@ class LLMConnectionPresentModel(
     interface Dependencies {
 
         val connection: LLMConnectionConfigState.Connection
+
+        fun models(
+            models: List<ModelId>,
+        ): LLMConnectionModelsModel.Dependencies
     }
 
     @Serializable
@@ -52,9 +56,6 @@ class LLMConnectionPresentModel(
 
     val messages: Flow<Message>
         get() = messagesHolder.messages
-
-    val provider: LLMProviderConfig
-        get() = dependencies.connection.provider
 
     @Fold
     sealed interface Models {
@@ -74,6 +75,9 @@ class LLMConnectionPresentModel(
             )
         }
     }
+
+    val provider: LLMProviderConfig
+        get() = dependencies.connection.provider
 
     val models: StateFlow<Loadable<Models>> = dependencies
         .connection

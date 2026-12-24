@@ -1,7 +1,12 @@
 package org.hnau.ouroboros.processor.memory
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.Loadable
 import org.hnau.commons.kotlin.Loading
@@ -32,17 +37,18 @@ class Memory(
     val records: StateFlow<MemoryRecordAgeValues<List<MemoryRecord>>>
         get() = setting.value
 
-    val recordsWithNewOrLoading: StateFlow<Loadable<MemoryRecordAgeValues<List<MemoryRecord>>>> =
-        setting
-            .value
-            .mapState(scope) { state ->
-                state
-                    .takeIf { it.new.isNotEmpty() }
-                    .foldNullable(
-                        ifNull = { Loading },
-                        ifNotNull = ::Ready,
-                    )
-            }
+    fun awaitStateWithNewRecords(
+        scope: CoroutineScope,
+    ): Deferred<MemoryRecordAgeValues<List<MemoryRecord>>> = setting
+        .value
+        .value
+        .takeIf { state -> state.new.isNotEmpty() }
+        ?.let(::CompletableDeferred)
+        ?: scope.async(start = CoroutineStart.UNDISPATCHED) {
+            setting
+                .value
+                .first { state -> state.new.isNotEmpty() }
+        }
 
     suspend fun addNewRecord(
         record: MemoryRecord,

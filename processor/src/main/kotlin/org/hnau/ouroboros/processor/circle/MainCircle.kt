@@ -1,21 +1,18 @@
 package org.hnau.ouroboros.processor.circle
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.commons.kotlin.fold
 import org.hnau.commons.kotlin.foldNullable
-import org.hnau.commons.kotlin.it
 import org.hnau.ouroboros.db.settings.Settings
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.processor.async.AsyncProcessor
@@ -134,24 +131,15 @@ class MainCircle(
             .filterNotNull()
             .first()
 
-        val initialMemoryState = memory
-            .recordsWithNewOrLoading
-            .value
-            .fold(
-                ifReady = ::it,
-                ifLoading = {
-                    onStateChanged(State.WaitingForNewMemoryRecords)
-                    memory
-                        .recordsWithNewOrLoading
-                        .mapNotNull { recordsOrLoading ->
-                            recordsOrLoading.fold(
-                                ifLoading = { null },
-                                ifReady = ::it,
-                            )
-                        }
-                        .first()
-                }
+        val initialMemoryState = coroutineScope {
+            val deferredMemory = memory.awaitStateWithNewRecords(
+                scope = this,
             )
+            if (!deferredMemory.isCompleted) {
+                onStateChanged(State.WaitingForNewMemoryRecords)
+            }
+            deferredMemory.await()
+        }
 
         onStateChanged(State.Working)
         MainCircleIteration

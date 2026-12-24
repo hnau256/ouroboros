@@ -23,6 +23,8 @@ import org.hnau.ouroboros.ui.client.model.messages.MessagesOpener
 import org.hnau.ouroboros.ui.client.model.settings.SettingsModel
 import org.hnau.ouroboros.ui.client.model.settings.SettingsOpener
 import org.hnau.ouroboros.ui.common.LoggedState
+import org.hnau.ouroboros.ui.common.MemoryState
+import org.hnau.ouroboros.ui.common.MessagesState
 import org.hnau.ouroboros.ui.common.SettingsState
 
 class LoggedModel(
@@ -42,9 +44,13 @@ class LoggedModel(
             memoryOpener: MemoryOpener,
         ): MainModel.Dependencies
 
-        fun messages(): MessagesModel.Dependencies
+        fun messages(
+            messagesState: MessagesState,
+        ): MessagesModel.Dependencies
 
-        fun memory(): MemoryModel.Dependencies
+        fun memory(
+            memoryState: MemoryState,
+        ): MemoryModel.Dependencies
 
         fun settings(
             settingsState: SettingsState,
@@ -152,13 +158,17 @@ class LoggedModel(
         ifMessages = {
             Element.messagesModel(
                 scope = modelScope,
-                dependencies = dependencies.messages(),
+                dependencies = dependencies.messages(
+                    messagesState = dependencies.loggedState.messages,
+                ),
             )
         },
         ifMemory = {
             Element.memoryModel(
                 scope = modelScope,
-                dependencies = dependencies.memory(),
+                dependencies = dependencies.memory(
+                    memoryState = dependencies.loggedState.memory,
+                ),
             )
         }
     )

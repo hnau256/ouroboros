@@ -7,7 +7,7 @@ import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.ouroboros.dto.memory.MemoryRecordAge
-import org.hnau.ouroboros.ui.common.LoggedState
+import org.hnau.ouroboros.ui.common.MemoryState
 
 class MemoryModel(
     scope: CoroutineScope,
@@ -17,7 +17,7 @@ class MemoryModel(
     @Pipe
     interface Dependencies {
 
-        val loggedState: LoggedState
+        val memoryState: MemoryState
     }
 
     data class Record(
@@ -26,8 +26,7 @@ class MemoryModel(
     )
 
     val records: StateFlow<List<Record>> = dependencies
-        .loggedState
-        .memory
+        .memoryState
         .records
         .state
         .mapState(scope) { memory ->

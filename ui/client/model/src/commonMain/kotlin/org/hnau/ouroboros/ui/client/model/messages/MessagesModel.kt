@@ -8,7 +8,7 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.Timestamped
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.ouroboros.dto.markdown.MarkDown
-import org.hnau.ouroboros.ui.common.LoggedState
+import org.hnau.ouroboros.ui.common.MessagesState
 
 class MessagesModel(
     scope: CoroutineScope,
@@ -18,12 +18,11 @@ class MessagesModel(
     @Pipe
     interface Dependencies {
 
-        val loggedState: LoggedState
+        val messagesState: MessagesState
     }
 
     val unreadMessages: StateFlow<List<Timestamped<MarkDown>>> = dependencies
-        .loggedState
-        .messages
+        .messagesState
         .unreadMessages
         .state
         .mapState(scope) { messages ->

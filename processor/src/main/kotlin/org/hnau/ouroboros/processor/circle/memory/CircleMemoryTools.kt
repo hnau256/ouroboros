@@ -57,7 +57,7 @@ data object CircleMemoryTools {
                 .updateCircleMemoryState { currentState ->
                     (val newState = first, val resultOrNone = second) = currentState
                         .fold<_, Pair<CircleMemoryState, Option<R>>>(
-                            initial = currentState to None,
+                            initial = emptyList<KeyValue<MemoryRecordId, Aged<MemoryRecord>>>() to None,
                         ) { (val state = first, val resultOrNone = second), idWithRecord ->
 
                             (val currentId = key, val record = value) = idWithRecord

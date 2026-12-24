@@ -19,6 +19,8 @@ import org.hnau.commons.app.projector.fractal.SItem
 import org.hnau.commons.app.projector.fractal.SPanel
 import org.hnau.commons.app.projector.fractal.SText
 import org.hnau.commons.app.projector.fractal.context.FContext
+import org.hnau.commons.app.projector.fractal.padding.ConsumeContentPadding
+import org.hnau.commons.app.projector.fractal.padding.LocalContentPaddingBox
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTableScope
 import org.hnau.commons.app.projector.fractal.table.lazy.Subtable
 import org.hnau.commons.app.projector.fractal.table.lazy.cell
@@ -145,11 +147,17 @@ class MainCircleStateProjector(
                             ) {
                                 SPanel {
                                     SItem(
-                                        topAccessory = { dependencies.localization.mainCircleState },
+                                        topAccessory = {
+                                            SText(
+                                                text = dependencies.localization.mainCircleState,
+                                            )
+                                        },
                                         startAccessory = {
                                             uiInfo.icon.foldNullable(
                                                 ifNull = {
-                                                    CircularProgressIndicator()
+                                                    LocalContentPaddingBox {
+                                                        CircularProgressIndicator()
+                                                    }
                                                 },
                                                 ifNotNull = { image ->
                                                     SIcon(

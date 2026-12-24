@@ -22,6 +22,14 @@ class Memory(
     private val setting: Setting<MemoryRecordAgeValues<List<MemoryRecord>>>
         get() = dependencies.settings.memory
 
+    fun getStateWithNewRecordsOrNull(): MemoryRecordAgeValues<List<MemoryRecord>>? =
+        setting
+            .value
+            .value
+            .takeIf { state ->
+                state.new.isNotEmpty()
+            }
+
     suspend fun awaitStateWithNewRecords(): MemoryRecordAgeValues<List<MemoryRecord>> =
         setting
             .value

@@ -1,6 +1,7 @@
 package org.hnau.ouroboros.ui.client.projector.main
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Link
@@ -100,7 +101,10 @@ class MainCircleStateProjector(
                             title = dependencies
                                 .localization
                                 .mainCircleStateWaitingForLLMConfig,
-                            contextAction = null,//TODO open llm connection config with settings (extend SettingsOpener with target)
+                            contextAction = StateUIInfo.ContextAction(
+                                icon = Icons.Default.ChevronRight,
+                                actionOrInProgress = model.openLLMConfig,
+                            ),
                         )
                     },
                     ifWaitingForNewMemoryRecords = {

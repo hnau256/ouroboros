@@ -1,6 +1,7 @@
 package org.hnau.ouroboros.ui.client.model.main
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
@@ -8,7 +9,10 @@ import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
+import org.hnau.commons.kotlin.coroutines.instant
 import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
+import org.hnau.ouroboros.ui.client.model.settings.SettingsOpener
+import org.hnau.ouroboros.ui.client.model.settings.SettingsTab
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.fold
 import org.hnau.remotestate.client.invokeCatching
@@ -24,6 +28,8 @@ class MainCircleStateModel(
         val loggedState: LoggedState
 
         val networkErrorShower: NetworkErrorShower
+
+        val settingsOpener: SettingsOpener
     }
 
     @Fold(
@@ -42,6 +48,15 @@ class MainCircleStateModel(
             val tryAgain: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>>,
         ) : State
     }
+
+    val openLLMConfig: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>> =
+        MutableStateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>>(
+            ActionOrElse.instant {
+                dependencies
+                    .settingsOpener
+                    .openSettings(SettingsTab.LLMConfig)
+            }
+        )
 
     val state: StateFlow<State> = dependencies
         .loggedState

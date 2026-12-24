@@ -9,6 +9,7 @@ import org.hnau.commons.app.model.stack.NonEmptyStack
 import org.hnau.commons.app.model.stack.SkeletonWithModel
 import org.hnau.commons.app.model.stack.goBackHandler
 import org.hnau.commons.app.model.stack.modelsOnly
+import org.hnau.commons.app.model.stack.plus
 import org.hnau.commons.app.model.stack.push
 import org.hnau.commons.app.model.stack.withModels
 import org.hnau.commons.gen.pipe.annotations.Pipe
@@ -84,17 +85,34 @@ class SettingsModel(
         companion object
     }
 
-    //TODO extract to SettingsOpener
-    data class Opener(
-        val openSettings: () -> Unit,
-    )
-
     @Serializable
     data class Skeleton(
         val stack: MutableStateFlow<NonEmptyStack<SettingsModelElementSkeleton>> = NonEmptyStack(
             tail = ElementSkeleton.main,
         ).toMutableStateFlowAsInitial(),
-    )
+    ) {
+
+        companion object {
+
+            fun create(target: SettingsTab?): Skeleton {
+                val baseStack = NonEmptyStack<SettingsModelElementSkeleton>(
+                    tail = ElementSkeleton.main,
+                )
+                val stack = target
+                    ?.fold(
+                        ifLLMConfig = {
+                            baseStack + ElementSkeleton.settingsModelElementSkeletonPage(
+                                ElementSkeleton.Page.llmConnectionModelSkeleton()
+                            )
+                        }
+                    )
+                    ?: baseStack
+                return Skeleton(
+                    stack = stack.toMutableStateFlowAsInitial(),
+                )
+            }
+        }
+    }
 
     private val stackWithModels: StateFlow<NonEmptyStack<SkeletonWithModel<SettingsModelElementSkeleton, SettingsModelElement>>> =
         skeleton

@@ -1,8 +1,6 @@
 package org.hnau.ouroboros.processor.circle
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -13,7 +11,6 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.db.settings.Settings
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
@@ -123,48 +120,36 @@ class MainCircle(
     private suspend fun launchIteration(
         onStateChanged: (State) -> Unit,
     ) {
-        coroutineScope {
-            onStateChanged(State.WaitingForLLMConfig)
+        onStateChanged(State.WaitingForLLMConfig)
 
-            val llmConnectionConfig = dependencies
-                .settings
-                .llmConnectionConfig
-                .value
-                .filterNotNull()
-                .first()
+        val llmConnectionConfig = dependencies
+            .settings
+            .llmConnectionConfig
+            .value
+            .filterNotNull()
+            .first()
 
-            val deferredMemory = async {
-                memory
-                    .awaitStateWithNewRecords()
+        val initialMemoryState = memory
+            .getStateWithNewRecordsOrNull()
+            ?: run {
+                onStateChanged(State.WaitingForNewMemoryRecords)
+                memory.awaitStateWithNewRecords()
             }
 
-            //TODO Идея в том, что если в памяти сразу есть новые значения, то не нужно onStateChanged(State.WaitingForNewMemoryRecords).
-            //TODO Если это так не работает, нужно сделать что бы раблтало
-            val initialMemoryState = deferredMemory
-                .isCompleted
-                .foldBoolean(
-                    ifTrue = { deferredMemory.getCompleted() },
-                    ifFalse = {
-                        onStateChanged(State.WaitingForNewMemoryRecords)
-                        deferredMemory.await()
-                    }
-                )
-
-            onStateChanged(State.Working)
-            MainCircleIteration
-                .launch(
-                    initialMemoryState = initialMemoryState,
-                    dependencies = dependencies.circle(
-                        mailbox = dependencies.mailbox,
-                        asyncProcessor = asyncProcessor,
-                        llmConnectionConfig = llmConnectionConfig,
-                    ),
-                    updateMemory = memory::update,
-                )
-                .onFailure { error ->
-                    iterationErrorBlockedBy.value = error
-                }
-        }
+        onStateChanged(State.Working)
+        MainCircleIteration
+            .launch(
+                initialMemoryState = initialMemoryState,
+                dependencies = dependencies.circle(
+                    mailbox = dependencies.mailbox,
+                    asyncProcessor = asyncProcessor,
+                    llmConnectionConfig = llmConnectionConfig,
+                ),
+                updateMemory = memory::update,
+            )
+            .onFailure { error ->
+                iterationErrorBlockedBy.value = error
+            }
     }
 }
 

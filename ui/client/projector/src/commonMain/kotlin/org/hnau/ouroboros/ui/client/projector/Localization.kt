@@ -41,6 +41,7 @@ data class Localization(
     val modelsEmpty: String = "Модели не найдены",
     val retry: String = "Повторить",
     val messageForAgent: String = "Сообщение агенту",
+    val messages: String = "Сообщения",
     val mainCircleState: String = "Статус главного цикла",
     val mainCircleStateIterationError: (error: String) -> String = { error -> "Ошибка итерации: $error"},
     val mainCircleStateWorking: String = "Работает",

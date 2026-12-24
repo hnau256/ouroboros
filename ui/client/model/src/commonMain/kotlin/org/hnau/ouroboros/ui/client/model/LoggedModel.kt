@@ -19,6 +19,7 @@ import org.hnau.ouroboros.ui.client.model.main.MainModel
 import org.hnau.ouroboros.ui.client.model.messages.MessagesModel
 import org.hnau.ouroboros.ui.client.model.messages.MessagesOpener
 import org.hnau.ouroboros.ui.client.model.settings.SettingsModel
+import org.hnau.ouroboros.ui.client.model.settings.SettingsOpener
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.SettingsState
 
@@ -34,7 +35,7 @@ class LoggedModel(
         val loggedState: LoggedState
 
         fun main(
-            settingsOpener: SettingsModel.Opener,
+            settingsOpener: SettingsOpener,
             messagesOpener: MessagesOpener,
         ): MainModel.Dependencies
 
@@ -85,26 +86,30 @@ class LoggedModel(
             .withModels(
                 scope = scope,
                 getKey = LoggedModelElementSkeleton::ordinal,
-            ) { modelScope, skeleton ->
+            ) { modelScope, modelSkeleton ->
                 createModel(
                     modelScope = modelScope,
-                    skeleton = skeleton,
+                    modelSkeleton = modelSkeleton,
                 )
             }
 
     private val settingsOpener
-        get() = SettingsModel.Opener(
-            openSettings = {
+        get() = SettingsOpener(
+            openSettings = { target ->
                 skeleton.stack.push(
-                    ElementSkeleton.settingsModelSkeleton(),
+                    ElementSkeleton.settingsModelSkeleton(
+                        SettingsModel.Skeleton.create(
+                            target = target,
+                        )
+                    ),
                 )
             },
         )
 
     private fun createModel(
         modelScope: CoroutineScope,
-        skeleton: LoggedModelElementSkeleton,
-    ): LoggedModelElement = skeleton.fold(
+        modelSkeleton: LoggedModelElementSkeleton,
+    ): LoggedModelElement = modelSkeleton.fold(
         ifMainModelSkeleton = { mainSkeleton ->
             Element.mainModel(
                 scope = modelScope,
@@ -113,7 +118,9 @@ class LoggedModel(
                     settingsOpener = settingsOpener,
                     messagesOpener = MessagesOpener(
                         openMessages = {
-                            TODO()
+                            skeleton.stack.push(
+                                ElementSkeleton.messages,
+                            )
                         }
                     )
                 ),

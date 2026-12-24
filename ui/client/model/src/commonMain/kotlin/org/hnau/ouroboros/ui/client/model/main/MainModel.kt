@@ -6,7 +6,7 @@ import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.ui.client.model.messages.MessagesOpener
-import org.hnau.ouroboros.ui.client.model.settings.SettingsModel
+import org.hnau.ouroboros.ui.client.model.settings.SettingsOpener
 import org.hnau.ouroboros.ui.common.LoggedState
 
 class MainModel(
@@ -18,7 +18,7 @@ class MainModel(
     @Pipe
     interface Dependencies {
 
-        val settingsOpener: SettingsModel.Opener
+        val settingsOpener: SettingsOpener
 
         val loggedState: LoggedState
 
@@ -53,7 +53,7 @@ class MainModel(
     fun openSettings() {
         dependencies
             .settingsOpener
-            .openSettings()
+            .openSettings(null)
     }
 
     val goBackHandler: GoBackHandler

@@ -7,11 +7,9 @@ import ai.koog.prompt.executor.clients.modelsById
 import ai.koog.prompt.executor.ollama.client.OllamaClient
 import ai.koog.prompt.executor.ollama.client.OllamaModelCard
 import ai.koog.prompt.executor.ollama.client.toLLModel
-import ai.koog.prompt.llm.DeepSeekLLMProvider
 import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
-import ai.koog.prompt.llm.OllamaLLMProvider
 import arrow.core.raise.result
 import org.hnau.commons.kotlin.coroutines.runCatchingCancellable
 import org.hnau.commons.kotlin.ifNull
@@ -81,7 +79,7 @@ private fun <C : LLMClient> LLMConnection(
 
 fun LLMProviderConfig.toConnection(): LLMConnection = fold(
     ifDeepSeek = { apiKey ->
-        val provider = DeepSeekLLMProvider
+        val provider = LLMProvider.DeepSeek
         LLMConnection(
             llmProvider = provider,
             createClient = {
@@ -107,7 +105,7 @@ fun LLMProviderConfig.toConnection(): LLMConnection = fold(
     },
     ifOllama = { urlOrNull ->
         LLMConnection(
-            llmProvider = OllamaLLMProvider,
+            llmProvider = LLMProvider.Ollama,
             createClient = {
                 val baseUrl = urlOrNull ?: OllamaClient.DEFAULT_BASE_URL
                 OllamaClient(
@@ -118,24 +116,16 @@ fun LLMProviderConfig.toConnection(): LLMConnection = fold(
                 clientProvider.useClient { client ->
                     client
                         .getModels()
-                        .map(OllamaModelCard::toLLModelLocal)
+                        .map(OllamaModelCard::toLLModel)
                 }
             },
             getModelOrNull = { clientProvider, id ->
                 clientProvider.useClient { client ->
                     client
                         .getModelOrNull(id.id)
-                        ?.toLLModelLocal()
+                        ?.toLLModel()
                 }
             },
         )
     }
-)
-
-@Deprecated("Use toLLModel() from koog after will be fixed")
-private fun OllamaModelCard.toLLModelLocal(): LLModel = LLModel(
-    provider = OllamaLLMProvider,
-    id = name,
-    capabilities = capabilities,
-    contextLength = contextLength ?: 4096,
 )

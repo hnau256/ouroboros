@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import org.hnau.commons.gen.loggable.annotations.Loggable
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.Loadable
 import org.hnau.commons.kotlin.LoadableStateFlow
@@ -21,6 +22,7 @@ import org.hnau.ouroboros.processor.UserProcessor
 import org.hnau.ouroboros.ui.common.LLMConnectionConfigState
 import org.hnau.remotestate.common.toRemoteState
 
+@Loggable
 class LLMConnectionConfigPresenter(
     scope: CoroutineScope,
     dependencies: Dependencies,
@@ -74,8 +76,12 @@ class LLMConnectionConfigPresenter(
                 .getModels()
                 .fold(
                     onFailure = { error ->
+                        logger.w(
+                            message = { "Unable receive models from LLM provider" },
+                            throwable = error,
+                        )
                         LLMConnectionConfigState.Connection.Models.Error(
-                            message = error.message,
+                            message = error.stackTraceToString(),
                             retry = { retry() },
                         )
                     },

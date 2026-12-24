@@ -144,7 +144,7 @@ class UIServerTest {
                 val port = startServer(Job(job))
 
                 client.withRoot(CoroutineScope(coroutineContext + Job(job)), port, installationId) { second ->
-                    second.state.value.getOrNull()!!.logout()
+                    second.state.value.getOrNull()!!.settings.logout()
                     second.state.first { it.isLeft() }
                 }
 

@@ -8,6 +8,8 @@ import org.hnau.ouroboros.dto.memory.MemoryRecordAge
 import org.hnau.ouroboros.processor.UserProcessor
 import org.hnau.ouroboros.processor.circle.MainCircle
 import org.hnau.ouroboros.ui.common.LoggedState
+import org.hnau.ouroboros.ui.common.MemoryState
+import org.hnau.ouroboros.ui.common.MessagesState
 import org.hnau.remotestate.common.toRemoteMap
 import org.hnau.remotestate.common.toRemoteState
 
@@ -26,7 +28,6 @@ class LoggedPresenter(
     }
 
     val state: LoggedState = LoggedState(
-        logout = { logout() },
         mainCircleState = dependencies
             .userProcessor
             .mainCircle
@@ -39,41 +40,46 @@ class LoggedPresenter(
         settings = SettingsPresenter(
             scope = scope,
             dependencies = dependencies.settings(),
+            logout = logout,
         ).state,
-        memory = dependencies
-            .userProcessor
-            .mainCircle
-            .memory
-            .records
-            .mapState(scope) { records ->
-                MemoryRecordAge
-                    .entries
-                    .flatMap { age ->
-                        records[age].map { record -> record to age }
-                    }
-                    .toMap()
-            }
-            .toRemoteMap(),
-        unreadMessages = dependencies
-            .userProcessor
-            .mailbox
-            .messages
-            .mapState(scope) { messages ->
-                messages.associate { (val timestamp, val message = value) ->
-                    timestamp to message.markDown
-                }
-            }
-            .toRemoteMap(),
-        sendMessage = { message ->
-            dependencies
+        memory = MemoryState(
+            records = dependencies
                 .userProcessor
                 .mainCircle
                 .memory
-                .addNewRecord(
-                    MemoryRecord(
-                        content = "Message from user: $message"
+                .records
+                .mapState(scope) { records ->
+                    MemoryRecordAge
+                        .entries
+                        .flatMap { age ->
+                            records[age].map { record -> record to age }
+                        }
+                        .toMap()
+                }
+                .toRemoteMap(),
+        ),
+        messages = MessagesState(
+            unreadMessages = dependencies
+                .userProcessor
+                .mailbox
+                .messages
+                .mapState(scope) { messages ->
+                    messages.associate { (val timestamp, val message = value) ->
+                        timestamp to message.markDown
+                    }
+                }
+                .toRemoteMap(),
+            sendMessage = { message ->
+                dependencies
+                    .userProcessor
+                    .mainCircle
+                    .memory
+                    .addNewRecord(
+                        MemoryRecord(
+                            content = "Message from user: $message"
+                        )
                     )
-                )
-        },
+            },
+        ),
     )
 }

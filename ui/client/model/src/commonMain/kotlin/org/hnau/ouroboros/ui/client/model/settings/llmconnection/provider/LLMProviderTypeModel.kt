@@ -15,10 +15,10 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowA
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.dto.llm.LLMProviderConfig
 import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
+import org.hnau.ouroboros.ui.client.model.invokeCatching
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.type.DeepSeekConfigModel
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.type.OllamaConfigModel
 import org.hnau.ouroboros.ui.common.SettingsState
-import org.hnau.remotestate.client.invokeCatching
 
 class LLMProviderTypeModel(
     scope: CoroutineScope,
@@ -94,11 +94,11 @@ class LLMProviderTypeModel(
                                 .settingsState
                                 .llmConnectionConfig
                                 .setProvider
-                                .invokeCatching(config)
-                                .fold(
-                                    ifLeft = dependencies.networkErrorShower::show,
-                                    ifRight = { close() },
+                                .invokeCatching(
+                                    argument = config,
+                                    networkErrorShower = dependencies.networkErrorShower,
                                 )
+                                .onSome { close() }
                         }
                     }
                 )

@@ -11,9 +11,9 @@ import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
 import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
+import org.hnau.ouroboros.ui.client.model.invokeCatching
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.LLMConnectionModel
 import org.hnau.ouroboros.ui.common.LoggedState
-import org.hnau.remotestate.client.invokeCatching
 
 class SettingsMainModel(
     scope: CoroutineScope,
@@ -70,9 +70,9 @@ class SettingsMainModel(
         actionOrInProgressIfExecuting(scope) {
             dependencies
                 .loggedState
+                .settings
                 .logout
-                .invokeCatching()
-                .onLeft(dependencies.networkErrorShower::show)
+                .invokeCatching(dependencies.networkErrorShower)
         }
 
     val goBackHandler: GoBackHandler

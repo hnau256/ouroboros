@@ -22,6 +22,7 @@ class MessagesInfoModel(
 
     val unreadMessagesCount: StateFlow<Int> = dependencies
         .loggedState
+        .messages
         .unreadMessages
         .state
         .mapState(scope) { it.size }

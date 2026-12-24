@@ -11,11 +11,11 @@ import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.coroutines.instant
 import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
+import org.hnau.ouroboros.ui.client.model.invokeCatching
 import org.hnau.ouroboros.ui.client.model.settings.SettingsOpener
 import org.hnau.ouroboros.ui.client.model.settings.SettingsTab
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.fold
-import org.hnau.remotestate.client.invokeCatching
 
 class MainCircleStateModel(
     scope: CoroutineScope,
@@ -68,9 +68,7 @@ class MainCircleStateModel(
                     State.IterationError(
                         error = error,
                         tryAgain = actionOrInProgressIfExecuting(scope) {
-                            tryAgain
-                                .invokeCatching()
-                                .onLeft(dependencies.networkErrorShower::show)
+                            tryAgain.invokeCatching(dependencies.networkErrorShower)
                         }
                     )
                 },

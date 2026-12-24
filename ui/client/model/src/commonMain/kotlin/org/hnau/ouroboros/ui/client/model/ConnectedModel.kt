@@ -22,7 +22,6 @@ import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.LogoutedState
 import org.hnau.ouroboros.ui.common.RootState
 import org.hnau.ouroboros.ui.common.fold
-import org.hnau.remotestate.client.invokeCatching
 import org.hnau.remotestate.common.RemoteState
 
 class ConnectedModel(
@@ -36,6 +35,8 @@ class ConnectedModel(
     interface Dependencies {
 
         val installationId: InstallationId
+
+        val networkErrorShower: NetworkErrorShower
 
         fun identified(
             state: RemoteState<Either<LogoutedState, LoggedState>>,
@@ -54,7 +55,10 @@ class ConnectedModel(
             .mapNotNull { phase ->
                 phase.fold(
                     ifUnidentified = { identify ->
-                        identify.invokeCatching(dependencies.installationId)
+                        identify.invokeCatching(
+                            argument = dependencies.installationId,
+                            networkErrorShower = dependencies.networkErrorShower,
+                        )
                         null
                     },
                     ifIdentified = ::it,

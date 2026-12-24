@@ -13,8 +13,8 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
+import org.hnau.ouroboros.ui.client.model.invokeCatching
 import org.hnau.ouroboros.ui.common.LoggedState
-import org.hnau.remotestate.client.invokeCatching
 
 class MessageModel(
     scope: CoroutineScope,
@@ -54,12 +54,13 @@ class MessageModel(
                         actionOrInProgressIfExecuting(scope) {
                             dependencies
                                 .loggedState
+                                .messages
                                 .sendMessage
-                                .invokeCatching(input)
-                                .fold(
-                                    ifLeft = dependencies.networkErrorShower::show,
-                                    ifRight = { skeleton.input.value = "" }
+                                .invokeCatching(
+                                    argument = input,
+                                    networkErrorShower = dependencies.networkErrorShower,
                                 )
+                                .onSome { skeleton.input.value = "" }
                         }
                     }
                 )

@@ -10,6 +10,7 @@ import org.hnau.remotestate.common.toRemoteState
 class SettingsPresenter(
     scope: CoroutineScope,
     dependencies: Dependencies,
+    logout: suspend () -> Unit,
 ) {
 
     @Pipe
@@ -23,6 +24,7 @@ class SettingsPresenter(
             scope = scope,
             dependencies = dependencies.llmConnectionConfig(),
         ).state,
+        logout = { logout() },
     )
 
     private fun <T> Setting<T>.toMutableRemoteState(): MutableRemoteState<T> = MutableRemoteState(

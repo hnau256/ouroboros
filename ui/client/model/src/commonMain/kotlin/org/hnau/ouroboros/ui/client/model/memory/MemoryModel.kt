@@ -28,6 +28,7 @@ class MemoryModel(
     val records: StateFlow<List<Record>> = dependencies
         .loggedState
         .memory
+        .records
         .state
         .mapState(scope) { memory ->
             memory

@@ -23,6 +23,7 @@ class MemoryInfoModel(
     val recordsCount: StateFlow<Int> = dependencies
         .loggedState
         .memory
+        .records
         .state
         .mapState(scope) { memory ->
             memory.size

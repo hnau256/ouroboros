@@ -23,6 +23,7 @@ class MessagesModel(
 
     val unreadMessages: StateFlow<List<Timestamped<MarkDown>>> = dependencies
         .loggedState
+        .messages
         .unreadMessages
         .state
         .mapState(scope) { messages ->

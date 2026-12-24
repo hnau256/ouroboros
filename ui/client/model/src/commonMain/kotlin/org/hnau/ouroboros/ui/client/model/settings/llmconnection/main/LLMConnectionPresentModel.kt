@@ -18,9 +18,9 @@ import org.hnau.commons.kotlin.map
 import org.hnau.ouroboros.dto.llm.LLMProviderConfig
 import org.hnau.ouroboros.dto.llm.ModelId
 import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
+import org.hnau.ouroboros.ui.client.model.invokeCatching
 import org.hnau.ouroboros.ui.common.LLMConnectionConfigState
 import org.hnau.ouroboros.ui.common.fold
-import org.hnau.remotestate.client.invokeCatching
 
 class LLMConnectionPresentModel(
     scope: CoroutineScope,
@@ -73,9 +73,7 @@ class LLMConnectionPresentModel(
                         Models.Error(
                             error = error,
                             retry = actionOrInProgressIfExecuting(scope) {
-                                retry
-                                    .invokeCatching()
-                                    .onLeft(dependencies.networkErrorShower::show)
+                                retry.invokeCatching(dependencies.networkErrorShower)
                             }
                         )
                     },
@@ -96,8 +94,10 @@ class LLMConnectionPresentModel(
                                                 dependencies
                                                     .connection
                                                     .setModel
-                                                    .invokeCatching(model)
-                                                    .onLeft(dependencies.networkErrorShower::show)
+                                                    .invokeCatching(
+                                                        argument = model,
+                                                        networkErrorShower = dependencies.networkErrorShower,
+                                                    )
                                             }
                                         }
                                 )

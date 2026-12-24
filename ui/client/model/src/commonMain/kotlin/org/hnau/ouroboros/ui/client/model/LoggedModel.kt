@@ -187,7 +187,6 @@ class LoggedModel(
     )
 
     val newMessages: NewMessagesDelegate = NewMessagesDelegate(
-        scope = scope,
         dependencies = dependencies.newMessagesDelegate(
             messagesState = dependencies.loggedState.messages,
         ),

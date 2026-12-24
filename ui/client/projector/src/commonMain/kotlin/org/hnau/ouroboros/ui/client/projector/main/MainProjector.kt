@@ -90,13 +90,13 @@ class MainProjector(
                 messagesInfo.content(
                     scope = this,
                 )
+                message.content(
+                    scope = this,
+                )
                 separator(
                     key = "messages_info_memory_info_separator"
                 )
                 memoryInfo.content(
-                    scope = this,
-                )
-                message.content(
                     scope = this,
                 )
             }

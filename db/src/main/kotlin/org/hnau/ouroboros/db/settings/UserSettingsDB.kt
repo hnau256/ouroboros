@@ -13,8 +13,7 @@ internal fun Connection.readUserSettingsRow(
     return prepareStatement(
         """
         SELECT ${UserSettingsColumn.LLMConnectionConfig.columnName},
-               ${UserSettingsColumn.Memory.columnName},
-               ${UserSettingsColumn.LastReadMessageTimestamp.columnName}
+               ${UserSettingsColumn.Memory.columnName}
         FROM ${UsersDBConstants.UsersTable}
         WHERE ${UsersDBConstants.UserIdColumn} = ?
         """.trimIndent()

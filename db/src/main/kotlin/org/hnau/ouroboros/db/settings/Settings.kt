@@ -14,19 +14,16 @@ import org.hnau.commons.kotlin.mapper.nullable
 import org.hnau.commons.kotlin.mapper.plus
 import org.hnau.commons.kotlin.mapper.takeIf
 import org.hnau.commons.kotlin.mapper.toMapper
-import org.hnau.ouroboros.db.DatabaseMappers
 import org.hnau.ouroboros.db.readUsersWithSettings
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.memory.MemoryRecord
 import org.hnau.ouroboros.dto.memory.MemoryRecordAgeValues
 import org.hnau.ouroboros.dto.user.UserId
-import kotlin.time.Instant
 
 class Settings private constructor(
     val llmConnectionConfig: Setting<LLMConnectionConfig?>,
     val memory: Setting<MemoryRecordAgeValues<List<MemoryRecord>>>,
-    val lastReadMessageTimestamp: Setting<Instant?>,
 ) {
 
     companion object {
@@ -113,21 +110,6 @@ class Settings private constructor(
                         )
                     ),
                     createDefaultValue = { MemoryRecordAgeValues.create { emptyList() } },
-                    writeToDB = writeToDB,
-                ),
-                lastReadMessageTimestamp = createSetting(
-                    column = UserSettingsColumn.LastReadMessageTimestamp,
-                    valuesFromDB = valuesFromDB,
-                    mapper = Mapper.takeIf(
-                        predicate = String::isNotEmpty,
-                        restore = { "" },
-                    ) + Mapper.nullable(
-                        Mapper<String, Long>(
-                            direct = String::toLong,
-                            reverse = { long -> long.toString() },
-                        ) + DatabaseMappers.instant,
-                    ),
-                    createDefaultValue = { null },
                     writeToDB = writeToDB,
                 ),
             )

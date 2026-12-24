@@ -1,8 +1,7 @@
 CREATE TABLE users (
-    user_id                     TEXT NOT NULL PRIMARY KEY,
-    llm_connection_config       TEXT,
-    memory                      TEXT,
-    last_read_message_timestamp TEXT
+    user_id                 TEXT NOT NULL PRIMARY KEY,
+    llm_connection_config   TEXT,
+    memory                  TEXT
 );
 
 CREATE TABLE password_credentials (
@@ -33,6 +32,7 @@ CREATE TABLE messages_to_user (
     user_id   TEXT NOT NULL,
     timestamp INTEGER NOT NULL,
     message   TEXT NOT NULL,
+    is_read   INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, timestamp),
     CONSTRAINT messages_to_user_user_id_fk
         FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE

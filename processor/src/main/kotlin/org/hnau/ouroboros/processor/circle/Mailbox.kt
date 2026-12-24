@@ -8,15 +8,15 @@ import org.hnau.commons.kotlin.Timestamped
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.ouroboros.db.ToolId
 import org.hnau.ouroboros.db.message.insertMessageToUser
+import org.hnau.ouroboros.db.message.markAllMessagesToUserAsRead
 import org.hnau.ouroboros.db.message.readMessagesToUser
-import org.hnau.ouroboros.db.settings.Settings
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.message.MessageToUser
+import org.hnau.ouroboros.dto.message.MessageToUserRecord
 import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.circle.tool.SendMessageToUserTool
 import org.hnau.ouroboros.processor.circle.tool.ToolInfo
 import kotlin.time.Clock
-import kotlin.time.Instant
 
 class Mailbox internal constructor(
     private val dependencies: Dependencies,
@@ -25,8 +25,6 @@ class Mailbox internal constructor(
     @Pipe
     interface Dependencies {
 
-        val settings: Settings
-
         val factory: Factory
 
         fun sendMessageTool(
@@ -34,21 +32,18 @@ class Mailbox internal constructor(
         ): SendMessageToUserTool.Dependencies
     }
 
-    val messages: StateFlow<List<Timestamped<MessageToUser>>> field =
+    val messages: StateFlow<List<Timestamped<MessageToUserRecord>>> field =
         dependencies.factory.initialMessages.toMutableStateFlowAsInitial()
 
-    val lastReadMessageTimestamp: StateFlow<Instant?>
-        get() = dependencies.settings.lastReadMessageTimestamp.value
-
     suspend fun markAllAsRead() {
-        val lastMessageTimestamp = messages
-            .value
-            .maxOfOrNull { message -> message.timestamp }
-            ?: return
-        dependencies
-            .settings
-            .lastReadMessageTimestamp
-            .update { lastMessageTimestamp to Unit }
+        dependencies.factory.markAllAsReadInDB()
+        messages.update { currentMessages ->
+            currentMessages.map { message ->
+                message.copy(
+                    value = message.value.copy(isRead = true),
+                )
+            }
+        }
     }
 
     val tools: List<KeyValue<ToolId, ToolInfo<*, *>>> = listOf(
@@ -67,15 +62,19 @@ class Mailbox internal constructor(
     ) {
         val timestampedMessage = Timestamped(
             timestamp = Clock.System.now(),
-            value = message,
+            value = MessageToUserRecord(
+                message = message,
+                isRead = false,
+            ),
         )
         dependencies.factory.addToDB(timestampedMessage)
         messages.update { currentMessages -> currentMessages + timestampedMessage }
     }
 
     data class Factory(
-        val initialMessages: List<Timestamped<MessageToUser>>,
-        val addToDB: suspend (Timestamped<MessageToUser>) -> Unit,
+        val initialMessages: List<Timestamped<MessageToUserRecord>>,
+        val addToDB: suspend (Timestamped<MessageToUserRecord>) -> Unit,
+        val markAllAsReadInDB: suspend () -> Unit,
     ) {
 
         @Pipe
@@ -90,7 +89,7 @@ class Mailbox internal constructor(
 
             fun create(
                 dependencies: Dependencies,
-                initialMessages: List<Timestamped<MessageToUser>>,
+                initialMessages: List<Timestamped<MessageToUserRecord>>,
             ): Factory = Factory(
                 initialMessages = initialMessages,
                 addToDB = { message ->
@@ -98,6 +97,13 @@ class Mailbox internal constructor(
                         connection.insertMessageToUser(
                             userId = dependencies.userId,
                             message = message,
+                        )
+                    }
+                },
+                markAllAsReadInDB = {
+                    dependencies.dbAccessor.withConnection { connection ->
+                        connection.markAllMessagesToUserAsRead(
+                            userId = dependencies.userId,
                         )
                     }
                 },

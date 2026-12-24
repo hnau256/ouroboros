@@ -64,9 +64,11 @@ class LoggedPresenter(
                 .mailbox
                 .messages
                 .mapState(scope) { messages ->
-                    messages.associate { (val timestamp, val message = value) ->
-                        timestamp to message.markDown
-                    }
+                    messages
+                        .filter { message -> !message.value.isRead }
+                        .associate { (val timestamp = timestamp, val record = value) ->
+                            timestamp to record.message.markDown
+                        }
                 }
                 .toRemoteMap(),
             sendMessage = { message ->
@@ -79,6 +81,12 @@ class LoggedPresenter(
                             content = "Message from user: $message"
                         )
                     )
+            },
+            markAllAsRead = {
+                dependencies
+                    .userProcessor
+                    .mailbox
+                    .markAllAsRead()
             },
         ),
     )

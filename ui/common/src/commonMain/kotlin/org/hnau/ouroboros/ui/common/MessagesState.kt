@@ -10,4 +10,5 @@ import kotlin.time.Instant
 data class MessagesState(
     val unreadMessages: RemoteMap<Instant, MarkDown>,
     val sendMessage: RemoteFunction<String, Unit>,
+    val markAllAsRead: RemoteFunction<Unit, Unit>,
 )

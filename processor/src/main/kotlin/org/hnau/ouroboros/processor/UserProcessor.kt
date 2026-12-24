@@ -19,7 +19,6 @@ class UserProcessor internal constructor(
         val mailboxFactory: Mailbox.Factory
 
         fun mailbox(
-            settings: Settings,
             factory: Mailbox.Factory,
         ): Mailbox.Dependencies
 
@@ -33,7 +32,6 @@ class UserProcessor internal constructor(
 
     val mailbox = Mailbox(
         dependencies = dependencies.mailbox(
-            settings = dependencies.settings,
             factory = dependencies.mailboxFactory,
         ),
     )

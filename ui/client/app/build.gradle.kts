@@ -11,6 +11,7 @@ kotlin {
                 implementation(project(":ui:common"))
                 implementation(hnau.commons.app.model)
                 implementation(hnau.commons.app.projector)
+                implementation(hnau.kotlinx.io)
                 implementation(hnau.ktor.client.core)
             }
         }

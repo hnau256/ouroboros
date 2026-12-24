@@ -7,7 +7,6 @@ import org.hnau.commons.kotlin.mapper.toMapper
 import org.hnau.ouroboros.db.DatabaseMappers
 import org.hnau.ouroboros.db.utils.buildList
 import org.hnau.ouroboros.dto.message.MessageToUser
-import org.hnau.ouroboros.dto.message.MessageToUserRecord
 import org.hnau.ouroboros.dto.user.UserId
 import java.sql.Connection
 import java.sql.PreparedStatement
@@ -24,15 +23,15 @@ internal object MessagesToUserDBConstants {
 internal val messageToUserJsonMapper: Mapper<String, MessageToUser> =
     Json.toMapper(MessageToUser.serializer())
 
-fun Connection.readMessagesToUser(
+fun Connection.readUnreadMessagesToUser(
     userId: UserId,
-): List<Timestamped<MessageToUserRecord>> = prepareStatement(
+): List<Timestamped<MessageToUser>> = prepareStatement(
     """
     SELECT ${MessagesToUserDBConstants.TimestampColumn},
-           ${MessagesToUserDBConstants.MessageColumn},
-           ${MessagesToUserDBConstants.IsReadColumn}
+           ${MessagesToUserDBConstants.MessageColumn}
     FROM ${MessagesToUserDBConstants.MessagesTable}
     WHERE ${MessagesToUserDBConstants.UserIdColumn} = ?
+      AND ${MessagesToUserDBConstants.IsReadColumn} = 0
     ORDER BY ${MessagesToUserDBConstants.TimestampColumn}
     """.trimIndent()
 )
@@ -47,11 +46,8 @@ fun Connection.readMessagesToUser(
                     Timestamped(
                         timestamp = getLong(MessagesToUserDBConstants.TimestampColumn)
                             .let(DatabaseMappers.instant.direct),
-                        value = MessageToUserRecord(
-                            message = getString(MessagesToUserDBConstants.MessageColumn)
-                                .let(messageToUserJsonMapper.direct),
-                            isRead = getBoolean(MessagesToUserDBConstants.IsReadColumn),
-                        ),
+                        value = getString(MessagesToUserDBConstants.MessageColumn)
+                            .let(messageToUserJsonMapper.direct),
                     )
                 }
             }
@@ -59,24 +55,22 @@ fun Connection.readMessagesToUser(
 
 fun Connection.insertMessageToUser(
     userId: UserId,
-    message: Timestamped<MessageToUserRecord>,
+    message: Timestamped<MessageToUser>,
 ) {
     prepareStatement(
         """
         INSERT INTO ${MessagesToUserDBConstants.MessagesTable} (
             ${MessagesToUserDBConstants.UserIdColumn},
             ${MessagesToUserDBConstants.TimestampColumn},
-            ${MessagesToUserDBConstants.MessageColumn},
-            ${MessagesToUserDBConstants.IsReadColumn}
+            ${MessagesToUserDBConstants.MessageColumn}
         )
-        VALUES (?, ?, ?, ?)
+        VALUES (?, ?, ?)
         """.trimIndent()
     )
         .apply {
             setString(1, userId.let(UserId.stringMapper.reverse))
             setLong(2, message.timestamp.let(DatabaseMappers.instant.reverse))
-            setString(3, message.value.message.let(messageToUserJsonMapper.reverse))
-            setBoolean(4, message.value.isRead)
+            setString(3, message.value.let(messageToUserJsonMapper.reverse))
         }
         .use(PreparedStatement::executeUpdate)
 }

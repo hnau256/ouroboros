@@ -7,6 +7,7 @@ import org.hnau.ouroboros.dto.memory.MemoryRecord
 import org.hnau.ouroboros.processor.UserProcessor
 import org.hnau.ouroboros.processor.circle.MainCircle
 import org.hnau.ouroboros.ui.common.LoggedState
+import org.hnau.remotestate.common.toRemoteMap
 import org.hnau.remotestate.common.toRemoteState
 
 class LoggedPresenter(
@@ -38,6 +39,16 @@ class LoggedPresenter(
             scope = scope,
             dependencies = dependencies.settings(),
         ).state,
+        unreadMessages = dependencies
+            .userProcessor
+            .mailbox
+            .messages
+            .mapState(scope) { messages ->
+                messages.associate { (val timestamp, val message = value) ->
+                    timestamp to message.markDown
+                }
+            }
+            .toRemoteMap(),
         sendMessage = { message ->
             dependencies
                 .userProcessor

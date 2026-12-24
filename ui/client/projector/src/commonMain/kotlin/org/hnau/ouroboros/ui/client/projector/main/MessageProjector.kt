@@ -1,4 +1,4 @@
-package org.hnau.ouroboros.ui.client.projector
+package org.hnau.ouroboros.ui.client.projector.main
 
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.app.projector.fractal.SButton
 import org.hnau.commons.app.projector.fractal.SIcon
 import org.hnau.commons.app.projector.fractal.SItem
@@ -31,7 +30,8 @@ import org.hnau.commons.app.projector.utils.collectAsMutableAccessor
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
-import org.hnau.ouroboros.ui.client.model.MessageModel
+import org.hnau.ouroboros.ui.client.model.main.MessageModel
+import org.hnau.ouroboros.ui.client.projector.Localization
 
 class MessageProjector(
     private val dependencies: Dependencies,

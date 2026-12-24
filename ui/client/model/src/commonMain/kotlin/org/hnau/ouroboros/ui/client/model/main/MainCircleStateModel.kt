@@ -1,19 +1,17 @@
-package org.hnau.ouroboros.ui.client.model
+package org.hnau.ouroboros.ui.client.model.main
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
+import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.fold
 import org.hnau.remotestate.client.invokeCatching
-import org.hnau.remotestate.common.RemoteFunction
 
 class MainCircleStateModel(
     scope: CoroutineScope,

@@ -1,4 +1,4 @@
-package org.hnau.ouroboros.ui.client.projector
+package org.hnau.ouroboros.ui.client.projector.main
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Error
@@ -19,7 +19,6 @@ import org.hnau.commons.app.projector.fractal.SItem
 import org.hnau.commons.app.projector.fractal.SPanel
 import org.hnau.commons.app.projector.fractal.SText
 import org.hnau.commons.app.projector.fractal.context.FContext
-import org.hnau.commons.app.projector.fractal.padding.ConsumeContentPadding
 import org.hnau.commons.app.projector.fractal.padding.LocalContentPaddingBox
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTableScope
 import org.hnau.commons.app.projector.fractal.table.lazy.Subtable
@@ -35,9 +34,11 @@ import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.foldNullable
-import org.hnau.ouroboros.ui.client.model.MainCircleStateModel
 import org.hnau.ouroboros.ui.client.model.fold
-import org.hnau.ouroboros.ui.client.model.ordinal
+import org.hnau.ouroboros.ui.client.model.main.MainCircleStateModel
+import org.hnau.ouroboros.ui.client.model.main.fold
+import org.hnau.ouroboros.ui.client.model.main.ordinal
+import org.hnau.ouroboros.ui.client.projector.Localization
 
 class MainCircleStateProjector(
     private val scope: CoroutineScope,

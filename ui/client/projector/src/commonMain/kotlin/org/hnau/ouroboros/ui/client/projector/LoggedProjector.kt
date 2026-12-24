@@ -12,6 +12,7 @@ import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.ouroboros.ui.client.model.LoggedModel
 import org.hnau.ouroboros.ui.client.model.LoggedModelElement
 import org.hnau.ouroboros.ui.client.model.fold
+import org.hnau.ouroboros.ui.client.projector.main.MainProjector
 import org.hnau.ouroboros.ui.client.projector.settings.SettingsProjector
 
 class LoggedProjector(
@@ -25,12 +26,15 @@ class LoggedProjector(
 
         fun main(): MainProjector.Dependencies
 
+        fun messages(): MessagesProjector.Dependencies
+
         fun settings(): SettingsProjector.Dependencies
     }
 
     @SealUp(
         variants = [
             Variant(type = MainProjector::class),
+            Variant(type = MessagesProjector::class),
             Variant(type = SettingsProjector::class),
         ],
     )
@@ -65,6 +69,13 @@ class LoggedProjector(
                             dependencies = dependencies.settings(),
                         )
                     },
+                    ifMessagesModel = { messagesModel ->
+                        Element.messagesProjector(
+                            scope = scope,
+                            model = messagesModel,
+                            dependencies = dependencies.messages(),
+                        )
+                    }
                 )
             }
         )

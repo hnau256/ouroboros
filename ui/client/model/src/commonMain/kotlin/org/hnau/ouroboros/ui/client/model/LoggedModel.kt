@@ -15,6 +15,9 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
+import org.hnau.ouroboros.ui.client.model.main.MainModel
+import org.hnau.ouroboros.ui.client.model.messages.MessagesModel
+import org.hnau.ouroboros.ui.client.model.messages.MessagesOpener
 import org.hnau.ouroboros.ui.client.model.settings.SettingsModel
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.SettingsState
@@ -32,7 +35,10 @@ class LoggedModel(
 
         fun main(
             settingsOpener: SettingsModel.Opener,
+            messagesOpener: MessagesOpener,
         ): MainModel.Dependencies
+
+        fun messages(): MessagesModel.Dependencies
 
         fun settings(
             settingsState: SettingsState,
@@ -42,6 +48,7 @@ class LoggedModel(
     @SealUp(
         variants = [
             Variant(type = MainModel::class),
+            Variant(type = MessagesModel::class),
             Variant(type = SettingsModel::class),
         ],
     )
@@ -55,6 +62,7 @@ class LoggedModel(
     @SealUp(
         variants = [
             Variant(type = MainModel.Skeleton::class),
+            Variant(type = Unit::class, identifier = "messages"),
             Variant(type = SettingsModel.Skeleton::class),
         ],
         serializable = true,
@@ -103,6 +111,11 @@ class LoggedModel(
                 skeleton = mainSkeleton,
                 dependencies = dependencies.main(
                     settingsOpener = settingsOpener,
+                    messagesOpener = MessagesOpener(
+                        openMessages = {
+                            TODO()
+                        }
+                    )
                 ),
             )
         },
@@ -115,6 +128,12 @@ class LoggedModel(
                 ),
             )
         },
+        ifMessages = {
+            Element.messagesModel(
+                scope = modelScope,
+                dependencies = dependencies.messages(),
+            )
+        }
     )
 
     val stack: StateFlow<NonEmptyStack<LoggedModelElement>> =

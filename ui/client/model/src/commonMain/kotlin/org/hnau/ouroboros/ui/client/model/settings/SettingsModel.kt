@@ -84,6 +84,7 @@ class SettingsModel(
         companion object
     }
 
+    //TODO extract to SettingsOpener
     data class Opener(
         val openSettings: () -> Unit,
     )

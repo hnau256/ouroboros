@@ -1,4 +1,4 @@
-package org.hnau.ouroboros.ui.client.projector
+package org.hnau.ouroboros.ui.client.projector.main
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
@@ -9,13 +9,15 @@ import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.app.projector.fractal.SScreen
 import org.hnau.commons.app.projector.fractal.SText
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
+import org.hnau.commons.app.projector.fractal.table.lazy.separator
 import org.hnau.commons.app.projector.utils.Drawable
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.instant
-import org.hnau.ouroboros.ui.client.model.MainModel
+import org.hnau.ouroboros.ui.client.model.main.MainModel
+import org.hnau.ouroboros.ui.client.projector.Localization
 
 class MainProjector(
     private val scope: CoroutineScope,
@@ -30,6 +32,8 @@ class MainProjector(
 
         fun mainCircleState(): MainCircleStateProjector.Dependencies
 
+        fun messagesInfo(): MessagesInfoProjector.Dependencies
+
         fun message(): MessageProjector.Dependencies
     }
 
@@ -37,6 +41,11 @@ class MainProjector(
         scope = scope,
         dependencies = dependencies.mainCircleState(),
         model = model.mainCircleState,
+    )
+
+    private val messagesInfo = MessagesInfoProjector(
+        model = model.messagesInfo,
+        dependencies = dependencies.messagesInfo(),
     )
 
     private val message = MessageProjector(
@@ -66,6 +75,12 @@ class MainProjector(
                 orientation = Orientation.Vertical,
             ) {
                 mainCircleState.content(
+                    scope = this,
+                )
+                separator(
+                    key = "main_crircle_state_messages_separator"
+                )
+                messagesInfo.content(
                     scope = this,
                 )
                 message.content(

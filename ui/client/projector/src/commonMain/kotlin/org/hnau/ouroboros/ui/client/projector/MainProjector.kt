@@ -7,7 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import org.hnau.commons.app.projector.fractal.SScreen
 import org.hnau.commons.app.projector.fractal.SText
+import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
 import org.hnau.commons.app.projector.utils.Drawable
+import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
@@ -23,7 +25,14 @@ class MainProjector(
     interface Dependencies {
 
         val localization: Localization
+
+        fun message(): MessageProjector.Dependencies
     }
+
+    private val message = MessageProjector(
+        dependencies = dependencies.message(),
+        model = model.message,
+    )
 
     @Composable
     fun Content(
@@ -43,7 +52,13 @@ class MainProjector(
                 )
             }
         ) {
-
+            SLazyTable(
+                orientation = Orientation.Vertical,
+            ) {
+                message.content(
+                    scope = this,
+                )
+            }
         }
     }
 }

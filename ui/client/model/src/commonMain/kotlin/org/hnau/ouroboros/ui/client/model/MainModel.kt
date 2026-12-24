@@ -17,10 +17,20 @@ class MainModel(
     interface Dependencies {
 
         val settingsOpener: SettingsModel.Opener
+
+        fun message(): MessageModel.Dependencies
     }
 
     @Serializable
-    /*data*/ class Skeleton
+    data class Skeleton(
+        val message: MessageModel.Skeleton = MessageModel.Skeleton(),
+    )
+
+    val message = MessageModel(
+        scope = scope,
+        dependencies = dependencies.message(),
+        skeleton = skeleton.message,
+    )
 
     fun openSettings() {
         dependencies

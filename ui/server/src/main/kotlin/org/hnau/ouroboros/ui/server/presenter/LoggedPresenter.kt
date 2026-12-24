@@ -3,6 +3,7 @@ package org.hnau.ouroboros.ui.server.presenter
 import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
+import org.hnau.ouroboros.dto.memory.MemoryRecord
 import org.hnau.ouroboros.processor.UserProcessor
 import org.hnau.ouroboros.processor.circle.MainCircle
 import org.hnau.ouroboros.ui.common.LoggedState
@@ -37,5 +38,16 @@ class LoggedPresenter(
             scope = scope,
             dependencies = dependencies.settings(),
         ).state,
+        sendMessage = { message ->
+            dependencies
+                .userProcessor
+                .mainCircle
+                .memory
+                .addNewRecord(
+                    MemoryRecord(
+                        content = "Message from user: $message"
+                    )
+                )
+        },
     )
 }

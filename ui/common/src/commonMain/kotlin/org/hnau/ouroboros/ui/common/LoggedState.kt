@@ -9,4 +9,5 @@ data class LoggedState(
     val logout: RemoteFunction<Unit, Unit>,
     val mainCircleState: RemoteState<MainCircleState>,
     val settings: SettingsState,
+    val sendMessage: RemoteFunction<String, Unit>,
 )

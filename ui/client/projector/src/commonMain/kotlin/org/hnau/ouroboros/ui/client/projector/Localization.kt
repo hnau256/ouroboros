@@ -40,6 +40,7 @@ data class Localization(
     val modelsLoadError: String = "Не удалось загрузить модели",
     val modelsEmpty: String = "Модели не найдены",
     val retry: String = "Повторить",
+    val messageForAgent: String = "Сообщение агенту",
 ) {
 
     companion object {

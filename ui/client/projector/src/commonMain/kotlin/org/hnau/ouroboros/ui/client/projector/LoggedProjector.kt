@@ -4,8 +4,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import org.hnau.commons.app.projector.stack.Content
 import org.hnau.commons.app.projector.stack.StackProjectorTail
+import org.hnau.commons.app.projector.uikit.bubble.Bubble
+import org.hnau.commons.app.projector.uikit.bubble.BubblesShower
+import org.hnau.commons.app.projector.uikit.bubble.showBubbles
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
@@ -24,6 +28,8 @@ class LoggedProjector(
     @Pipe
     interface Dependencies {
 
+        val bubblesShower: BubblesShower
+
         fun main(): MainProjector.Dependencies
 
         fun messages(): MessagesProjector.Dependencies
@@ -31,6 +37,16 @@ class LoggedProjector(
         fun memory(): MemoryProjector.Dependencies
 
         fun settings(): SettingsProjector.Dependencies
+    }
+
+    init {
+        dependencies.bubblesShower.showBubbles(
+            scope = scope,
+            bubbles = model
+                .newMessages
+                .messages
+                .map { message -> Bubble(text = message.text) },
+        )
     }
 
     @SealUp(

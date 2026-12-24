@@ -48,6 +48,10 @@ class LoggedModel(
             messagesState: MessagesState,
         ): MessagesModel.Dependencies
 
+        fun newMessagesDelegate(
+            messagesState: MessagesState,
+        ): NewMessagesDelegate.Dependencies
+
         fun memory(
             memoryState: MemoryState,
         ): MemoryModel.Dependencies
@@ -180,5 +184,12 @@ class LoggedModel(
         scope = scope,
         extractGoBackHandler = LoggedModelElement::goBackHandler,
         updateSkeletonStack = skeleton.stack::value::set,
+    )
+
+    val newMessages: NewMessagesDelegate = NewMessagesDelegate(
+        scope = scope,
+        dependencies = dependencies.newMessagesDelegate(
+            messagesState = dependencies.loggedState.messages,
+        ),
     )
 }

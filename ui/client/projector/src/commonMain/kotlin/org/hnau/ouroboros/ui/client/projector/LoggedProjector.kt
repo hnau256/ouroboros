@@ -53,6 +53,7 @@ class LoggedProjector(
                 model.fold(
                     ifMainModel = { mainModel ->
                         Element.mainProjector(
+                            scope = scope,
                             model = mainModel,
                             dependencies = dependencies.main(),
                         )

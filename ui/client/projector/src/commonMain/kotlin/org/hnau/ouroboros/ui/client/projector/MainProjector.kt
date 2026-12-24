@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.app.projector.fractal.SScreen
 import org.hnau.commons.app.projector.fractal.SText
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
@@ -17,6 +18,7 @@ import org.hnau.commons.kotlin.coroutines.instant
 import org.hnau.ouroboros.ui.client.model.MainModel
 
 class MainProjector(
+    private val scope: CoroutineScope,
     private val model: MainModel,
     private val dependencies: Dependencies,
 ) {
@@ -26,8 +28,16 @@ class MainProjector(
 
         val localization: Localization
 
+        fun mainCircleState(): MainCircleStateProjector.Dependencies
+
         fun message(): MessageProjector.Dependencies
     }
+
+    private val mainCircleState = MainCircleStateProjector(
+        scope = scope,
+        dependencies = dependencies.mainCircleState(),
+        model = model.mainCircleState,
+    )
 
     private val message = MessageProjector(
         dependencies = dependencies.message(),
@@ -55,6 +65,9 @@ class MainProjector(
             SLazyTable(
                 orientation = Orientation.Vertical,
             ) {
+                mainCircleState.content(
+                    scope = this,
+                )
                 message.content(
                     scope = this,
                 )

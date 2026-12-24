@@ -5,13 +5,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
+import org.hnau.commons.kotlin.fold
 import org.hnau.commons.kotlin.foldNullable
+import org.hnau.commons.kotlin.it
 import org.hnau.ouroboros.db.settings.Settings
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.processor.async.AsyncProcessor
@@ -64,6 +68,7 @@ class MainCircle(
         null.toMutableStateFlowAsInitial()
 
     val memory = Memory(
+        scope = scope,
         dependencies = dependencies.memory(),
     )
 
@@ -130,11 +135,23 @@ class MainCircle(
             .first()
 
         val initialMemoryState = memory
-            .getStateWithNewRecordsOrNull()
-            ?: run {
-                onStateChanged(State.WaitingForNewMemoryRecords)
-                memory.awaitStateWithNewRecords()
-            }
+            .recordsWithNewOrLoading
+            .value
+            .fold(
+                ifReady = ::it,
+                ifLoading = {
+                    onStateChanged(State.WaitingForNewMemoryRecords)
+                    memory
+                        .recordsWithNewOrLoading
+                        .mapNotNull { recordsOrLoading ->
+                            recordsOrLoading.fold(
+                                ifLoading = { null },
+                                ifReady = ::it,
+                            )
+                        }
+                        .first()
+                }
+            )
 
         onStateChanged(State.Working)
         MainCircleIteration

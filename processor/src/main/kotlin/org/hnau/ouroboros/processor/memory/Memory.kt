@@ -1,7 +1,13 @@
 package org.hnau.ouroboros.processor.memory
 
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.Loadable
+import org.hnau.commons.kotlin.Loading
+import org.hnau.commons.kotlin.Ready
+import org.hnau.commons.kotlin.coroutines.flow.state.mapState
+import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.db.settings.Setting
 import org.hnau.ouroboros.db.settings.Settings
 import org.hnau.ouroboros.dto.memory.MemoryRecord
@@ -10,6 +16,7 @@ import org.hnau.ouroboros.dto.memory.MemoryRecordAgeValues
 import org.hnau.ouroboros.dto.memory.copy
 
 class Memory(
+    scope: CoroutineScope,
     private val dependencies: Dependencies,
 ) {
 
@@ -22,19 +29,16 @@ class Memory(
     private val setting: Setting<MemoryRecordAgeValues<List<MemoryRecord>>>
         get() = dependencies.settings.memory
 
-    fun getStateWithNewRecordsOrNull(): MemoryRecordAgeValues<List<MemoryRecord>>? =
+    val recordsWithNewOrLoading: StateFlow<Loadable<MemoryRecordAgeValues<List<MemoryRecord>>>> =
         setting
             .value
-            .value
-            .takeIf { state ->
-                state.new.isNotEmpty()
-            }
-
-    suspend fun awaitStateWithNewRecords(): MemoryRecordAgeValues<List<MemoryRecord>> =
-        setting
-            .value
-            .first { state ->
-                state.new.isNotEmpty()
+            .mapState(scope) { state ->
+                state
+                    .takeIf { it.new.isNotEmpty() }
+                    .foldNullable(
+                        ifNull = { Loading },
+                        ifNotNull = ::Ready,
+                    )
             }
 
     suspend fun addNewRecord(

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ouroboros</string>
+    <string name="server_url" translatable="false">ws://10.0.2.2:42759</string>
+</resources>

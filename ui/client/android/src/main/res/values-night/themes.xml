@@ -1,0 +1,8 @@
+<resources>
+
+    <style name="Theme.ouroboros.NightBase" parent="Theme.ouroboros.Base">
+        <item name="android:windowBackground">@color/background_night</item>
+    </style>
+
+    <style name="Theme.ouroboros" parent="Theme.ouroboros.NightBase" />
+</resources>

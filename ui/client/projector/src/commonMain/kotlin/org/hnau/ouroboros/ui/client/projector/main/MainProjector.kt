@@ -34,6 +34,8 @@ class MainProjector(
 
         fun messagesInfo(): MessagesInfoProjector.Dependencies
 
+        fun memoryInfo(): MemoryInfoProjector.Dependencies
+
         fun message(): MessageProjector.Dependencies
     }
 
@@ -46,6 +48,11 @@ class MainProjector(
     private val messagesInfo = MessagesInfoProjector(
         model = model.messagesInfo,
         dependencies = dependencies.messagesInfo(),
+    )
+
+    private val memoryInfo = MemoryInfoProjector(
+        model = model.memoryInfo,
+        dependencies = dependencies.memoryInfo(),
     )
 
     private val message = MessageProjector(
@@ -81,6 +88,12 @@ class MainProjector(
                     key = "main_crircle_state_messages_separator"
                 )
                 messagesInfo.content(
+                    scope = this,
+                )
+                separator(
+                    key = "messages_info_memory_info_separator"
+                )
+                memoryInfo.content(
                     scope = this,
                 )
                 message.content(

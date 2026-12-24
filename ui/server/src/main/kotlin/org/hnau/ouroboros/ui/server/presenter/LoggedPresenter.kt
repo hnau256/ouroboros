@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.ouroboros.dto.memory.MemoryRecord
+import org.hnau.ouroboros.dto.memory.MemoryRecordAge
 import org.hnau.ouroboros.processor.UserProcessor
 import org.hnau.ouroboros.processor.circle.MainCircle
 import org.hnau.ouroboros.ui.common.LoggedState
@@ -39,6 +40,20 @@ class LoggedPresenter(
             scope = scope,
             dependencies = dependencies.settings(),
         ).state,
+        memory = dependencies
+            .userProcessor
+            .mainCircle
+            .memory
+            .records
+            .mapState(scope) { records ->
+                MemoryRecordAge
+                    .entries
+                    .flatMap { age ->
+                        records[age].map { record -> record to age }
+                    }
+                    .toMap()
+            }
+            .toRemoteMap(),
         unreadMessages = dependencies
             .userProcessor
             .mailbox

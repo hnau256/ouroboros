@@ -29,6 +29,9 @@ class Memory(
     private val setting: Setting<MemoryRecordAgeValues<List<MemoryRecord>>>
         get() = dependencies.settings.memory
 
+    val records: StateFlow<MemoryRecordAgeValues<List<MemoryRecord>>>
+        get() = setting.value
+
     val recordsWithNewOrLoading: StateFlow<Loadable<MemoryRecordAgeValues<List<MemoryRecord>>>> =
         setting
             .value

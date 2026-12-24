@@ -26,6 +26,8 @@ class MainModel(
 
         fun messagesInfo(): MessagesInfoModel.Dependencies
 
+        fun memoryInfo(): MemoryInfoModel.Dependencies
+
         fun message(): MessageModel.Dependencies
     }
 
@@ -42,6 +44,11 @@ class MainModel(
     val messagesInfo = MessagesInfoModel(
         scope = scope,
         dependencies = dependencies.messagesInfo(),
+    )
+
+    val memoryInfo = MemoryInfoModel(
+        scope = scope,
+        dependencies = dependencies.memoryInfo(),
     )
 
     val message = MessageModel(

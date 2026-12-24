@@ -28,6 +28,8 @@ class LoggedProjector(
 
         fun messages(): MessagesProjector.Dependencies
 
+        fun memory(): MemoryProjector.Dependencies
+
         fun settings(): SettingsProjector.Dependencies
     }
 
@@ -35,6 +37,7 @@ class LoggedProjector(
         variants = [
             Variant(type = MainProjector::class),
             Variant(type = MessagesProjector::class),
+            Variant(type = MemoryProjector::class),
             Variant(type = SettingsProjector::class),
         ],
     )
@@ -74,6 +77,13 @@ class LoggedProjector(
                             scope = scope,
                             model = messagesModel,
                             dependencies = dependencies.messages(),
+                        )
+                    },
+                    ifMemoryModel = { memoryModel ->
+                        Element.memoryProjector(
+                            scope = scope,
+                            model = memoryModel,
+                            dependencies = dependencies.memory(),
                         )
                     }
                 )

@@ -16,6 +16,8 @@ import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.ouroboros.ui.client.model.main.MainModel
+import org.hnau.ouroboros.ui.client.model.memory.MemoryModel
+import org.hnau.ouroboros.ui.client.model.memory.MemoryOpener
 import org.hnau.ouroboros.ui.client.model.messages.MessagesModel
 import org.hnau.ouroboros.ui.client.model.messages.MessagesOpener
 import org.hnau.ouroboros.ui.client.model.settings.SettingsModel
@@ -37,9 +39,12 @@ class LoggedModel(
         fun main(
             settingsOpener: SettingsOpener,
             messagesOpener: MessagesOpener,
+            memoryOpener: MemoryOpener,
         ): MainModel.Dependencies
 
         fun messages(): MessagesModel.Dependencies
+
+        fun memory(): MemoryModel.Dependencies
 
         fun settings(
             settingsState: SettingsState,
@@ -50,6 +55,7 @@ class LoggedModel(
         variants = [
             Variant(type = MainModel::class),
             Variant(type = MessagesModel::class),
+            Variant(type = MemoryModel::class),
             Variant(type = SettingsModel::class),
         ],
     )
@@ -64,6 +70,7 @@ class LoggedModel(
         variants = [
             Variant(type = MainModel.Skeleton::class),
             Variant(type = Unit::class, identifier = "messages"),
+            Variant(type = Unit::class, identifier = "memory"),
             Variant(type = SettingsModel.Skeleton::class),
         ],
         serializable = true,
@@ -122,7 +129,14 @@ class LoggedModel(
                                 ElementSkeleton.messages,
                             )
                         }
-                    )
+                    ),
+                    memoryOpener = MemoryOpener(
+                        openMemory = {
+                            skeleton.stack.push(
+                                ElementSkeleton.memory,
+                            )
+                        }
+                    ),
                 ),
             )
         },
@@ -139,6 +153,12 @@ class LoggedModel(
             Element.messagesModel(
                 scope = modelScope,
                 dependencies = dependencies.messages(),
+            )
+        },
+        ifMemory = {
+            Element.memoryModel(
+                scope = modelScope,
+                dependencies = dependencies.memory(),
             )
         }
     )

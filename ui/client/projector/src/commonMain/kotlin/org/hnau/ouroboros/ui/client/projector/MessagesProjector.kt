@@ -22,6 +22,6 @@ class MessagesProjector(
     fun Content(
         contentPadding: PaddingValues,
     ) {
-        TODO()
+        TODO("SLazyTable Item: timestamp + message")
     }
 }

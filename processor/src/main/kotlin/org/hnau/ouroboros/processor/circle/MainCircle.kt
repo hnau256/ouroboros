@@ -1,6 +1,8 @@
 package org.hnau.ouroboros.processor.circle
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -11,6 +13,7 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
+import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.db.settings.Settings
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
@@ -107,7 +110,22 @@ class MainCircle(
 
         scope.launch {
 
-            result.value = State.WaitingForLLMConfig
+            while (true) {
+                launchIteration(
+                    onStateChanged = { newState -> result.value = newState }
+                )
+            }
+        }
+
+        return result
+    }
+
+    private suspend fun launchIteration(
+        onStateChanged: (State) -> Unit,
+    ) {
+        coroutineScope {
+            onStateChanged(State.WaitingForLLMConfig)
+
             val llmConnectionConfig = dependencies
                 .settings
                 .llmConnectionConfig
@@ -115,11 +133,24 @@ class MainCircle(
                 .filterNotNull()
                 .first()
 
-            result.value = State.WaitingForNewMemoryRecords
-            val initialMemoryState = memory
-                .awaitStateWithNewRecords()
+            val deferredMemory = async {
+                memory
+                    .awaitStateWithNewRecords()
+            }
 
-            result.value = State.Working
+            //TODO Идея в том, что если в памяти сразу есть новые значения, то не нужно onStateChanged(State.WaitingForNewMemoryRecords).
+            //TODO Если это так не работает, нужно сделать что бы раблтало
+            val initialMemoryState = deferredMemory
+                .isCompleted
+                .foldBoolean(
+                    ifTrue = { deferredMemory.getCompleted() },
+                    ifFalse = {
+                        onStateChanged(State.WaitingForNewMemoryRecords)
+                        deferredMemory.await()
+                    }
+                )
+
+            onStateChanged(State.Working)
             MainCircleIteration
                 .launch(
                     initialMemoryState = initialMemoryState,
@@ -134,8 +165,6 @@ class MainCircle(
                     iterationErrorBlockedBy.value = error
                 }
         }
-
-        return result
     }
 }
 

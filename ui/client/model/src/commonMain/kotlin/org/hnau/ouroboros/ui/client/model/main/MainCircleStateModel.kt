@@ -7,7 +7,7 @@ import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
-import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
+import org.hnau.commons.kotlin.coroutines.actionOrCancelIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.coroutines.instant
 import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
@@ -45,7 +45,7 @@ class MainCircleStateModel(
 
         data class IterationError(
             val error: String,
-            val tryAgain: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>>,
+            val tryAgain: StateFlow<ActionOrElse<Unit, CancelOrInProgress.Cancel>>,
         ) : State
     }
 
@@ -67,7 +67,7 @@ class MainCircleStateModel(
                 ifIterationError = { error, tryAgain ->
                     State.IterationError(
                         error = error,
-                        tryAgain = actionOrInProgressIfExecuting(scope) {
+                        tryAgain = actionOrCancelIfExecuting(scope) {
                             tryAgain.invokeCatching(dependencies.networkErrorShower)
                         }
                     )

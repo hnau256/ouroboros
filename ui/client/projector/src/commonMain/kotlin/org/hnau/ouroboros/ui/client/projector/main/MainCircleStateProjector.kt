@@ -62,7 +62,7 @@ class MainCircleStateProjector(
 
         data class ContextAction(
             val icon: ImageVector,
-            val actionOrInProgress: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>>,
+            val actionOrInProgress: StateFlow<ActionOrElse<Unit, CancelOrInProgress>>,
         )
     }
 

@@ -52,7 +52,7 @@ class MessageProjector(
         ) {
             Subtable {
 
-                val send: ActionOrElse<Unit, CancelOrInProgress.InProgress>?
+                val send: ActionOrElse<Unit, CancelOrInProgress.Cancel>?
                         by model.sendOrInProgressOrDisabled.collectAsState()
 
                 SCell(

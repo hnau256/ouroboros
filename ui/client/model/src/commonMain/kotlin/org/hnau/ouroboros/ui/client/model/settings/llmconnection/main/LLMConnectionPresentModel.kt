@@ -10,7 +10,7 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.Loadable
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
-import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
+import org.hnau.commons.kotlin.coroutines.actionOrCancelIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
@@ -45,7 +45,7 @@ class LLMConnectionPresentModel(
 
         data class Error(
             val error: String?,
-            val retry: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>>,
+            val retry: StateFlow<ActionOrElse<Unit, CancelOrInProgress.Cancel>>,
         ) : Models
 
         data class Success(
@@ -54,7 +54,7 @@ class LLMConnectionPresentModel(
 
             data class Model(
                 val id: ModelId,
-                val selectIfNotSelected: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>?>,
+                val selectIfNotSelected: StateFlow<ActionOrElse<Unit, CancelOrInProgress.Cancel>?>,
             )
         }
     }
@@ -72,7 +72,7 @@ class LLMConnectionPresentModel(
                     ifError = { error, retry ->
                         Models.Error(
                             error = error,
-                            retry = actionOrInProgressIfExecuting(scope) {
+                            retry = actionOrCancelIfExecuting(scope) {
                                 retry.invokeCatching(dependencies.networkErrorShower)
                             }
                         )
@@ -90,7 +90,7 @@ class LLMConnectionPresentModel(
                                             if (selectedModelOrNull == model) {
                                                 return@flatMapWithScope null.toMutableStateFlowAsInitial()
                                             }
-                                            actionOrInProgressIfExecuting(scope) {
+                                            actionOrCancelIfExecuting(scope) {
                                                 dependencies
                                                     .connection
                                                     .setModel

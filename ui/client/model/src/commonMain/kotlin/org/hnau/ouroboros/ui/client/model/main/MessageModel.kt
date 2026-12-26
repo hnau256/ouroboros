@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
-import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
+import org.hnau.commons.kotlin.coroutines.actionOrCancelIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
@@ -38,7 +38,7 @@ class MessageModel(
     val input: MutableStateFlow<String>
         get() = skeleton.input
 
-    val sendOrInProgressOrDisabled: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>?> =
+    val sendOrInProgressOrDisabled: StateFlow<ActionOrElse<Unit, CancelOrInProgress.Cancel>?> =
         input
             .mapState(
                 scope = scope,
@@ -51,7 +51,7 @@ class MessageModel(
                 inputOrNull.foldNullable(
                     ifNull = { null.toMutableStateFlowAsInitial() },
                     ifNotNull = { input ->
-                        actionOrInProgressIfExecuting(scope) {
+                        actionOrCancelIfExecuting(scope) {
                             dependencies
                                 .loggedState
                                 .messages

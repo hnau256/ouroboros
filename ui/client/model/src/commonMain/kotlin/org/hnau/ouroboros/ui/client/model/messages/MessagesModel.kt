@@ -8,7 +8,7 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.Timestamped
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
-import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
+import org.hnau.commons.kotlin.coroutines.actionOrCancelIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
@@ -43,8 +43,8 @@ class MessagesModel(
                 .sortedBy(Timestamped<*>::timestamp)
         }
 
-    val markAllAsRead: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>> =
-        actionOrInProgressIfExecuting(scope) {
+    val markAllAsRead: StateFlow<ActionOrElse<Unit, CancelOrInProgress.Cancel>> =
+        actionOrCancelIfExecuting(scope) {
             dependencies
                 .messagesState
                 .markAllAsRead

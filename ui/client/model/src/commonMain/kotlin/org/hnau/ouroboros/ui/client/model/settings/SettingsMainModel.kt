@@ -9,7 +9,7 @@ import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
-import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
+import org.hnau.commons.kotlin.coroutines.actionOrCancelIfExecuting
 import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
 import org.hnau.ouroboros.ui.client.model.invokeCatching
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.LLMConnectionModel
@@ -82,8 +82,8 @@ class SettingsMainModel(
             model to open
         }
 
-    val logout: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>> =
-        actionOrInProgressIfExecuting(scope) {
+    val logout: StateFlow<ActionOrElse<Unit, CancelOrInProgress.Cancel>> =
+        actionOrCancelIfExecuting(scope) {
             dependencies
                 .loggedState
                 .settings

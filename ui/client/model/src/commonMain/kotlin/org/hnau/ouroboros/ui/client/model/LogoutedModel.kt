@@ -23,7 +23,7 @@ import org.hnau.commons.kotlin.coroutines.flow.state.combineState
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.coroutines.fold
 import org.hnau.commons.kotlin.coroutines.map
-import org.hnau.commons.kotlin.coroutines.operationOrInProgressIfExecuting
+import org.hnau.commons.kotlin.coroutines.operationOrCancelIfExecuting
 import org.hnau.ouroboros.ui.common.LogoutedState
 import org.hnau.ouroboros.ui.common.auth.Credentials
 import org.hnau.ouroboros.ui.common.auth.Login
@@ -95,8 +95,8 @@ class LogoutedModel(
         }
     }
 
-    private val signInOperation: StateFlow<ActionOrElse<Credentials, CancelOrInProgress.InProgress>> =
-        operationOrInProgressIfExecuting(scope) { _, credentials ->
+    private val signInOperation: StateFlow<ActionOrElse<Credentials, CancelOrInProgress.Cancel>> =
+        operationOrCancelIfExecuting(scope) { _, credentials ->
             dependencies
                 .state
                 .login
@@ -112,7 +112,7 @@ class LogoutedModel(
                 }
         }
 
-    val signIn: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>?> = combineState(
+    val signIn: StateFlow<ActionOrElse<Unit, CancelOrInProgress.Cancel>?> = combineState(
         scope = scope,
         first = credentials,
         second = signInOperation,

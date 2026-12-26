@@ -9,7 +9,7 @@ import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
-import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
+import org.hnau.commons.kotlin.coroutines.actionOrCancelIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.foldNullable
@@ -82,14 +82,14 @@ class LLMProviderTypeModel(
         }
     )
 
-    val saveOrInProgressOrDisabled: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>?> =
+    val saveOrInProgressOrDisabled: StateFlow<ActionOrElse<Unit, CancelOrInProgress.Cancel>?> =
         type
             .configOrNull
             .flatMapWithScope(scope) { scope, configOrNull ->
                 configOrNull.foldNullable(
                     ifNull = { null.toMutableStateFlowAsInitial() },
                     ifNotNull = { config ->
-                        actionOrInProgressIfExecuting(scope) {
+                        actionOrCancelIfExecuting(scope) {
                             dependencies
                                 .settingsState
                                 .llmConnectionConfig

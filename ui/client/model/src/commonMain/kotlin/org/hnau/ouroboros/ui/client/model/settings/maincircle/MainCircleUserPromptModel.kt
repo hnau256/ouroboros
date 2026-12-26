@@ -9,7 +9,7 @@ import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
-import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
+import org.hnau.commons.kotlin.coroutines.actionOrCancelIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.dto.user.UserPrompt
@@ -54,8 +54,8 @@ class MainCircleUserPromptModel(
 
     val input: MutableStateFlow<String> = skeleton.prompt
 
-    val save: StateFlow<ActionOrElse<Unit, CancelOrInProgress.InProgress>> =
-        actionOrInProgressIfExecuting(scope) {
+    val save: StateFlow<ActionOrElse<Unit, CancelOrInProgress.Cancel>> =
+        actionOrCancelIfExecuting(scope) {
             dependencies
                 .loggedState
                 .settings

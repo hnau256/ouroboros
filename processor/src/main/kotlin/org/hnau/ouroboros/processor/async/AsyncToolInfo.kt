@@ -7,5 +7,6 @@ import org.hnau.ouroboros.processor.circle.tool.ToolInfo
 data class AsyncToolInfo<I, O>(
     val tool: ToolInfo<I, O>,
     val argumentSerializer: KSerializer<I>,
+    val argumentDescriber: (I) -> MarkDown,
     val responseDescriber: (O) -> MarkDown,
 )

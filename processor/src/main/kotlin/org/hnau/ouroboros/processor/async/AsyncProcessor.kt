@@ -30,14 +30,14 @@ class AsyncProcessor(
         scope = scope,
         dependencies = dependencies.registry(),
         asyncToolInfos = asyncToolInfos,
-        onAsyncToolCompleted = { launchInfo, result ->
+        onAsyncToolCompleted = { launchInfo, argumentDescription, resultDescription ->
             dependencies
                 .memory
                 .addNewRecord(
                     MemoryRecord(
                         content = "Async task \"${launchInfo.description.markDown.text}\" " +
-                                "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.serializedArgument}) " +
-                                "completed with result:\n${result.text}",
+                                "(tool: ${launchInfo.id.id}, arguments: ${argumentDescription.text}) " +
+                                "completed with result:\n${resultDescription.text}",
                     )
                 )
         },

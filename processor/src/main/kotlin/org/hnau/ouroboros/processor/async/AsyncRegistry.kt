@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.loggable.annotations.Loggable
 import org.hnau.commons.gen.pipe.annotations.Pipe
@@ -33,6 +32,7 @@ class AsyncRegistry internal constructor(
     private val asyncToolInfos: List<KeyValue<ToolId, AsyncToolInfo<*, *>>>,
     private val onAsyncToolCompleted: suspend (
         launchInfo: AsyncLaunchInfo,
+        argumentDescription: MarkDown,
         resultDescription: MarkDown,
     ) -> Unit,
 ) {
@@ -109,15 +109,16 @@ class AsyncRegistry internal constructor(
             ?.value
             ?: raise(LaunchAndRemoveError.ToolNotFound(launchInfo.id))
 
-        val executor = prepareAsyncTool(
+        val preparedAsyncTool = prepareAsyncTool(
             launchInfo = launchInfo,
             asyncToolInfo = asyncToolInfo,
         ).bind()
 
         return@either {
-            val responseDescription = executor()
+            val responseDescription = preparedAsyncTool.execute()
             onAsyncToolCompleted(
                 launchInfo,
+                preparedAsyncTool.argumentDescription,
                 responseDescription,
             )
             dependencies.factory.removeFromDB(launchInfo)
@@ -125,30 +126,34 @@ class AsyncRegistry internal constructor(
         }
     }
 
+    private data class PreparedAsyncTool(
+        val argumentDescription: MarkDown,
+        val execute: suspend () -> MarkDown,
+    )
+
     private fun <I, O> prepareAsyncTool(
         launchInfo: AsyncLaunchInfo,
         asyncToolInfo: AsyncToolInfo<I, O>,
-    ): Either<LaunchAndRemoveError.UnableParseArgument, suspend () -> MarkDown> = either {
+    ): Either<LaunchAndRemoveError.UnableParseArgument, PreparedAsyncTool> = either {
         val tool = asyncToolInfo.tool.createTool(
             id = launchInfo.id,
         )
-        val argument = try {
-            Json.decodeFromJsonElement(
-                deserializer = asyncToolInfo.argumentSerializer,
-                element = launchInfo.serializedArgument,
-            )
-        } catch (error: Throwable) {
-            raise(
+        val argument = asyncToolInfo
+            .decodeArgument(launchInfo.serializedArgument)
+            .mapLeft { error ->
                 LaunchAndRemoveError.UnableParseArgument(
                     id = launchInfo.id,
                     error = error,
                 )
-            )
-        }
-        {
-            val result = tool.execute(argument)
-            asyncToolInfo.responseDescriber(result)
-        }
+            }
+            .bind()
+        PreparedAsyncTool(
+            argumentDescription = asyncToolInfo.argumentDescriber(argument),
+            execute = {
+                val result = tool.execute(argument)
+                asyncToolInfo.responseDescriber(result)
+            },
+        )
     }
 
     data class Factory(

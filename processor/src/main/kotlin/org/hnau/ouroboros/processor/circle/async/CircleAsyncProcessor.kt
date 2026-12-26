@@ -16,12 +16,13 @@ import org.hnau.ouroboros.db.async.AsyncLaunchInfo
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.async.AsyncRegistry
 import org.hnau.ouroboros.processor.async.AsyncToolInfo
+import org.hnau.ouroboros.processor.async.describeArgument
 import org.hnau.ouroboros.processor.changes.DeferredChanges
 import org.hnau.ouroboros.processor.circle.tool.ToolInfo
 
 @OptIn(InternalKoogSerializationApi::class)
 class CircleAsyncProcessor(
-    asyncToolInfos: List<KeyValue<ToolId, AsyncToolInfo<*, *>>>,
+    private val asyncToolInfos: List<KeyValue<ToolId, AsyncToolInfo<*, *>>>,
     private val dependencies: Dependencies,
 ) : DeferredChanges {
 
@@ -79,12 +80,27 @@ class CircleAsyncProcessor(
                     MarkDown(
                         active.joinToString("\n") { launchInfo ->
                             "- ${launchInfo.description.markDown.text} " +
-                                    "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.serializedArgument})"
+                                    "(tool: ${launchInfo.id.id}, arguments: ${launchInfo.describeArgument().text})"
                         }
                     )
                 },
             )
         }
+
+    private fun AsyncLaunchInfo.describeArgument(): MarkDown {
+        val asyncToolInfo = asyncToolInfos
+            .firstOrNull { (val key) -> key == id }
+            ?.value
+            ?: return MarkDown("${serializedArgument} (tool \"${id.id}\" is not available)")
+        return asyncToolInfo
+            .describeArgument(serializedArgument)
+            .fold(
+                ifLeft = { error ->
+                    MarkDown("${serializedArgument} (arguments cannot be described: ${error.message})")
+                },
+                ifRight = { argumentDescription -> argumentDescription },
+            )
+    }
 
     private fun <I, O> AsyncToolInfo<I, O>.toAsyncScheduler(
         id: ToolId,

@@ -26,6 +26,9 @@ data object AlarmTool {
     fun createAsync(): AsyncToolInfo<Argument, String> = AsyncToolInfo(
         tool = create(),
         argumentSerializer = Argument.serializer(),
+        argumentDescriber = { argument ->
+            MarkDown("Alarm at ${argument.timestamp.instant}")
+        },
         responseDescriber = ::MarkDown,
     )
 }

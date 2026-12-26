@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -93,7 +93,7 @@ class MainCircleUserPromptProjector(
                             ) {
                                 SItem(
                                     startAccessory = {
-                                        SIcon(Drawable.Vector(Icons.Default.Key))
+                                        SIcon(Drawable.Vector(Icons.AutoMirrored.Filled.Rule))
                                     },
                                     topAccessory = {
                                         SText(localization.mainCircleUserPrompt)

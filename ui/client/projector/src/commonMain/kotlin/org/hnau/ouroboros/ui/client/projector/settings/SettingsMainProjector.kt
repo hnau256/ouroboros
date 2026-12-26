@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.runtime.Composable
@@ -145,7 +146,7 @@ class SettingsMainProjector(
                                             rememberVectorPainter(
                                                 projector.fold(
                                                     ifLlmConnectionProjectorTab = { Icons.Default.Key },
-                                                    ifMainCircleUserPromptProjectorTab = { Icons.Default.Key },
+                                                    ifMainCircleUserPromptProjectorTab = { Icons.AutoMirrored.Filled.Rule },
                                                 )
                                             )
                                         )

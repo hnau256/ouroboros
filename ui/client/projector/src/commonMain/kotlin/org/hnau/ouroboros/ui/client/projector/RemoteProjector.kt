@@ -11,18 +11,18 @@ import org.hnau.commons.app.projector.uikit.bubble.BubblesShower
 import org.hnau.commons.app.projector.uikit.bubble.showBubbles
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
-import org.hnau.ouroboros.ui.client.model.RootModel
+import org.hnau.ouroboros.ui.client.model.RemoteModel
 import org.hnau.remotestate.client.ConnectionState
 import org.hnau.remotestate.client.map
 import org.hnau.remotestate.utils.ui.ConnectionStateContent
 
-class RootProjector(
+class RemoteProjector(
     scope: CoroutineScope,
-    model: RootModel,
+    model: RemoteModel,
     private val dependencies: Dependencies,
 ) {
 
-    @Pipe(fromArguments = true)
+    @Pipe
     interface Dependencies {
 
         val localization: Localization
@@ -30,8 +30,6 @@ class RootProjector(
         val bubblesShower: BubblesShower
 
         fun connected(): ConnectedProjector.Dependencies
-
-        companion object
     }
 
     init {

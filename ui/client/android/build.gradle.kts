@@ -13,7 +13,6 @@ android {
 dependencies {
     implementation(hnau.kotlinx.io)
     implementation(hnau.ktor.client.core)
-    implementation(hnau.ktor.client.cio)
     implementation(hnau.commons.app.model)
     implementation(hnau.commons.app.projector)
     implementation(project(":ui:client:app"))

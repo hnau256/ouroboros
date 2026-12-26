@@ -7,11 +7,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.messages.SharedMessagesHolder
+import org.hnau.commons.app.model.preferences.Preferences
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.getOrInit
 import org.hnau.commons.kotlin.toAccessor
+import org.hnau.ouroboros.ui.client.model.server.ServerAddress
 import org.hnau.ouroboros.ui.common.RootState
 import org.hnau.remotestate.client.ConnectionState
 import org.hnau.remotestate.client.connectRemoteState
@@ -19,24 +21,24 @@ import org.hnau.remotestate.client.fold
 import org.hnau.remotestate.client.map
 import org.hnau.remotestate.common.CallError
 
-class RootModel(
+class RemoteModel(
     scope: CoroutineScope,
     private val dependencies: Dependencies,
     private val skeleton: Skeleton,
 ) {
 
-    @Pipe(fromArguments = true)
+    @Pipe
     interface Dependencies {
 
         val httpClient: HttpClient
 
-        val serverUrl: String
+        val serverAddress: ServerAddress
+
+        val preferences: Preferences
 
         fun connected(
             networkErrorShower: NetworkErrorShower,
         ): ConnectedModel.Dependencies
-
-        companion object
     }
 
     private val networkErrorsHolder: SharedMessagesHolder<CallError> = SharedMessagesHolder()
@@ -55,7 +57,7 @@ class RootModel(
         .httpClient
         .connectRemoteState(
             scope = scope,
-            url = dependencies.serverUrl + RootState.path,
+            url = dependencies.serverAddress.url + RootState.path,
             serializer = RootState.serializer(),
         )
         .mapWithScope(scope) { scope, connectionState ->

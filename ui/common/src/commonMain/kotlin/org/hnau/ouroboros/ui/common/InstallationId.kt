@@ -6,7 +6,7 @@ import kotlin.uuid.Uuid
 
 @Serializable
 @JvmInline
-value class InstallationId(
+value class InstallationId private constructor(
     val uuid: Uuid,
 ) {
 
@@ -15,5 +15,12 @@ value class InstallationId(
         fun new(): InstallationId = InstallationId(
             uuid = Uuid.random(),
         )
+
+        fun tryCreate(
+            raw: String,
+        ): InstallationId? = raw
+            .trim()
+            .let(Uuid::parseOrNull)
+            ?.let(::InstallationId)
     }
 }

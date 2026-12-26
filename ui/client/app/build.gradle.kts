@@ -13,10 +13,6 @@ kotlin {
                 implementation(hnau.commons.app.projector)
                 implementation(hnau.kotlinx.io)
                 implementation(hnau.ktor.client.core)
-            }
-        }
-        desktopMain {
-            dependencies {
                 implementation(hnau.ktor.client.cio)
             }
         }

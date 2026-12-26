@@ -6,6 +6,15 @@ import org.hnau.remotestate.utils.ui.ConnectionStateLocalization
 @Immutable
 data class Localization(
     val appName: String = "Ouroboros",
+    val initializing: String = "Загрузка настроек…",
+    val protocol: String = "Протокол",
+    val serverAddress: String = "Адрес",
+    val serverAddressShouldNotBeEmpty: String = "Введите адрес",
+    val serverAddressIncorrect: String = "Некорректный адрес",
+    val port: String = "Порт",
+    val portShouldNotBeEmpty: String = "Введите порт",
+    val portIncorrect: String = "Некорректный порт",
+    val connect: String = "Подключиться",
     val connecting: String = "Подключение…",
     val connectionState: ConnectionStateLocalization = ConnectionStateLocalization(
         connecting = connecting,

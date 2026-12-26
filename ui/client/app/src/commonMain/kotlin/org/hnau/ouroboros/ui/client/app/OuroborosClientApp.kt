@@ -1,57 +1,49 @@
 package org.hnau.ouroboros.ui.client.app
 
 import io.ktor.client.HttpClient
-import kotlinx.io.buffered
-import kotlinx.io.readString
-import kotlinx.io.writeString
-import kotlin.uuid.Uuid
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.websocket.WebSockets
 import org.hnau.commons.app.model.app.RootModelFactory
 import org.hnau.commons.app.model.file.File
-import org.hnau.commons.app.model.file.exists
-import org.hnau.commons.app.model.file.mkDirs
-import org.hnau.commons.app.model.file.parent
 import org.hnau.commons.app.model.file.plus
-import org.hnau.commons.app.model.file.sink
-import org.hnau.commons.app.model.file.source
+import org.hnau.commons.app.model.preferences.impl.FileBasedPreferences
 import org.hnau.commons.app.model.theme.color.Hue
 import org.hnau.commons.app.projector.app.RootProjectorFactory
-import org.hnau.ouroboros.ui.client.model.RootModel
+import org.hnau.ouroboros.ui.client.model.InitializeModel
 import org.hnau.ouroboros.ui.client.model.impl
+import org.hnau.ouroboros.ui.client.projector.InitializeProjector
 import org.hnau.ouroboros.ui.client.projector.Localization
-import org.hnau.ouroboros.ui.client.projector.RootProjector
 import org.hnau.ouroboros.ui.client.projector.impl
-import org.hnau.ouroboros.ui.common.InstallationId
 
 fun createOuroborosRootModelFactory(
     appFilesDir: File,
-    httpClient: HttpClient,
-    serverUrl: String,
-): RootModelFactory<RootModel.Skeleton, RootModel> = RootModelFactory(
-    skeletonSerializer = RootModel.Skeleton.serializer(),
-    createDefaultSkeleton = { RootModel.Skeleton() },
+): RootModelFactory<InitializeModel.Skeleton, InitializeModel> = RootModelFactory(
+    skeletonSerializer = InitializeModel.Skeleton.serializer(),
+    createDefaultSkeleton = { InitializeModel.Skeleton() },
     createRootModel = { scope, skeleton ->
-        RootModel(
+        InitializeModel(
             scope = scope,
-            dependencies = RootModel.Dependencies.impl(
-                httpClient = httpClient,
-                serverUrl = serverUrl,
-                installationId = loadOrCreateInstallationId(
-                    file = appFilesDir + "installation_id",
+            dependencies = InitializeModel.Dependencies.impl(
+                httpClient = HttpClient(CIO) {
+                    install(WebSockets)
+                },
+                preferencesFactory = FileBasedPreferences.Factory(
+                    preferencesFile = appFilesDir + "preferences.txt",
                 ),
             ),
             skeleton = skeleton,
         )
     },
-    extractGoBackHandler = RootModel::goBackHandler,
+    extractGoBackHandler = InitializeModel::goBackHandler,
 )
 
-val OuroborosRootProjectorFactory: RootProjectorFactory<RootModel, RootProjector> = RootProjectorFactory(
+val OuroborosRootProjectorFactory: RootProjectorFactory<InitializeModel, InitializeProjector> = RootProjectorFactory(
     fallbackHue = Hue(135),
     createRootProjector = { scope, model, appUIContext ->
-        RootProjector(
+        InitializeProjector(
             scope = scope,
             model = model,
-            dependencies = RootProjector.Dependencies.impl(
+            dependencies = InitializeProjector.Dependencies.impl(
                 localization = Localization.default,
                 bubblesShower = appUIContext.bubblesShower,
             ),
@@ -63,21 +55,3 @@ val OuroborosRootProjectorFactory: RootProjectorFactory<RootModel, RootProjector
         )
     },
 )
-
-private fun loadOrCreateInstallationId(
-    file: File,
-): InstallationId = file
-    .takeIf(File::exists)
-    ?.source()
-    ?.buffered()
-    ?.use { source -> source.readString() }
-    ?.trim()
-    ?.let(Uuid::parseOrNull)
-    ?.let(::InstallationId)
-    ?: InstallationId.new().also { installationId ->
-        file
-            .apply { parent?.mkDirs() }
-            .sink()
-            .buffered()
-            .use { sink -> sink.writeString(installationId.uuid.toString()) }
-    }

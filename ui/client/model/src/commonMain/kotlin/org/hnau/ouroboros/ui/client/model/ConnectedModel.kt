@@ -1,12 +1,14 @@
 package org.hnau.ouroboros.ui.client.model
 
 import arrow.core.Either
+import arrow.core.some
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.serialization.Serializable
 import org.hnau.commons.app.model.goback.GoBackHandler
+import org.hnau.commons.app.model.preferences.Preferences
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.Loadable
 import org.hnau.commons.kotlin.LoadableStateFlow
@@ -34,7 +36,7 @@ class ConnectedModel(
     @Pipe
     interface Dependencies {
 
-        val installationId: InstallationId
+        val preferences: Preferences
 
         val networkErrorShower: NetworkErrorShower
 
@@ -49,6 +51,7 @@ class ConnectedModel(
     )
 
     val identified: StateFlow<Loadable<IdentifiedModel>> = LoadableStateFlow(scope) {
+        val installationId = dependencies.preferences.ensureInstallationId()
         root
             .phase
             .state
@@ -56,7 +59,7 @@ class ConnectedModel(
                 phase.fold(
                     ifUnidentified = { identify ->
                         identify.invokeCatching(
-                            argument = dependencies.installationId,
+                            argument = installationId,
                             networkErrorShower = dependencies.networkErrorShower,
                         )
                         null
@@ -85,5 +88,29 @@ class ConnectedModel(
             ifLoading = { null },
             ifReady = { it.goBackHandler.state },
         )
+    }
+
+    private companion object {
+
+        private const val installationIdKey: String = "installation_id"
+
+        private suspend fun Preferences.ensureInstallationId(): InstallationId {
+            val preference = this[installationIdKey]
+            val existing = preference
+                .value
+                .value
+                .getOrNull()
+                ?.let(InstallationId::tryCreate)
+
+            if (existing != null) {
+                return existing
+            }
+
+            val newInstallationId = InstallationId.new()
+            preference.update(
+                newInstallationId.uuid.toString().some(),
+            )
+            return newInstallationId
+        }
     }
 }

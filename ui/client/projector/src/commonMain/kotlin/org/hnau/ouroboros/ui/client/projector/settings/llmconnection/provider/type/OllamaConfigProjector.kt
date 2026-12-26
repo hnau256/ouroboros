@@ -50,7 +50,7 @@ class OllamaConfigProjector(
         }
 
     @Composable
-    fun Content() {
+    internal fun Content() {
         url.Content()
     }
 }

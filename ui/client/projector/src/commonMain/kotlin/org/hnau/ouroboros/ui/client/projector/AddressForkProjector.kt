@@ -76,7 +76,7 @@ class AddressForkProjector(
         }
 
     @Composable
-    fun Content(
+    internal fun Content(
         contentPadding: PaddingValues,
     ) {
         state

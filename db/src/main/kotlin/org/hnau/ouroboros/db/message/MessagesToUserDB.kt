@@ -6,7 +6,7 @@ import org.hnau.commons.kotlin.mapper.Mapper
 import org.hnau.commons.kotlin.mapper.toMapper
 import org.hnau.ouroboros.db.DatabaseMappers
 import org.hnau.ouroboros.db.utils.buildList
-import org.hnau.ouroboros.dto.message.MessageToUser
+import org.hnau.ouroboros.processor.api.message.MessageToUser
 import org.hnau.ouroboros.dto.user.UserId
 import java.sql.Connection
 import java.sql.PreparedStatement

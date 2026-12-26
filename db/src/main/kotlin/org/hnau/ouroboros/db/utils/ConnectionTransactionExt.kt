@@ -2,7 +2,7 @@ package org.hnau.ouroboros.db.utils
 
 import java.sql.Connection
 
-inline fun <T> Connection.inTransaction(
+internal inline fun <T> Connection.inTransaction(
     block: Connection.() -> T,
 ): T {
     val previousAutoCommit = autoCommit

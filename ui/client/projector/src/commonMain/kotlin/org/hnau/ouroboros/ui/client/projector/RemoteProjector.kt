@@ -54,7 +54,7 @@ class RemoteProjector(
         }
 
     @Composable
-    fun Content(
+    internal fun Content(
         contentPadding: PaddingValues,
     ) {
         state

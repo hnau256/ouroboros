@@ -14,7 +14,7 @@ import org.hnau.commons.app.projector.fractal.table.lazy.cell
 import org.hnau.commons.app.projector.fractal.table.lazy.cells
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.ouroboros.dto.memory.fold
+import org.hnau.ouroboros.processor.api.memory.fold
 import org.hnau.ouroboros.ui.client.model.memory.MemoryModel
 
 class MemoryProjector(
@@ -30,7 +30,7 @@ class MemoryProjector(
     }
 
     @Composable
-    fun Content(
+    internal fun Content(
         contentPadding: PaddingValues,
     ) {
         val localization = dependencies.localization

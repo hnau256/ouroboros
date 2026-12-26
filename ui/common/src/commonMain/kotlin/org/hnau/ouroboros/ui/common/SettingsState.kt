@@ -1,7 +1,7 @@
 package org.hnau.ouroboros.ui.common
 
 import kotlinx.serialization.Serializable
-import org.hnau.ouroboros.dto.user.UserPrompt
+import org.hnau.ouroboros.processor.api.user.UserPrompt
 import org.hnau.remotestate.common.RemoteFunction
 
 @Serializable

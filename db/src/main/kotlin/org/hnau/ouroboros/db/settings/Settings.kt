@@ -17,10 +17,10 @@ import org.hnau.commons.kotlin.mapper.toMapper
 import org.hnau.ouroboros.db.readUsersWithSettings
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
-import org.hnau.ouroboros.dto.memory.MemoryRecord
-import org.hnau.ouroboros.dto.memory.MemoryRecordAgeValues
+import org.hnau.ouroboros.processor.api.memory.MemoryRecord
+import org.hnau.ouroboros.processor.api.memory.MemoryRecordAgeValues
 import org.hnau.ouroboros.dto.user.UserId
-import org.hnau.ouroboros.dto.user.UserPrompt
+import org.hnau.ouroboros.processor.api.user.UserPrompt
 
 class Settings private constructor(
     val llmConnectionConfig: Setting<LLMConnectionConfig?>,
@@ -31,14 +31,14 @@ class Settings private constructor(
     companion object {
 
         @Pipe
-        interface Dependencies {
+        internal interface Dependencies {
 
             val userId: UserId
 
             val dbAccessor: DBAccessor
         }
 
-        suspend fun create(
+        internal suspend fun create(
             dependencies: Dependencies,
         ): Settings = create(
             userId = dependencies.userId,

@@ -1,7 +1,7 @@
 package org.hnau.ouroboros.ui.common
 
 import kotlinx.serialization.Serializable
-import org.hnau.ouroboros.dto.attention.Attention
+import org.hnau.ouroboros.processor.api.attention.Attention
 import org.hnau.remotestate.common.RemoteMap
 import org.hnau.remotestate.common.RemoteState
 import kotlin.time.Instant

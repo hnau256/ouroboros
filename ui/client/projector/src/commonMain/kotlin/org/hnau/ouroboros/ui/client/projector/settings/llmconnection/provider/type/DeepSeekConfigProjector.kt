@@ -50,7 +50,7 @@ class DeepSeekConfigProjector(
         }
 
     @Composable
-    fun Content() {
+    internal fun Content() {
         apiKey.Content()
     }
 }

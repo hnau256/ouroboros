@@ -9,6 +9,7 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(project(":dto"))
+                implementation(project(":processor:api"))
                 implementation(libs.remotestate.common)
                 implementation(hnau.kotlinx.serialization.json)
             }

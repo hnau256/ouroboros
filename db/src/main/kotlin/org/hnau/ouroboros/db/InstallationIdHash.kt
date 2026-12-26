@@ -3,8 +3,8 @@ package org.hnau.ouroboros.db
 import org.hnau.commons.kotlin.mapper.Mapper
 
 @JvmInline
-value class InstallationIdHash(
-    val hash: String,
+value class InstallationIdHash private constructor(
+    private val hash: String,
 ) {
 
     companion object {

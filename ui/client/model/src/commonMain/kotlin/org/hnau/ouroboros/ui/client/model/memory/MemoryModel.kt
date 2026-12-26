@@ -6,7 +6,7 @@ import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
-import org.hnau.ouroboros.dto.memory.MemoryRecordAge
+import org.hnau.ouroboros.processor.api.memory.MemoryRecordAge
 import org.hnau.ouroboros.ui.common.MemoryState
 
 class MemoryModel(

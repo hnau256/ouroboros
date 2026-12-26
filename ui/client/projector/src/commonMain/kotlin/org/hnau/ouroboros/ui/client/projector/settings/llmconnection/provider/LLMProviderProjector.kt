@@ -79,7 +79,7 @@ class LLMProviderProjector(
         )
 
     @Composable
-    fun Content(
+    internal fun Content(
         contentPadding: PaddingValues,
     ) {
         tail.Content { elementProjector ->

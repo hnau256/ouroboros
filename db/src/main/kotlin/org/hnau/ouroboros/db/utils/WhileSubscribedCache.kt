@@ -11,7 +11,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-class WhileSubscribedCache<T : Any>(
+internal class WhileSubscribedCache<T : Any>(
     private val mutex: Mutex,
     private val load: suspend () -> T,
 ) {

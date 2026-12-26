@@ -32,7 +32,7 @@ class MessagesProjector(
     }
 
     @Composable
-    fun Content(
+    internal fun Content(
         contentPadding: PaddingValues,
     ) {
         val messages = model

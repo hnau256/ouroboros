@@ -13,7 +13,7 @@ import org.hnau.ouroboros.ui.server.ouroborosModule
 import org.hnau.ouroboros.ui.server.presenter.RootPresenter
 
 @Pipe
-interface HandleUIServerDependencies {
+internal interface HandleUIServerDependencies {
 
     val uiServerPort: Int
 
@@ -31,7 +31,7 @@ interface HandleUIServerDependencies {
     ): RootPresenter.Dependencies
 }
 
-suspend fun handleUIServer(
+internal suspend fun handleUIServer(
     scope: CoroutineScope,
     dependencies: HandleUIServerDependencies,
 ) {

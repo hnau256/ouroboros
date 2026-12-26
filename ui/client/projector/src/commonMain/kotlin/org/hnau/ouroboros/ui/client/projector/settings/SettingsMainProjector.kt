@@ -110,7 +110,7 @@ class SettingsMainProjector(
         }
 
     @Composable
-    fun Content(
+    internal fun Content(
         contentPadding: PaddingValues,
     ) {
         SScreen(

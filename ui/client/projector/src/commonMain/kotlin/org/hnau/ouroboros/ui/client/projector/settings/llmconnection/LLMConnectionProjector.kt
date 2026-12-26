@@ -42,7 +42,7 @@ class LLMConnectionProjector(
             get() = model.isSuccess
 
         @Composable
-        fun Content() {
+        internal fun Content() {
             model
                 .llmConnectionConfig
                 .collectAsState()
@@ -134,7 +134,7 @@ class LLMConnectionProjector(
         )
 
     @Composable
-    fun Content(
+    internal fun Content(
         contentPadding: PaddingValues,
     ) {
         tail.Content { elementProjector ->

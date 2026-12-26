@@ -9,6 +9,7 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(project(":dto"))
+                implementation(project(":processor:api"))
                 implementation(project(":ui:common"))
                 implementation(libs.remotestate.client)
                 implementation(hnau.commons.app.model)

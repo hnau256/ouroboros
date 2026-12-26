@@ -17,7 +17,7 @@ import org.hnau.ouroboros.dto.llm.LLMProviderConfig
 import org.hnau.ouroboros.dto.llm.ModelId
 import org.hnau.ouroboros.dto.llm.fold
 
-interface LLMConnection {
+internal interface LLMConnection {
 
     val llmProvider: LLMProvider
 
@@ -77,7 +77,7 @@ private fun <C : LLMClient> LLMConnection(
     }
 }
 
-fun LLMProviderConfig.toConnection(): LLMConnection = fold(
+internal fun LLMProviderConfig.toConnection(): LLMConnection = fold(
     ifDeepSeek = { apiKey ->
         val provider = LLMProvider.DeepSeek
         LLMConnection(
@@ -129,3 +129,4 @@ fun LLMProviderConfig.toConnection(): LLMConnection = fold(
         )
     }
 )
+suspend fun LLMProviderConfig.getModels(): Result<List<LLModel>> = toConnection().getModels()

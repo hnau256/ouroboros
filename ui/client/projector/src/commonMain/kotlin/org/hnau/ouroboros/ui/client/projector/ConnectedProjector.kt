@@ -42,7 +42,7 @@ class ConnectedProjector(
         }
 
     @Composable
-    fun Content(
+    internal fun Content(
         contentPadding: PaddingValues,
     ) {
         identified

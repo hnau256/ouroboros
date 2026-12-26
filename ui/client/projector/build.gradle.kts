@@ -8,6 +8,7 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(project(":dto"))
+                implementation(project(":processor:api"))
                 implementation(project(":ui:client:model"))
                 implementation(project(":ui:common"))
                 implementation(hnau.commons.app.projector)

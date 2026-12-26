@@ -3,12 +3,12 @@ package org.hnau.ouroboros.ui.server.presenter
 import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.db.settings.Setting
-import org.hnau.ouroboros.processor.UserProcessor
+import org.hnau.ouroboros.processor.impl.UserProcessor
 import org.hnau.ouroboros.ui.common.MutableRemoteState
 import org.hnau.ouroboros.ui.common.SettingsState
 import org.hnau.remotestate.common.toRemoteState
 
-class SettingsPresenter(
+class SettingsPresenter internal constructor(
     scope: CoroutineScope,
     dependencies: Dependencies,
     logout: suspend () -> Unit,
@@ -22,7 +22,7 @@ class SettingsPresenter(
         fun llmConnectionConfig(): LLMConnectionConfigPresenter.Dependencies
     }
 
-    val state: SettingsState = SettingsState(
+    internal val state: SettingsState = SettingsState(
         llmConnectionConfig = LLMConnectionConfigPresenter(
             scope = scope,
             dependencies = dependencies.llmConnectionConfig(),

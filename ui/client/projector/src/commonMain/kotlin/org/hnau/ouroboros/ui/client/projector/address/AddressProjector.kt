@@ -119,7 +119,7 @@ class AddressProjector(
         }
 
     @Composable
-    fun Content(
+    internal fun Content(
         contentPadding: PaddingValues,
     ) {
         val localization = dependencies.localization

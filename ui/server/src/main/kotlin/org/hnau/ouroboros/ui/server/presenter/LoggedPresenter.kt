@@ -3,17 +3,17 @@ package org.hnau.ouroboros.ui.server.presenter
 import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
-import org.hnau.ouroboros.dto.memory.MemoryRecord
-import org.hnau.ouroboros.dto.memory.MemoryRecordAge
-import org.hnau.ouroboros.processor.UserProcessor
-import org.hnau.ouroboros.processor.circle.MainCircle
+import org.hnau.ouroboros.processor.api.memory.MemoryRecord
+import org.hnau.ouroboros.processor.api.memory.MemoryRecordAge
+import org.hnau.ouroboros.processor.impl.UserProcessor
+import org.hnau.ouroboros.processor.impl.circle.MainCircle
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.MemoryState
 import org.hnau.ouroboros.ui.common.MessagesState
 import org.hnau.remotestate.common.toRemoteMap
 import org.hnau.remotestate.common.toRemoteState
 
-class LoggedPresenter(
+class LoggedPresenter internal constructor(
     scope: CoroutineScope,
     dependencies: Dependencies,
     logout: suspend () -> Unit,
@@ -27,7 +27,7 @@ class LoggedPresenter(
         fun settings(): SettingsPresenter.Dependencies
     }
 
-    val state: LoggedState = LoggedState(
+    internal val state: LoggedState = LoggedState(
         mainCircleState = dependencies
             .userProcessor
             .mainCircle

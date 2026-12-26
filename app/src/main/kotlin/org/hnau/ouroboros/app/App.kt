@@ -6,14 +6,14 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.app.utils.server.HandleUIServerDependencies
 import org.hnau.ouroboros.app.utils.server.handleUIServer
 import org.hnau.ouroboros.db.utils.DBAccessor
-import org.hnau.ouroboros.processor.UsersProcessor
-import org.hnau.ouroboros.processor.circle.CircleConfig
+import org.hnau.ouroboros.processor.impl.UsersProcessor
+import org.hnau.ouroboros.processor.impl.circle.CircleConfig
 import java.io.File
 
-data object App {
+internal data object App {
 
     @Pipe(fromArguments = true)
-    interface Dependencies {
+    internal interface Dependencies {
 
         val dbFile: File
 
@@ -34,11 +34,11 @@ data object App {
         companion object
     }
 
-    data class Strings(
+    internal data class Strings(
         val users: UsersProcessor.Strings = UsersProcessor.Strings(),
     )
 
-    suspend fun launch(
+    internal suspend fun launch(
         scope: CoroutineScope,
         dependencies: Dependencies,
     ): Nothing {

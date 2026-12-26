@@ -54,7 +54,7 @@ class MainCircleUserPromptProjector(
             true.toMutableStateFlowAsInitial()
 
         @Composable
-        fun Content() {
+        internal fun Content() {
             SText(
                 text = model
                     .prompt
@@ -74,7 +74,7 @@ class MainCircleUserPromptProjector(
     }
 
     @Composable
-    fun Content(
+    internal fun Content(
         contentPadding: PaddingValues,
     ) {
         val localization = dependencies.localization

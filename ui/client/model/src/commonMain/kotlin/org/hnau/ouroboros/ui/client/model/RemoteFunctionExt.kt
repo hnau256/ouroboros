@@ -6,7 +6,7 @@ import arrow.core.Some
 import org.hnau.remotestate.client.invokeCatching
 import org.hnau.remotestate.common.RemoteFunction
 
-suspend fun <A, R> RemoteFunction<A, R>.invokeCatching(
+internal suspend fun <A, R> RemoteFunction<A, R>.invokeCatching(
     argument: A,
     networkErrorShower: NetworkErrorShower,
 ): Option<R> = invokeCatching(argument).fold(
@@ -17,6 +17,6 @@ suspend fun <A, R> RemoteFunction<A, R>.invokeCatching(
     ifRight = ::Some,
 )
 
-suspend fun <R> RemoteFunction<Unit, R>.invokeCatching(
+internal suspend fun <R> RemoteFunction<Unit, R>.invokeCatching(
     networkErrorShower: NetworkErrorShower,
 ): Option<R> = invokeCatching(Unit, networkErrorShower)

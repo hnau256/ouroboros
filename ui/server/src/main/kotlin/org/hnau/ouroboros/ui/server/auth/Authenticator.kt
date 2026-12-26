@@ -20,7 +20,7 @@ class Authenticator(
         val passwordCredentialsStorage: PasswordCredentialsStorage
     }
 
-    suspend fun authenticate(
+    internal suspend fun authenticate(
         credentials: Credentials,
     ): UserId? {
         val stored = dependencies

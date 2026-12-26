@@ -12,7 +12,7 @@ import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.actionOrCancelIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.ouroboros.dto.markdown.MarkDown
-import org.hnau.ouroboros.dto.user.UserPrompt
+import org.hnau.ouroboros.processor.api.user.UserPrompt
 import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
 import org.hnau.ouroboros.ui.client.model.invokeCatching
 import org.hnau.ouroboros.ui.common.LoggedState

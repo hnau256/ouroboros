@@ -17,9 +17,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.user.UserId
-import org.hnau.ouroboros.processor.UsersProcessor
-import org.hnau.ouroboros.processor.UsersProcessorDependenciesImpl
-import org.hnau.ouroboros.processor.circle.CircleConfig
+import org.hnau.ouroboros.processor.impl.UsersProcessor
+import org.hnau.ouroboros.processor.impl.UsersProcessorDependenciesImpl
+import org.hnau.ouroboros.processor.impl.circle.CircleConfig
 import org.hnau.ouroboros.ui.common.InstallationId
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.LogoutedState
@@ -36,10 +36,11 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 
-class UIServerTest {
+internal class UIServerTest {
 
     private fun credentials(
         login: String,
@@ -105,6 +106,8 @@ class UIServerTest {
                     scope = scope,
                     dependencies = UsersProcessorDependenciesImpl(
                         dbAccessor = dbAccessor,
+                        strings = UsersProcessor.Strings(),
+                        clock = Clock.System,
                         circleConfig = CircleConfig(maxIterations = 40),
                     ),
                 )

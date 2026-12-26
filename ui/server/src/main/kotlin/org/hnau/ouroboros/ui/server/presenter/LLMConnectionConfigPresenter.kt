@@ -17,13 +17,13 @@ import org.hnau.ouroboros.db.settings.Setting
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.llm.LLMProviderConfig
 import org.hnau.ouroboros.dto.llm.ModelId
-import org.hnau.ouroboros.koog.toConnection
-import org.hnau.ouroboros.processor.UserProcessor
+import org.hnau.ouroboros.koog.getModels
+import org.hnau.ouroboros.processor.impl.UserProcessor
 import org.hnau.ouroboros.ui.common.LLMConnectionConfigState
 import org.hnau.remotestate.common.toRemoteState
 
 @Loggable
-class LLMConnectionConfigPresenter(
+class LLMConnectionConfigPresenter internal constructor(
     scope: CoroutineScope,
     dependencies: Dependencies,
 ) {
@@ -72,7 +72,6 @@ class LLMConnectionConfigPresenter(
             scope = scope,
         ) {
             provider
-                .toConnection()
                 .getModels()
                 .fold(
                     onFailure = { error ->
@@ -136,7 +135,7 @@ class LLMConnectionConfigPresenter(
         },
     )
 
-    val state: LLMConnectionConfigState = LLMConnectionConfigState(
+    internal val state: LLMConnectionConfigState = LLMConnectionConfigState(
         connection = provider
             .mapWithScope(scope) { scope, providerOrNull ->
                 providerOrNull?.let { provider ->

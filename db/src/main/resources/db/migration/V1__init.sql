@@ -1,6 +1,7 @@
 CREATE TABLE users (
     user_id                 TEXT NOT NULL PRIMARY KEY,
     llm_connection_config   TEXT,
+    main_circle_user_prompt TEXT,
     memory                  TEXT
 );
 

@@ -20,9 +20,11 @@ import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.memory.MemoryRecord
 import org.hnau.ouroboros.dto.memory.MemoryRecordAgeValues
 import org.hnau.ouroboros.dto.user.UserId
+import org.hnau.ouroboros.dto.user.UserPrompt
 
 class Settings private constructor(
     val llmConnectionConfig: Setting<LLMConnectionConfig?>,
+    val mainCircleUserPrompt: Setting<UserPrompt?>,
     val memory: Setting<MemoryRecordAgeValues<List<MemoryRecord>>>,
 ) {
 
@@ -96,6 +98,16 @@ class Settings private constructor(
                         predicate = String::isNotEmpty,
                         restore = { "" }
                     ) + Json.toMapper(LLMConnectionConfig.serializer()).nullable,
+                    createDefaultValue = { null },
+                    writeToDB = writeToDB,
+                ),
+                mainCircleUserPrompt = createSetting(
+                    column = UserSettingsColumn.MainCircleUserPrompt,
+                    valuesFromDB = valuesFromDB,
+                    mapper = Mapper.takeIf(
+                        predicate = String::isNotEmpty,
+                        restore = { "" },
+                    ) + UserPrompt.stringMapper.nullable,
                     createDefaultValue = { null },
                     writeToDB = writeToDB,
                 ),

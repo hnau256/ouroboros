@@ -32,6 +32,7 @@ data class Localization(
     val logout: String = "Выйти",
     val settings: String = "Настройки",
     val llmConnectionConfig: String = "Подключение к LLM",
+    val mainCircleUserPrompt: String = "Промпт главного цикла",
     val llmProvider: String = "Провайдер",
     val chooseProvider: String = "Выберите провайдера",
     val deepSeek: String = "DeepSeek",

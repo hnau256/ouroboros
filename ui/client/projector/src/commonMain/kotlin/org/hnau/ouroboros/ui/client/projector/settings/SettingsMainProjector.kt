@@ -37,6 +37,7 @@ import org.hnau.ouroboros.ui.client.model.settings.SettingsMainModel
 import org.hnau.ouroboros.ui.client.model.settings.fold
 import org.hnau.ouroboros.ui.client.projector.Localization
 import org.hnau.ouroboros.ui.client.projector.settings.llmconnection.LLMConnectionProjector
+import org.hnau.ouroboros.ui.client.projector.settings.maincircle.MainCircleUserPromptProjector
 
 class SettingsMainProjector(
     private val model: SettingsMainModel,
@@ -49,11 +50,14 @@ class SettingsMainProjector(
         val localization: Localization
 
         fun llmConnectionConfig(): LLMConnectionProjector.Tab.Dependencies
+
+        fun mainCircleUserPrompt(): MainCircleUserPromptProjector.Tab.Dependencies
     }
 
     @SealUp(
         variants = [
             Variant(type = LLMConnectionProjector.Tab::class),
+            Variant(type = MainCircleUserPromptProjector.Tab::class),
         ],
     )
     interface Tab {
@@ -85,7 +89,17 @@ class SettingsMainProjector(
                         .localization
                         .llmConnectionConfig
                     title to projector
-                }
+                },
+                ifMainCircleUserPromptModelTab = { mainCircleUserPromptModel ->
+                    val projector = Tab.mainCircleUserPromptProjectorTab(
+                        model = mainCircleUserPromptModel,
+                        dependencies = dependencies.mainCircleUserPrompt(),
+                    )
+                    val title = dependencies
+                        .localization
+                        .mainCircleUserPrompt
+                    title to projector
+                },
             )
             TabInfo(
                 title = title,
@@ -131,6 +145,7 @@ class SettingsMainProjector(
                                             rememberVectorPainter(
                                                 projector.fold(
                                                     ifLlmConnectionProjectorTab = { Icons.Default.Key },
+                                                    ifMainCircleUserPromptProjectorTab = { Icons.Default.Key },
                                                 )
                                             )
                                         )

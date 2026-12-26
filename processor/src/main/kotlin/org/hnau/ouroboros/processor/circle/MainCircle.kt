@@ -15,6 +15,7 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowA
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.db.settings.Settings
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
+import org.hnau.ouroboros.dto.user.UserPrompt
 import org.hnau.ouroboros.processor.async.AsyncProcessor
 import org.hnau.ouroboros.processor.circle.tool.AlarmTool
 import org.hnau.ouroboros.processor.memory.Memory
@@ -39,6 +40,7 @@ class MainCircle(
             mailbox: Mailbox,
             asyncProcessor: AsyncProcessor,
             llmConnectionConfig: LLMConnectionConfig,
+            mainCircleUserPrompt: UserPrompt?,
         ): MainCircleIteration.Dependencies
 
         fun asyncProcessor(
@@ -141,6 +143,12 @@ class MainCircle(
             deferredMemory.await()
         }
 
+        val mainCircleUserPrompt = dependencies
+            .settings
+            .mainCircleUserPrompt
+            .value
+            .value
+
         onStateChanged(State.Working)
         MainCircleIteration
             .launch(
@@ -149,6 +157,7 @@ class MainCircle(
                     mailbox = dependencies.mailbox,
                     asyncProcessor = asyncProcessor,
                     llmConnectionConfig = llmConnectionConfig,
+                    mainCircleUserPrompt = mainCircleUserPrompt,
                 ),
                 updateMemory = memory::update,
             )

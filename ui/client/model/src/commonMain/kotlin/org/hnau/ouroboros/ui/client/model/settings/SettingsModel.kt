@@ -11,12 +11,15 @@ import org.hnau.commons.app.model.stack.goBackHandler
 import org.hnau.commons.app.model.stack.modelsOnly
 import org.hnau.commons.app.model.stack.plus
 import org.hnau.commons.app.model.stack.push
+import org.hnau.commons.app.model.stack.tryDropLast
 import org.hnau.commons.app.model.stack.withModels
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.LLMConnectionModel
+import org.hnau.ouroboros.dto.user.UserPrompt
+import org.hnau.ouroboros.ui.client.model.settings.maincircle.MainCircleUserPromptModel
 
 class SettingsModel(
     scope: CoroutineScope,
@@ -32,6 +35,8 @@ class SettingsModel(
         ): SettingsMainModel.Dependencies
 
         fun llmConnectionConfig(): LLMConnectionModel.Dependencies
+
+        fun mainCircleUserPrompt(): MainCircleUserPromptModel.Dependencies
     }
 
     @SealUp(
@@ -45,6 +50,7 @@ class SettingsModel(
         @SealUp(
             variants = [
                 Variant(type = LLMConnectionModel::class),
+                Variant(type = MainCircleUserPromptModel::class),
             ],
         )
         interface Page {
@@ -74,6 +80,7 @@ class SettingsModel(
         @SealUp(
             variants = [
                 Variant(type = LLMConnectionModel.Skeleton::class),
+                Variant(type = MainCircleUserPromptModel.Skeleton::class),
             ],
             serializable = true,
         )
@@ -94,7 +101,10 @@ class SettingsModel(
 
         companion object {
 
-            fun create(target: SettingsTab?): Skeleton {
+            fun create(
+                target: SettingsTab?,
+                initialMainCircleUserPrompt: UserPrompt?,
+            ): Skeleton {
                 val baseStack = NonEmptyStack<SettingsModelElementSkeleton>(
                     tail = ElementSkeleton.main,
                 )
@@ -104,7 +114,16 @@ class SettingsModel(
                             baseStack + ElementSkeleton.settingsModelElementSkeletonPage(
                                 ElementSkeleton.Page.llmConnectionModelSkeleton()
                             )
-                        }
+                        },
+                        ifMainCircleUserPrompt = {
+                            baseStack + ElementSkeleton.settingsModelElementSkeletonPage(
+                                ElementSkeleton.Page.mainCircleUserPromptModelSkeleton(
+                                    MainCircleUserPromptModel.Skeleton.create(
+                                        prompt = initialMainCircleUserPrompt,
+                                    )
+                                )
+                            )
+                        },
                     )
                     ?: baseStack
                 return Skeleton(
@@ -156,7 +175,15 @@ class SettingsModel(
                             skeleton = llmConnectionConfigSkeleton,
                             dependencies = dependencies.llmConnectionConfig(),
                         )
-                    }
+                    },
+                    ifMainCircleUserPromptModelSkeleton = { mainCircleUserPromptSkeleton ->
+                        Element.Page.mainCircleUserPromptModel(
+                            scope = modelScope,
+                            skeleton = mainCircleUserPromptSkeleton,
+                            dependencies = dependencies.mainCircleUserPrompt(),
+                            close = { skeleton.stack.tryDropLast() },
+                        )
+                    },
                 )
             )
         },

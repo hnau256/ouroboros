@@ -3,6 +3,7 @@ package org.hnau.ouroboros.ui.server.presenter
 import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.db.settings.Setting
+import org.hnau.ouroboros.processor.UserProcessor
 import org.hnau.ouroboros.ui.common.MutableRemoteState
 import org.hnau.ouroboros.ui.common.SettingsState
 import org.hnau.remotestate.common.toRemoteState
@@ -16,6 +17,8 @@ class SettingsPresenter(
     @Pipe
     interface Dependencies {
 
+        val userProcessor: UserProcessor
+
         fun llmConnectionConfig(): LLMConnectionConfigPresenter.Dependencies
     }
 
@@ -24,11 +27,18 @@ class SettingsPresenter(
             scope = scope,
             dependencies = dependencies.llmConnectionConfig(),
         ).state,
+        mainCircleUserPrompt = dependencies
+            .userProcessor
+            .settings
+            .mainCircleUserPrompt
+            .toMutableRemoteState(),
         logout = { logout() },
     )
 
     private fun <T> Setting<T>.toMutableRemoteState(): MutableRemoteState<T> = MutableRemoteState(
         current = value.toRemoteState(),
-        update = { update { newValue -> newValue to Unit } }
+        update = { newValue ->
+            this.update { _ -> newValue to Unit }
+        },
     )
 }

@@ -13,6 +13,7 @@ import org.hnau.ouroboros.ui.client.model.settings.SettingsModel
 import org.hnau.ouroboros.ui.client.model.settings.SettingsModelElement
 import org.hnau.ouroboros.ui.client.model.settings.fold
 import org.hnau.ouroboros.ui.client.projector.settings.llmconnection.LLMConnectionProjector
+import org.hnau.ouroboros.ui.client.projector.settings.maincircle.MainCircleUserPromptProjector
 
 class SettingsProjector(
     private val scope: CoroutineScope,
@@ -26,6 +27,8 @@ class SettingsProjector(
         fun main(): SettingsMainProjector.Dependencies
 
         fun llmConnectionConfig(): LLMConnectionProjector.Dependencies
+
+        fun mainCircleUserPrompt(): MainCircleUserPromptProjector.Dependencies
     }
 
     @SealUp(
@@ -39,6 +42,7 @@ class SettingsProjector(
         @SealUp(
             variants = [
                 Variant(type = LLMConnectionProjector::class),
+                Variant(type = MainCircleUserPromptProjector::class),
             ],
         )
         interface Page {
@@ -81,7 +85,13 @@ class SettingsProjector(
                                         model = lLMConnectionConfigModel,
                                         dependencies = dependencies.llmConnectionConfig(),
                                     )
-                                }
+                                },
+                                ifMainCircleUserPromptModel = { mainCircleUserPromptModel ->
+                                    Element.Page.mainCircleUserPromptProjector(
+                                        model = mainCircleUserPromptModel,
+                                        dependencies = dependencies.mainCircleUserPrompt(),
+                                    )
+                                },
                             ),
                         )
                     },

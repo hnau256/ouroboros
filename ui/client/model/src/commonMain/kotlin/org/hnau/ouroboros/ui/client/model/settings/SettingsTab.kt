@@ -7,4 +7,4 @@ import org.hnau.commons.gen.fold.annotations.Fold
 @EnumValues(
     serializable = true,
 )
-enum class SettingsTab { LLMConfig }
+enum class SettingsTab { LLMConfig, MainCircleUserPrompt }

@@ -117,6 +117,13 @@ class LoggedModel(
                     ElementSkeleton.settingsModelSkeleton(
                         SettingsModel.Skeleton.create(
                             target = target,
+                            initialMainCircleUserPrompt = dependencies
+                                .loggedState
+                                .settings
+                                .mainCircleUserPrompt
+                                .current
+                                .state
+                                .value,
                         )
                     ),
                 )

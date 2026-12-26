@@ -1,0 +1,139 @@
+package org.hnau.ouroboros.ui.client.projector.settings.maincircle
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import kotlinx.coroutines.flow.StateFlow
+import org.hnau.commons.app.projector.fractal.SButton
+import org.hnau.commons.app.projector.fractal.SContentWithActions
+import org.hnau.commons.app.projector.fractal.SIcon
+import org.hnau.commons.app.projector.fractal.SItem
+import org.hnau.commons.app.projector.fractal.SPanel
+import org.hnau.commons.app.projector.fractal.SScreen
+import org.hnau.commons.app.projector.fractal.STextField
+import org.hnau.commons.app.projector.fractal.SText
+import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
+import org.hnau.commons.app.projector.fractal.table.lazy.cell
+import org.hnau.commons.app.projector.utils.Drawable
+import org.hnau.commons.app.projector.utils.collectAsMutableAccessor
+import org.hnau.commons.app.projector.utils.Orientation
+import org.hnau.commons.app.projector.utils.TitleOrIcon
+import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
+import org.hnau.ouroboros.ui.client.model.settings.maincircle.MainCircleUserPromptModel
+import org.hnau.ouroboros.ui.client.projector.Localization
+
+class MainCircleUserPromptProjector(
+    private val model: MainCircleUserPromptModel,
+    private val dependencies: Dependencies,
+) {
+
+    class Tab(
+        private val model: MainCircleUserPromptModel.Tab,
+        private val dependencies: Dependencies,
+    ) {
+
+        @Pipe
+        interface Dependencies {
+
+            val localization: Localization
+        }
+
+        val isSuccess: StateFlow<Boolean> =
+            true.toMutableStateFlowAsInitial()
+
+        @Composable
+        fun Content() {
+            SText(
+                text = model
+                    .prompt
+                    .collectAsState()
+                    .value
+                    ?.markDown
+                    ?.text
+                    ?: dependencies.localization.notConfigured,
+            )
+        }
+    }
+
+    @Pipe
+    interface Dependencies {
+
+        val localization: Localization
+    }
+
+    @Composable
+    fun Content(
+        contentPadding: PaddingValues,
+    ) {
+        val localization = dependencies.localization
+        SScreen(
+            contentPadding = contentPadding,
+            title = { SText(localization.mainCircleUserPrompt) },
+        ) {
+            SContentWithActions(
+                content = {
+                    SLazyTable(
+                        orientation = Orientation.Vertical,
+                    ) {
+                        cell(key = "main_circle_user_prompt") {
+                            SPanel(
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                SItem(
+                                    startAccessory = {
+                                        SIcon(Drawable.Vector(Icons.Default.Key))
+                                    },
+                                    topAccessory = {
+                                        SText(localization.mainCircleUserPrompt)
+                                    },
+                                ) {
+                                    var input: String by model
+                                        .input
+                                        .collectAsMutableAccessor()
+                                    STextField(
+                                        value = input,
+                                        onValueChanged = { input = it },
+                                        keyboardOptions = KeyboardOptions(
+                                            capitalization = KeyboardCapitalization.Sentences,
+                                            autoCorrectEnabled = true,
+                                            keyboardType = KeyboardType.Text,
+                                            imeAction = ImeAction.Default,
+                                        ),
+                                        lineLimits = TextFieldLineLimits.MultiLine(
+                                            minHeightInLines = 3,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                actions = {
+                    SButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        actionOrElseOrDisabled = model
+                            .save
+                            .collectAsState()
+                            .value,
+                        titleOrIcon = TitleOrIcon.Both(
+                            title = localization.save,
+                            icon = Drawable.Vector(Icons.Default.Save),
+                        ),
+                    )
+                },
+            )
+        }
+    }
+}

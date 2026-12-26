@@ -7,5 +7,6 @@ internal enum class UserSettingsColumn(
     val columnName: String,
 ) {
     LLMConnectionConfig("llm_connection_config"),
+    MainCircleUserPrompt("main_circle_user_prompt"),
     Memory("memory"),
 }

@@ -13,6 +13,7 @@ import org.hnau.commons.kotlin.coroutines.actionOrInProgressIfExecuting
 import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
 import org.hnau.ouroboros.ui.client.model.invokeCatching
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.LLMConnectionModel
+import org.hnau.ouroboros.ui.client.model.settings.maincircle.MainCircleUserPromptModel
 import org.hnau.ouroboros.ui.common.LoggedState
 
 class SettingsMainModel(
@@ -30,11 +31,14 @@ class SettingsMainModel(
         val networkErrorShower: NetworkErrorShower
 
         fun llmConnectionConfig(): LLMConnectionModel.Tab.Dependencies
+
+        fun mainCircleUserPrompt(): MainCircleUserPromptModel.Tab.Dependencies
     }
 
     @SealUp(
         variants = [
             Variant(type = LLMConnectionModel.Tab::class),
+            Variant(type = MainCircleUserPromptModel.Tab::class),
         ],
     )
     interface Tab {
@@ -57,7 +61,19 @@ class SettingsMainModel(
                         )
                     }
                     model to createPageSkeleton
-                }
+                },
+                ifMainCircleUserPrompt = {
+                    val model = Tab.mainCircleUserPromptModelTab(
+                        dependencies = dependencies.mainCircleUserPrompt(),
+                        scope = scope,
+                    )
+                    val createPageSkeleton: () -> SettingsModelElementSkeletonPage = {
+                        SettingsModel.ElementSkeleton.Page.mainCircleUserPromptModelSkeleton(
+                            model.tab.createPageSkeleton()
+                        )
+                    }
+                    model to createPageSkeleton
+                },
             )
             val open = {
                 val skeleton = createPageSkeleton()

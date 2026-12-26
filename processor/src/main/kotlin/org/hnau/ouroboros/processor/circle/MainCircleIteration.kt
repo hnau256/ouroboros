@@ -11,6 +11,7 @@ import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.dto.memory.MemoryRecord
 import org.hnau.ouroboros.dto.memory.MemoryRecordAgeValues
+import org.hnau.ouroboros.dto.user.UserPrompt
 import org.hnau.ouroboros.koog.withAIAgentBuilder
 import org.hnau.ouroboros.processor.async.AsyncProcessor
 import org.hnau.ouroboros.processor.changes.CompositeDeferredChanges
@@ -30,6 +31,8 @@ data object MainCircleIteration {
         val asyncProcessor: AsyncProcessor
 
         val llmConnectionConfig: LLMConnectionConfig
+
+        val mainCircleUserPrompt: UserPrompt?
 
         val mailbox: Mailbox
 
@@ -122,12 +125,22 @@ data object MainCircleIteration {
                 }
             }
 
+        val systemPrompt = listOfNotNull(
+            CirclePrompt.System.text,
+            dependencies
+                .mainCircleUserPrompt
+                ?.markDown
+                ?.text
+                ?.trim()
+                ?.takeIf(String::isNotEmpty),
+        ).joinToString(separator = "\n\n")
+
         dependencies
             .llmConnectionConfig
             .withAIAgentBuilder { aiAgentBuilder ->
                 runCatchingCancellable {
                     aiAgentBuilder
-                        .systemPrompt(CirclePrompt.System.text)
+                        .systemPrompt(systemPrompt)
                         .toolRegistry(tools)
                         .functionalStrategy(circleStrategy)
                         .build()

@@ -16,7 +16,7 @@ import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.message.MessageToUser
 import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.dto.utils.toTimestampedMap
-import org.hnau.ouroboros.processor.attension.AttentionType
+import org.hnau.ouroboros.dto.attention.Attention
 import org.hnau.ouroboros.processor.circle.tool.SendMessageToUserTool
 import org.hnau.ouroboros.processor.circle.tool.ToolInfo
 import kotlin.time.Clock
@@ -45,14 +45,14 @@ class Mailbox internal constructor(
         messages.update { emptyList() }
     }
 
-    val attentions: StateFlow<Map<Instant, AttentionType.Message>> = messages.mapState(
+    val attentions: StateFlow<Map<Instant, Attention.Message>> = messages.mapState(
         scope = scope,
     ) { messagesList ->
         messagesList
             .toTimestampedMap()
             .mapValues { timestampedMessage ->
                 (val timestamp = key, val message = value) = timestampedMessage
-                AttentionType.Message(
+                Attention.Message(
                     message = Timestamped(timestamp, message),
                     markAsRead = {
                         dependencies.factory.markAsRead(timestamp)

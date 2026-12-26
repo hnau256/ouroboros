@@ -18,7 +18,7 @@ import org.hnau.ouroboros.db.settings.Settings
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.user.UserPrompt
 import org.hnau.ouroboros.processor.async.AsyncProcessor
-import org.hnau.ouroboros.processor.attension.AttentionType
+import org.hnau.ouroboros.dto.attention.Attention
 import org.hnau.ouroboros.processor.circle.tool.AlarmTool
 import org.hnau.ouroboros.processor.memory.Memory
 import kotlin.time.Clock
@@ -122,15 +122,15 @@ class MainCircle(
         )
     }
 
-    val attentions: StateFlow<Map<Instant, AttentionType>> = state.mapState(
+    val attentions: StateFlow<Map<Instant, Attention>> = state.mapState(
         scope = scope,
     ) { state ->
         state
             .fold(
                 ifWorking = { null },
                 ifWaitingForNewMemoryRecords = { null },
-                ifIterationError = AttentionType::MainCircleIterationError,
-                ifWaitingForLLMConfig = { AttentionType.LLMConnectionIsNotConfigured },
+                ifIterationError = Attention::MainCircleIterationError,
+                ifWaitingForLLMConfig = { Attention.LLMConnectionIsNotConfigured },
             )
             .foldNullable(
                 ifNull = { emptyMap() },

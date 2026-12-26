@@ -87,5 +87,10 @@ class LoggedPresenter(
                     .markAllAsRead()
             },
         ),
+        attentions = dependencies
+            .userProcessor
+            .mainCircle
+            .attentions
+            .toRemoteMap(),
     )
 }

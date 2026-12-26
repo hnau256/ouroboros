@@ -7,7 +7,7 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
 import org.hnau.ouroboros.db.settings.Settings
 import org.hnau.ouroboros.dto.utils.plusOrIncrease
-import org.hnau.ouroboros.processor.attension.AttentionType
+import org.hnau.ouroboros.dto.attention.Attention
 import org.hnau.ouroboros.processor.circle.Mailbox
 import org.hnau.ouroboros.processor.circle.MainCircle
 import kotlin.time.Instant
@@ -58,14 +58,14 @@ class UserProcessor internal constructor(
         ),
     )
 
-    val attentions: StateFlow<Map<Instant, AttentionType>> = derivedStateFlowOf(scope) {
+    val attentions: StateFlow<Map<Instant, Attention>> = derivedStateFlowOf(scope) {
         val sources = nonEmptyListOf(
             mailbox.attentions.state,
             mainCircle.attentions.state
         )
         sources.tail.fold(
             initial = sources.head,
-            operation = Map<Instant, AttentionType>::plusOrIncrease,
+            operation = Map<Instant, Attention>::plusOrIncrease,
         )
     }
 }

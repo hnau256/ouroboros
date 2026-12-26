@@ -3,6 +3,7 @@ package org.hnau.ouroboros.app
 import kotlinx.coroutines.runBlocking
 import org.hnau.ouroboros.processor.circle.CircleConfig
 import java.io.File
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 
 fun main(): Unit = runBlocking {
@@ -17,6 +18,7 @@ fun main(): Unit = runBlocking {
             sessionLifetime = 30.days,
             uiServerPort = 42759,
             strings = App.Strings(),
+            clock = Clock.System,
         )
     )
 }

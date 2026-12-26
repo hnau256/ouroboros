@@ -11,14 +11,18 @@ import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
+import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.db.settings.Settings
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.user.UserPrompt
 import org.hnau.ouroboros.processor.async.AsyncProcessor
+import org.hnau.ouroboros.processor.attension.AttentionType
 import org.hnau.ouroboros.processor.circle.tool.AlarmTool
 import org.hnau.ouroboros.processor.memory.Memory
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 class MainCircle(
     scope: CoroutineScope,
@@ -27,6 +31,8 @@ class MainCircle(
 
     @Pipe
     interface Dependencies {
+
+        val clock: Clock
 
         val settings: Settings
 
@@ -114,6 +120,26 @@ class MainCircle(
                 )
             }
         )
+    }
+
+    val attentions: StateFlow<Map<Instant, AttentionType>> = state.mapState(
+        scope = scope,
+    ) { state ->
+        state
+            .fold(
+                ifWorking = { null },
+                ifWaitingForNewMemoryRecords = { null },
+                ifIterationError = AttentionType::MainCircleIterationError,
+                ifWaitingForLLMConfig = { AttentionType.LLMConnectionIsNotConfigured },
+            )
+            .foldNullable(
+                ifNull = { emptyMap() },
+                ifNotNull = { error ->
+                    mapOf(
+                        dependencies.clock.now() to error,
+                    )
+                }
+            )
     }
 
     private fun launchIterations(

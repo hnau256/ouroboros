@@ -16,6 +16,7 @@ fun main(): Unit = runBlocking {
             ),
             sessionLifetime = 30.days,
             uiServerPort = 42759,
+            strings = App.Strings(),
         )
     )
 }

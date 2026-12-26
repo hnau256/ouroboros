@@ -19,8 +19,11 @@ data object App {
 
         val circleConfig: CircleConfig
 
+        val strings: Strings
+
         fun usersProcessor(
             dbAccessor: DBAccessor,
+            strings: UsersProcessor.Strings,
         ): UsersProcessor.Dependencies
 
         fun handleServer(
@@ -30,6 +33,10 @@ data object App {
 
         companion object
     }
+
+    data class Strings(
+        val users: UsersProcessor.Strings = UsersProcessor.Strings(),
+    )
 
     suspend fun launch(
         scope: CoroutineScope,
@@ -44,6 +51,7 @@ data object App {
             scope = scope,
             dependencies = dependencies.usersProcessor(
                 dbAccessor = dbAccessor,
+                strings = dependencies.strings.users,
             ),
         )
 

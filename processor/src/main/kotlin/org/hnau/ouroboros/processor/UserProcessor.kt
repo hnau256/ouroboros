@@ -18,14 +18,21 @@ class UserProcessor internal constructor(
 
         val mailboxFactory: Mailbox.Factory
 
+        val strings: Strings
+
         fun mailbox(
             factory: Mailbox.Factory,
         ): Mailbox.Dependencies
 
         fun mainCircle(
             mailbox: Mailbox,
+            strings: MainCircle.Strings,
         ): MainCircle.Dependencies
     }
+
+    data class Strings(
+        val mainCircle: MainCircle.Strings = MainCircle.Strings(),
+    )
 
     val settings: Settings
         get() = dependencies.settings
@@ -40,6 +47,7 @@ class UserProcessor internal constructor(
         scope = scope,
         dependencies = dependencies.mainCircle(
             mailbox = mailbox,
+            strings = dependencies.strings.mainCircle,
         ),
     )
 }

@@ -34,6 +34,12 @@ class MainCircle(
 
         val mailbox: Mailbox
 
+        val strings: Strings
+
+        fun alarmTool(
+            strings: AlarmTool.Strings,
+        ): AlarmTool.Dependencies
+
         fun memory(): Memory.Dependencies
 
         fun circle(
@@ -47,6 +53,10 @@ class MainCircle(
             memory: Memory,
         ): AsyncProcessor.Dependencies
     }
+
+    data class Strings(
+        val alarmTool: AlarmTool.Strings = AlarmTool.Strings(),
+    )
 
     @Fold
     sealed interface State {
@@ -79,7 +89,11 @@ class MainCircle(
         asyncToolInfos = listOf(
             KeyValue(
                 key = AlarmTool.id,
-                value = AlarmTool.createAsync(),
+                value = AlarmTool.createAsync(
+                    dependencies = dependencies.alarmTool(
+                        strings = dependencies.strings.alarmTool,
+                    )
+                ),
             )
         ),
     )

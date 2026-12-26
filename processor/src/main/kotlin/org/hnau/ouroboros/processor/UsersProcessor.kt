@@ -26,6 +26,8 @@ class UsersProcessor private constructor(
 
         val dbAccessor: DBAccessor
 
+        val strings: Strings
+
         fun asyncRegistryFactory(
             userId: UserId,
         ): AsyncRegistry.Factory.Dependencies
@@ -38,8 +40,13 @@ class UsersProcessor private constructor(
             settings: Settings,
             asyncRegistryFactory: AsyncRegistry.Factory,
             mailboxFactory: Mailbox.Factory,
+            strings: UserProcessor.Strings,
         ): UserProcessor.Dependencies
     }
+
+    data class Strings(
+        val user: UserProcessor.Strings = UserProcessor.Strings(),
+    )
 
     private val accessMutex = Mutex()
 
@@ -123,6 +130,7 @@ class UsersProcessor private constructor(
                 settings = settings,
                 asyncRegistryFactory = asyncRegistryFactory,
                 mailboxFactory = mailboxFactory,
+                strings = dependencies.strings.user,
             ),
         )
     }

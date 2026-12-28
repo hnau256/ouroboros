@@ -16,7 +16,6 @@ import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.llmProviderChooseModelSkeleton
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.type.DeepSeekConfigModel
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.type.OllamaConfigModel
 

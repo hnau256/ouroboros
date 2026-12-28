@@ -3,9 +3,9 @@ package org.hnau.ouroboros.ui.client.model.server
 import arrow.core.Either
 import arrow.core.raise.either
 import arrow.core.raise.ensure
-import kotlin.jvm.JvmInline
 import kotlinx.serialization.Serializable
 import org.hnau.commons.gen.fold.annotations.Fold
+import kotlin.jvm.JvmInline
 
 @Serializable
 @JvmInline

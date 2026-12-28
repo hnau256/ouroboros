@@ -6,9 +6,12 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.app.utils.server.HandleUIServerDependencies
 import org.hnau.ouroboros.app.utils.server.handleUIServer
 import org.hnau.ouroboros.db.utils.DBAccessor
-import org.hnau.ouroboros.processor.impl.UsersProcessor
-import org.hnau.ouroboros.processor.impl.circle.CircleConfig
+import org.hnau.ouroboros.processor.api.UsersProcessor
+import org.hnau.ouroboros.processor.api.circle.CircleConfig
+import org.hnau.ouroboros.processor.impl.UsersProcessorImplDependenciesInputs
+import org.hnau.ouroboros.processor.impl.create
 import java.io.File
+import kotlin.time.Clock
 
 internal data object App {
 
@@ -21,10 +24,7 @@ internal data object App {
 
         val strings: Strings
 
-        fun usersProcessor(
-            dbAccessor: DBAccessor,
-            strings: UsersProcessor.Strings,
-        ): UsersProcessor.Dependencies
+        val clock: Clock
 
         fun handleServer(
             dbAccessor: DBAccessor,
@@ -49,9 +49,11 @@ internal data object App {
 
         val usersProcessor = UsersProcessor.create(
             scope = scope,
-            dependencies = dependencies.usersProcessor(
+            inputs = UsersProcessorImplDependenciesInputs(
                 dbAccessor = dbAccessor,
                 strings = dependencies.strings.users,
+                clock = dependencies.clock,
+                circleConfig = dependencies.circleConfig,
             ),
         )
 

@@ -17,17 +17,17 @@ import org.hnau.commons.kotlin.foldNullable
 import org.hnau.commons.kotlin.it
 import org.hnau.ouroboros.db.ToolId
 import org.hnau.ouroboros.dto.markdown.MarkDown
+import org.hnau.ouroboros.processor.api.circle.CircleConfig
 import org.hnau.ouroboros.processor.impl.changes.DeferredChanges
-import org.hnau.ouroboros.processor.impl.circle.CircleConfig
 import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
 
 
-class CircleStrategy internal constructor(
+internal class CircleStrategy internal constructor(
     private val dependencies: Dependencies,
 ) : AIAgentFunctionalStrategy<String, Unit> {
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         val circleConfig: CircleConfig
 

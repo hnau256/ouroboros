@@ -12,7 +12,7 @@ import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
 import org.hnau.ouroboros.processor.impl.memory.dto.MemoryRecordId
 import org.hnau.ouroboros.processor.impl.memory.dto.markDown
 
-class CircleMemory internal constructor(
+internal class CircleMemory internal constructor(
     private val initialRecords: MemoryRecordAgeValues<List<MemoryRecord>>,
     dependencies: Dependencies,
     updateMemory: suspend (
@@ -43,7 +43,7 @@ class CircleMemory internal constructor(
     )
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         fun tools(
             circleMemoryStateUpdater: CircleMemoryStateUpdater,

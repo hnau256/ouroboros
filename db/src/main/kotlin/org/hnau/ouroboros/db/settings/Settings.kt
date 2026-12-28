@@ -17,9 +17,9 @@ import org.hnau.commons.kotlin.mapper.toMapper
 import org.hnau.ouroboros.db.readUsersWithSettings
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
+import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
 import org.hnau.ouroboros.processor.api.memory.MemoryRecordAgeValues
-import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.api.user.UserPrompt
 
 class Settings private constructor(

@@ -1,6 +1,7 @@
 package org.hnau.ouroboros.processor.impl.circle
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import org.hnau.commons.gen.pipe.annotations.Pipe
@@ -13,22 +14,23 @@ import org.hnau.ouroboros.db.message.insertMessageToUser
 import org.hnau.ouroboros.db.message.markAllMessagesToUserAsRead
 import org.hnau.ouroboros.db.message.readUnreadMessagesToUser
 import org.hnau.ouroboros.db.utils.DBAccessor
-import org.hnau.ouroboros.processor.api.message.MessageToUser
 import org.hnau.ouroboros.dto.user.UserId
-import org.hnau.ouroboros.processor.api.utils.toTimestampedMap
 import org.hnau.ouroboros.processor.api.attention.Attention
+import org.hnau.ouroboros.processor.api.circle.Mailbox
+import org.hnau.ouroboros.processor.api.message.MessageToUser
+import org.hnau.ouroboros.processor.api.utils.toTimestampedMap
 import org.hnau.ouroboros.processor.impl.circle.tool.SendMessageToUserTool
 import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-class Mailbox internal constructor(
+internal class MailboxImpl(
     scope: CoroutineScope,
     private val dependencies: Dependencies,
 ) {
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         val factory: Factory
 
@@ -37,15 +39,10 @@ class Mailbox internal constructor(
         ): SendMessageToUserTool.Dependencies
     }
 
-    val messages: StateFlow<List<Timestamped<MessageToUser>>> field =
-    dependencies.factory.initialMessages.toMutableStateFlowAsInitial()
+    private val messages: MutableStateFlow<List<Timestamped<MessageToUser>>> =
+        dependencies.factory.initialMessages.toMutableStateFlowAsInitial()
 
-    suspend fun markAllAsRead() {
-        dependencies.factory.markAllAsReadInDB()
-        messages.update { emptyList() }
-    }
-
-    internal val attentions: StateFlow<Map<Instant, Attention.Message>> = messages.mapState(
+    private val attentions: StateFlow<Map<Instant, Attention.Message>> = messages.mapState(
         scope = scope,
     ) { messagesList ->
         messagesList
@@ -61,34 +58,40 @@ class Mailbox internal constructor(
                                 itemTimestamp != timestamp
                             }
                         }
-                    }
+                    },
                 )
             }
     }
 
-    internal val tools: List<KeyValue<ToolId, ToolInfo<*, *>>> = listOf(
+    val api: Mailbox = Mailbox(
+        messages = messages,
+        attentions = attentions,
+        markAllAsRead = {
+            dependencies.factory.markAllAsReadInDB()
+            messages.update { emptyList() }
+        },
+        send = { message ->
+            val timestampedMessage = Timestamped(
+                timestamp = Clock.System.now(),
+                value = message,
+            )
+            dependencies.factory.addToDB(timestampedMessage)
+            messages.update { currentMessages -> currentMessages + timestampedMessage }
+        },
+    )
+
+    val tools: List<KeyValue<ToolId, ToolInfo<*, *>>> = listOf(
         KeyValue(
             key = SendMessageToUserTool.id,
             value = SendMessageToUserTool.create(
                 dependencies = dependencies.sendMessageTool(
-                    send = ::send,
+                    send = api.send,
                 ),
             ),
         ),
     )
 
-    private suspend fun send(
-        message: MessageToUser,
-    ) {
-        val timestampedMessage = Timestamped(
-            timestamp = Clock.System.now(),
-            value = message,
-        )
-        dependencies.factory.addToDB(timestampedMessage)
-        messages.update { currentMessages -> currentMessages + timestampedMessage }
-    }
-
-    data class Factory(
+    internal data class Factory(
         internal val initialMessages: List<Timestamped<MessageToUser>>,
         internal val addToDB: suspend (Timestamped<MessageToUser>) -> Unit,
         internal val markAllAsReadInDB: suspend () -> Unit,
@@ -96,7 +99,7 @@ class Mailbox internal constructor(
     ) {
 
         @Pipe
-        interface Dependencies {
+        internal interface Dependencies {
 
             val dbAccessor: DBAccessor
 

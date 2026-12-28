@@ -3,10 +3,10 @@ package org.hnau.ouroboros.ui.server.presenter
 import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
+import org.hnau.ouroboros.processor.api.UserProcessor
+import org.hnau.ouroboros.processor.api.circle.MainCircle
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
 import org.hnau.ouroboros.processor.api.memory.MemoryRecordAge
-import org.hnau.ouroboros.processor.impl.UserProcessor
-import org.hnau.ouroboros.processor.impl.circle.MainCircle
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.MemoryState
 import org.hnau.ouroboros.ui.common.MessagesState

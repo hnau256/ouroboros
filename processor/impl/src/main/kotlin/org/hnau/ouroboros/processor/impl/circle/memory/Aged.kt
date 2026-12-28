@@ -2,7 +2,7 @@ package org.hnau.ouroboros.processor.impl.circle.memory
 
 import org.hnau.ouroboros.processor.api.memory.MemoryRecordAge
 
-data class Aged<out T>(
+internal data class Aged<out T>(
     internal val age: MemoryRecordAge,
     internal val value: T,
 ) {

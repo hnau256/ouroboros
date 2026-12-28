@@ -17,9 +17,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.user.UserId
-import org.hnau.ouroboros.processor.impl.UsersProcessor
-import org.hnau.ouroboros.processor.impl.UsersProcessorDependenciesImpl
-import org.hnau.ouroboros.processor.impl.circle.CircleConfig
+import org.hnau.ouroboros.processor.api.UsersProcessor
+import org.hnau.ouroboros.processor.api.circle.CircleConfig
+import org.hnau.ouroboros.processor.impl.UsersProcessorImplDependenciesInputs
+import org.hnau.ouroboros.processor.impl.create
 import org.hnau.ouroboros.ui.common.InstallationId
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.LogoutedState
@@ -104,7 +105,7 @@ internal class UIServerTest {
                 val dbAccessor = DBAccessor.create(databaseFile = dbFile)
                 val usersProcessor = UsersProcessor.create(
                     scope = scope,
-                    dependencies = UsersProcessorDependenciesImpl(
+                    inputs = UsersProcessorImplDependenciesInputs(
                         dbAccessor = dbAccessor,
                         strings = UsersProcessor.Strings(),
                         clock = Clock.System,

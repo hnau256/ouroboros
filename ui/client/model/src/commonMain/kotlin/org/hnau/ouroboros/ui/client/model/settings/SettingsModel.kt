@@ -17,8 +17,8 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.ouroboros.ui.client.model.settings.llmconnection.LLMConnectionModel
 import org.hnau.ouroboros.processor.api.user.UserPrompt
+import org.hnau.ouroboros.ui.client.model.settings.llmconnection.LLMConnectionModel
 import org.hnau.ouroboros.ui.client.model.settings.maincircle.MainCircleUserPromptModel
 
 class SettingsModel(

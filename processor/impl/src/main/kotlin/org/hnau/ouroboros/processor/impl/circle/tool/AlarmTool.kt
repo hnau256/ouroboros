@@ -4,36 +4,23 @@ import kotlinx.serialization.Serializable
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.db.ToolId
 import org.hnau.ouroboros.dto.markdown.MarkDown
+import org.hnau.ouroboros.processor.api.circle.AlarmToolStrings
 import org.hnau.ouroboros.processor.impl.async.AsyncToolInfo
-import kotlin.time.Instant
 
-data object AlarmTool {
+internal data object AlarmTool {
 
     internal val id: ToolId = ToolId("alarm")
 
     @Serializable
-    data class Argument(
+    internal data class Argument(
         internal val timestamp: Timestamp,
     )
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
-        val strings: Strings
+        val strings: AlarmToolStrings
     }
-
-    data class Strings(
-        internal val description: MarkDown = MarkDown(
-            "Set an alarm for the given time. " +
-                    "When it fires, the result is delivered as a new event.",
-        ),
-        internal val argumentDescription: (Argument) -> MarkDown = { argument ->
-            MarkDown("Alarm at ${argument.timestamp.instant}")
-        },
-        internal val responseDescription: (Instant) -> MarkDown = { instant ->
-            MarkDown("Alarm fired at $instant.")
-        },
-    )
 
     internal fun create(
         dependencies: Dependencies,
@@ -53,7 +40,7 @@ data object AlarmTool {
         ),
         argumentSerializer = Argument.serializer(),
         argumentDescriber = { argument ->
-            dependencies.strings.argumentDescription(argument)
+            dependencies.strings.argumentDescription(argument.timestamp.instant)
         },
         responseDescriber = ::MarkDown,
     )

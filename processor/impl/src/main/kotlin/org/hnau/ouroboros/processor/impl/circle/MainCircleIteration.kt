@@ -9,10 +9,10 @@ import org.hnau.commons.kotlin.coroutines.runCatchingCancellable
 import org.hnau.ouroboros.db.ToolId
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.markdown.MarkDown
+import org.hnau.ouroboros.koog.withAIAgentBuilder
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
 import org.hnau.ouroboros.processor.api.memory.MemoryRecordAgeValues
 import org.hnau.ouroboros.processor.api.user.UserPrompt
-import org.hnau.ouroboros.koog.withAIAgentBuilder
 import org.hnau.ouroboros.processor.impl.async.AsyncProcessor
 import org.hnau.ouroboros.processor.impl.changes.CompositeDeferredChanges
 import org.hnau.ouroboros.processor.impl.changes.DeferredChanges
@@ -23,10 +23,10 @@ import org.hnau.ouroboros.processor.impl.circle.tool.createTool
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
-data object MainCircleIteration {
+internal data object MainCircleIteration {
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         val asyncProcessor: AsyncProcessor
 
@@ -34,7 +34,7 @@ data object MainCircleIteration {
 
         val mainCircleUserPrompt: UserPrompt?
 
-        val mailbox: Mailbox
+        val mailbox: MailboxImpl
 
         fun circleMemory(): CircleMemory.Dependencies
 

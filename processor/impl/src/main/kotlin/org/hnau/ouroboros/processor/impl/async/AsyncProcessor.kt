@@ -6,18 +6,18 @@ import org.hnau.commons.kotlin.KeyValue
 import org.hnau.ouroboros.db.ToolId
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
 import org.hnau.ouroboros.processor.impl.circle.async.CircleAsyncProcessor
-import org.hnau.ouroboros.processor.impl.memory.Memory
+import org.hnau.ouroboros.processor.impl.memory.MemoryImpl
 
-class AsyncProcessor internal constructor(
+internal class AsyncProcessor internal constructor(
     scope: CoroutineScope,
     private val dependencies: Dependencies,
     private val asyncToolInfos: List<KeyValue<ToolId, AsyncToolInfo<*, *>>>,
 ) {
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
-        val memory: Memory
+        val memory: MemoryImpl
 
         fun registry(): AsyncRegistry.Dependencies
 

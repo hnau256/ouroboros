@@ -26,7 +26,7 @@ import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.impl.circle.tool.createTool
 
 @Loggable
-class AsyncRegistry internal constructor(
+internal class AsyncRegistry internal constructor(
     private val scope: CoroutineScope,
     private val dependencies: Dependencies,
     private val asyncToolInfos: List<KeyValue<ToolId, AsyncToolInfo<*, *>>>,
@@ -38,7 +38,7 @@ class AsyncRegistry internal constructor(
 ) {
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         val factory: Factory
     }
@@ -163,7 +163,7 @@ class AsyncRegistry internal constructor(
     ) {
 
         @Pipe
-        interface Dependencies {
+        internal interface Dependencies {
 
             val dbAccessor: DBAccessor
 

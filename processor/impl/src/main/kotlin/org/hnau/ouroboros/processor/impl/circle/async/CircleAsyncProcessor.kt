@@ -21,13 +21,13 @@ import org.hnau.ouroboros.processor.impl.changes.DeferredChanges
 import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
 
 @OptIn(InternalKoogSerializationApi::class)
-class CircleAsyncProcessor internal constructor(
+internal class CircleAsyncProcessor internal constructor(
     private val asyncToolInfos: List<KeyValue<ToolId, AsyncToolInfo<*, *>>>,
     private val dependencies: Dependencies,
 ) : DeferredChanges {
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         val asyncRegistry: AsyncRegistry
     }

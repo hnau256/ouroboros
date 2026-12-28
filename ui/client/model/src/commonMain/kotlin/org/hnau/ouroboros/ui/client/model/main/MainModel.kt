@@ -5,7 +5,6 @@ import kotlinx.serialization.Serializable
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.ouroboros.ui.client.model.messages.MessagesOpener
 import org.hnau.ouroboros.ui.client.model.settings.SettingsOpener
 import org.hnau.ouroboros.ui.common.LoggedState
 

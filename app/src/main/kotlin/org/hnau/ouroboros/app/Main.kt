@@ -1,7 +1,7 @@
 package org.hnau.ouroboros.app
 
 import kotlinx.coroutines.runBlocking
-import org.hnau.ouroboros.processor.impl.circle.CircleConfig
+import org.hnau.ouroboros.processor.api.circle.CircleConfig
 import java.io.File
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days

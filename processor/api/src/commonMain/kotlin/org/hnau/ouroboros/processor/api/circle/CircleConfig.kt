@@ -1,4 +1,4 @@
-package org.hnau.ouroboros.processor.impl.circle
+package org.hnau.ouroboros.processor.api.circle
 
 data class CircleConfig(
     val maxIterations: Int,

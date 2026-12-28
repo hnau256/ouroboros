@@ -5,28 +5,22 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.commons.kotlin.Loadable
-import org.hnau.commons.kotlin.Loading
-import org.hnau.commons.kotlin.Ready
-import org.hnau.commons.kotlin.coroutines.flow.state.mapState
-import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.db.settings.Setting
 import org.hnau.ouroboros.db.settings.Settings
+import org.hnau.ouroboros.processor.api.memory.Memory
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
 import org.hnau.ouroboros.processor.api.memory.MemoryRecordAge
 import org.hnau.ouroboros.processor.api.memory.MemoryRecordAgeValues
 import org.hnau.ouroboros.processor.api.memory.copy
 
-class Memory internal constructor(
-    scope: CoroutineScope,
+internal class MemoryImpl(
     private val dependencies: Dependencies,
 ) {
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         val settings: Settings
     }
@@ -34,8 +28,23 @@ class Memory internal constructor(
     private val setting: Setting<MemoryRecordAgeValues<List<MemoryRecord>>>
         get() = dependencies.settings.memory
 
-    val records: StateFlow<MemoryRecordAgeValues<List<MemoryRecord>>>
-        get() = setting.value
+    val api: Memory = Memory(
+        records = setting.value,
+        addNewRecord = { record -> addNewRecord(record) },
+    )
+
+    internal suspend fun addNewRecord(
+        record: MemoryRecord,
+    ) {
+        setting.update { current ->
+            val newState = current.copy(
+                memoryRecordAge = MemoryRecordAge.New,
+            ) { newRecords ->
+                newRecords + record
+            }
+            newState to Unit
+        }
+    }
 
     internal fun awaitStateWithNewRecords(
         scope: CoroutineScope,
@@ -49,19 +58,6 @@ class Memory internal constructor(
                 .value
                 .first { state -> state.new.isNotEmpty() }
         }
-
-    suspend fun addNewRecord(
-        record: MemoryRecord,
-    ) {
-        setting.update { current ->
-            val newState = current.copy(
-                memoryRecordAge = MemoryRecordAge.New,
-            ) { newRecords ->
-                newRecords + record
-            }
-            newState to Unit
-        }
-    }
 
     internal suspend fun update(
         recordsToRemove: List<MemoryRecord>,

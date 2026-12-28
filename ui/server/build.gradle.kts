@@ -16,5 +16,4 @@ dependencies {
     implementation(project(":db"))
     implementation(project(":koog"))
     implementation(project(":processor:api"))
-    implementation(project(":processor:impl"))
 }

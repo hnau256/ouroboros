@@ -4,6 +4,6 @@ import kotlinx.serialization.Serializable
 
 @JvmInline
 @Serializable
-value class MemoryRecordId(
+internal value class MemoryRecordId(
     val id: Int,
 )

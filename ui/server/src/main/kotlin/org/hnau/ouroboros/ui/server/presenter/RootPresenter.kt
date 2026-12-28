@@ -11,8 +11,8 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.db.InstallationIdHash
 import org.hnau.ouroboros.db.SessionsStorage
-import org.hnau.ouroboros.processor.impl.UserProcessor
-import org.hnau.ouroboros.processor.impl.UsersProcessor
+import org.hnau.ouroboros.processor.api.UserProcessor
+import org.hnau.ouroboros.processor.api.UsersProcessor
 import org.hnau.ouroboros.ui.common.InstallationId
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.LogoutedState
@@ -74,7 +74,7 @@ class RootPresenter internal constructor(
         .sessions
         .mapState(scope) { sessions -> sessions[idHash] }
         .mapState(scope) { userIdOrNull ->
-            userIdOrNull?.let(dependencies.usersProcessor::findUser)
+            userIdOrNull?.let(dependencies.usersProcessor.findUser)
         }
         .mapWithScope(scope) { scope, userProcessorOrNull ->
             userProcessorOrNull.foldNullable(

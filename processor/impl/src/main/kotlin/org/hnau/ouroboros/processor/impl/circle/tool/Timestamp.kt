@@ -8,6 +8,6 @@ import kotlin.time.Instant
 @LLMDescription(
     "An ISO 8601 timestamp with timezone, for example 2026-01-31T14:30:00Z",
 )
-data class Timestamp(
+internal data class Timestamp(
     internal val instant: Instant,
 )

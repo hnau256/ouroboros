@@ -7,7 +7,7 @@ import org.hnau.ouroboros.db.ToolId
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.api.message.MessageToUser
 
-data object SendMessageToUserTool {
+internal data object SendMessageToUserTool {
 
     internal val id: ToolId = ToolId("send_message_to_user")
 
@@ -18,7 +18,7 @@ data object SendMessageToUserTool {
     )
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         val send: suspend (MessageToUser) -> Unit
     }

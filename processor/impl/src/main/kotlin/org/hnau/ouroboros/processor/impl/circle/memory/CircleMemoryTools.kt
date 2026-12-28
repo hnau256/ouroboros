@@ -17,7 +17,7 @@ import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
 import org.hnau.ouroboros.processor.impl.memory.dto.MemoryRecordId
 import org.hnau.ouroboros.processor.impl.memory.dto.markDown
 
-interface RecordUpdater {
+internal interface RecordUpdater {
 
     fun <R> updateRecord(
         id: MemoryRecordId,
@@ -25,10 +25,10 @@ interface RecordUpdater {
     ): R
 }
 
-data object CircleMemoryTools {
+internal data object CircleMemoryTools {
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         val circleMemoryStateUpdater: CircleMemoryStateUpdater
 
@@ -117,10 +117,10 @@ data object CircleMemoryTools {
     }
 }
 
-data object AddTool {
+internal data object AddTool {
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         val circleMemoryStateUpdater: CircleMemoryStateUpdater
     }
@@ -162,10 +162,10 @@ data object AddTool {
     }
 }
 
-data object ReplaceTool {
+internal data object ReplaceTool {
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         val recordUpdater: RecordUpdater
     }
@@ -233,10 +233,10 @@ data object ReplaceTool {
     }
 }
 
-data object DeleteTool {
+internal data object DeleteTool {
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         val recordUpdater: RecordUpdater
     }

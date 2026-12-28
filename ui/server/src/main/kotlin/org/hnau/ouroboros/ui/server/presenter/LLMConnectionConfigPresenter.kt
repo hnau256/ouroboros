@@ -13,12 +13,12 @@ import org.hnau.commons.kotlin.coroutines.flow.state.flatMapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.ouroboros.db.settings.Setting
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.llm.LLMProviderConfig
 import org.hnau.ouroboros.dto.llm.ModelId
 import org.hnau.ouroboros.koog.getModels
-import org.hnau.ouroboros.processor.impl.UserProcessor
+import org.hnau.ouroboros.processor.api.UserProcessor
+import org.hnau.ouroboros.processor.api.settings.UserSetting
 import org.hnau.ouroboros.ui.common.LLMConnectionConfigState
 import org.hnau.remotestate.common.toRemoteState
 
@@ -34,7 +34,7 @@ class LLMConnectionConfigPresenter internal constructor(
         val userProcessor: UserProcessor
     }
 
-    private val llmConnectionConfig: Setting<LLMConnectionConfig?> = dependencies
+    private val llmConnectionConfig: UserSetting<LLMConnectionConfig?> = dependencies
         .userProcessor
         .settings
         .llmConnectionConfig
@@ -54,12 +54,12 @@ class LLMConnectionConfigPresenter internal constructor(
         provider: LLMProviderConfig,
         modelId: ModelId,
     ) {
-        llmConnectionConfig.update {
+        llmConnectionConfig.update(
             LLMConnectionConfig(
                 provider = provider,
                 modelId = modelId,
-            ) to Unit
-        }
+            )
+        )
         providerOverride.value = null
     }
 

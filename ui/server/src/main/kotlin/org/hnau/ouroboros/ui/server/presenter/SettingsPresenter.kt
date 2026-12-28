@@ -2,8 +2,8 @@ package org.hnau.ouroboros.ui.server.presenter
 
 import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.ouroboros.db.settings.Setting
-import org.hnau.ouroboros.processor.impl.UserProcessor
+import org.hnau.ouroboros.processor.api.UserProcessor
+import org.hnau.ouroboros.processor.api.settings.UserSetting
 import org.hnau.ouroboros.ui.common.MutableRemoteState
 import org.hnau.ouroboros.ui.common.SettingsState
 import org.hnau.remotestate.common.toRemoteState
@@ -35,10 +35,10 @@ class SettingsPresenter internal constructor(
         logout = { logout() },
     )
 
-    private fun <T> Setting<T>.toMutableRemoteState(): MutableRemoteState<T> = MutableRemoteState(
+    private fun <T> UserSetting<T>.toMutableRemoteState(): MutableRemoteState<T> = MutableRemoteState(
         current = value.toRemoteState(),
         update = { newValue ->
-            this.update { _ -> newValue to Unit }
+            update.invoke(newValue)
         },
     )
 }

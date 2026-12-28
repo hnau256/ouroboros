@@ -219,6 +219,7 @@ class LoggedModel(
         },
         ifAsyncs = {
             Element.asyncsModel(
+                scope = modelScope,
                 dependencies = dependencies.asyncs(
                     asyncsState = dependencies.loggedState.asyncs,
                 ),

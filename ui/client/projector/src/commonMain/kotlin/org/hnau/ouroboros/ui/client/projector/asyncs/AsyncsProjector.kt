@@ -1,17 +1,30 @@
 package org.hnau.ouroboros.ui.client.projector.asyncs
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Construction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import kotlinx.coroutines.CoroutineScope
+import org.hnau.commons.app.projector.fractal.SElements
+import org.hnau.commons.app.projector.fractal.SIcon
 import org.hnau.commons.app.projector.fractal.SPanel
 import org.hnau.commons.app.projector.fractal.SScreen
+import org.hnau.commons.app.projector.fractal.STagged
 import org.hnau.commons.app.projector.fractal.SText
+import org.hnau.commons.app.projector.fractal.padding.LocalContentPaddingBox
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
 import org.hnau.commons.app.projector.fractal.table.lazy.cell
 import org.hnau.commons.app.projector.fractal.table.lazy.cells
+import org.hnau.commons.app.projector.uikit.state.NullableStateContent
+import org.hnau.commons.app.projector.uikit.transition.TransitionSpec
+import org.hnau.commons.app.projector.utils.Drawable
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.ui.client.model.asyncs.AsyncsModel
@@ -38,46 +51,66 @@ class AsyncsProjector(
         contentPadding: PaddingValues,
     ) {
         val strings = dependencies.strings
-        val asyncs = model
-            .asyncs
-            .collectAsState()
-            .value
         SScreen(
             contentPadding = contentPadding,
             title = { SText(strings.asyncs) },
         ) {
-            SLazyTable(
-                orientation = Orientation.Vertical,
-            ) {
-                if (asyncs.isEmpty()) {
-                    cell(key = "asyncs_empty") {
-                        SPanel(
-                            modifier = Modifier.fillMaxWidth(),
+
+            val asyncs = model
+                .asyncs
+                .collectAsState()
+                .value
+                .NullableStateContent(
+                    transitionSpec = TransitionSpec.rememberCrossfade(),
+                    nullContent = {
+                        Box(
+                            contentAlignment = Alignment.Center,
                         ) {
-                            SText(strings.asyncsEmpty)
+                            SPanel {
+                                SText(strings.asyncsEmpty)
+                            }
                         }
-                    }
-                } else {
-                    cells(
-                        items = asyncs.entries.toList(),
-                        key = { (val id = key) -> id.id.toString() },
-                    ) { (val async = value) ->
-                        SPanel(
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            SText(
-                                text = async.description.text,
-                            )
-                            SText(
-                                text = async.toolId.id,
-                            )
-                            SText(
-                                text = async.arguments.text,
-                            )
+                    },
+                ) { nonEmptyAsyncsStateFlow ->
+                    val nonEmptyAsyncs by nonEmptyAsyncsStateFlow.collectAsState()
+                    SLazyTable(
+                        orientation = Orientation.Vertical,
+                    ) {
+                        cells(
+                            items = nonEmptyAsyncs,
+                            key = { (val id = key) -> id.id.toString() },
+                        ) { (val async = value) ->
+                            SPanel {
+                                SElements {
+                                    Box {
+                                        STagged(
+                                            tag = {
+                                                SIcon(
+                                                    Drawable.Painter(
+                                                        rememberVectorPainter(
+                                                            Icons.Default.Construction,
+                                                        )
+                                                    )
+                                                )
+                                            },
+                                            value = {
+                                                SText(
+                                                    text = async.toolId.id,
+                                                )
+                                            },
+                                        )
+                                    }
+                                    SText(
+                                        text = async.description.text,
+                                    )
+                                    SText(
+                                        text = async.arguments.text,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
         }
     }
 }

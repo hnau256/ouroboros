@@ -55,8 +55,7 @@ class AsyncsProjector(
             contentPadding = contentPadding,
             title = { SText(strings.asyncs) },
         ) {
-
-            val asyncs = model
+            model
                 .asyncs
                 .collectAsState()
                 .value

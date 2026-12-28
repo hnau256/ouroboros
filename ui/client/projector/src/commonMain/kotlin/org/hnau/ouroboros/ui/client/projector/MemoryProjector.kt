@@ -1,17 +1,20 @@
 package org.hnau.ouroboros.ui.client.projector
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import kotlinx.coroutines.CoroutineScope
+import org.hnau.commons.app.projector.fractal.SElements
 import org.hnau.commons.app.projector.fractal.SPanel
 import org.hnau.commons.app.projector.fractal.SScreen
 import org.hnau.commons.app.projector.fractal.SText
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
-import org.hnau.commons.app.projector.fractal.table.lazy.cell
 import org.hnau.commons.app.projector.fractal.table.lazy.cells
+import org.hnau.commons.app.projector.uikit.state.NullableStateContent
+import org.hnau.commons.app.projector.uikit.transition.TransitionSpec
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.processor.api.memory.fold
@@ -41,43 +44,48 @@ class MemoryProjector(
         contentPadding: PaddingValues,
     ) {
         val strings = dependencies.strings
-        val records = model
-            .records
-            .collectAsState()
-            .value
         SScreen(
             contentPadding = contentPadding,
             title = { SText(strings.memory) },
         ) {
-            SLazyTable(
-                orientation = Orientation.Vertical,
-            ) {
-                if (records.isEmpty()) {
-                    cell(key = "memory_empty") {
-                        SPanel(
-                            modifier = Modifier.fillMaxWidth(),
+            model
+                .records
+                .collectAsState()
+                .value
+                .NullableStateContent(
+                    transitionSpec = TransitionSpec.rememberCrossfade(),
+                    nullContent = {
+                        Box(
+                            contentAlignment = Alignment.Center,
                         ) {
-                            SText(strings.memoryEmpty)
+                            SPanel {
+                                SText(strings.memoryEmpty)
+                            }
                         }
-                    }
-                } else {
-                    cells(
-                        items = records,
-                    ) { record ->
-                        SPanel(
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            SText(
-                                text = record.age.fold(
-                                    ifOld = { strings.memoryRecordOld },
-                                    ifNew = { strings.memoryRecordNew },
-                                )
-                            )
-                            SText(record.content)
+                    },
+                ) { nonEmptyRecordsStateFlow ->
+                    val nonEmptyRecords by nonEmptyRecordsStateFlow.collectAsState()
+                    SLazyTable(
+                        orientation = Orientation.Vertical,
+                    ) {
+                        cells(
+                            items = nonEmptyRecords,
+                            key = { record -> record.content },
+                        ) { record ->
+                            SPanel {
+                                SElements {
+                                    SText(
+                                        text = record.age.fold(
+                                            ifOld = { strings.memoryRecordOld },
+                                            ifNew = { strings.memoryRecordNew },
+                                        )
+                                    )
+                                    SText(record.content)
+                                }
+                            }
                         }
                     }
                 }
-            }
         }
     }
 }

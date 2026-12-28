@@ -25,14 +25,22 @@ class InitializeProjector(
     @Pipe(fromArguments = true)
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
 
         val bubblesShower: BubblesShower
 
-        fun addressFork(): AddressForkProjector.Dependencies
+        fun addressFork(
+            strings: AddressForkProjector.Strings,
+        ): AddressForkProjector.Dependencies
 
         companion object
     }
+
+    data class Strings(
+        val appName: String = "Ouroboros",
+        val initializing: String = "Загрузка настроек…",
+        val addressFork: AddressForkProjector.Strings = AddressForkProjector.Strings(),
+    )
 
     private val state: StateFlow<Loadable<AddressForkProjector>> = model
         .state
@@ -41,7 +49,9 @@ class InitializeProjector(
                 AddressForkProjector(
                     scope = scope,
                     model = addressForkModel,
-                    dependencies = dependencies.addressFork(),
+                    dependencies = dependencies.addressFork(
+                        strings = dependencies.strings.addressFork,
+                    ),
                 )
             }
         }
@@ -59,8 +69,8 @@ class InitializeProjector(
                 loadingContent = {
                     MessageScreen(
                         contentPadding = contentPadding,
-                        title = dependencies.localization.appName,
-                        lines = listOf(dependencies.localization.initializing),
+                        title = dependencies.strings.appName,
+                        lines = listOf(dependencies.strings.initializing),
                     )
                 },
             ) { addressFork ->

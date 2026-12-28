@@ -14,7 +14,6 @@ import org.hnau.commons.app.projector.fractal.input.type.toInputProjectorPrototy
 import org.hnau.commons.app.projector.utils.Drawable
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.type.OllamaConfigModel
-import org.hnau.ouroboros.ui.client.projector.Localization
 
 class OllamaConfigProjector(
     scope: CoroutineScope,
@@ -25,8 +24,13 @@ class OllamaConfigProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val ollamaUrl: String = "URL сервера Ollama",
+        val ollamaUrlIncorrect: String = "Некорректный URL",
+    )
 
     private val url: InputProjector = model
         .url
@@ -40,12 +44,12 @@ class OllamaConfigProjector(
         )
         .createInputProjector(
             scope = scope,
-            title = dependencies.localization.ollamaUrl,
+            title = dependencies.strings.ollamaUrl,
             startAccessory = {
                 SIcon(Drawable.Vector(Icons.Default.Cloud))
             },
         ) { _, _ ->
-            dependencies.localization.ollamaUrlIncorrect
+            dependencies.strings.ollamaUrlIncorrect
         }
 
     @Composable

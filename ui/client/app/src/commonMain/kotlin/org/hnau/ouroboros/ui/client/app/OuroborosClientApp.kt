@@ -12,7 +12,6 @@ import org.hnau.commons.app.projector.app.RootProjectorFactory
 import org.hnau.ouroboros.ui.client.model.InitializeModel
 import org.hnau.ouroboros.ui.client.model.impl
 import org.hnau.ouroboros.ui.client.projector.InitializeProjector
-import org.hnau.ouroboros.ui.client.projector.Localization
 import org.hnau.ouroboros.ui.client.projector.impl
 
 fun createOuroborosRootModelFactory(
@@ -44,7 +43,7 @@ val OuroborosRootProjectorFactory: RootProjectorFactory<InitializeModel, Initial
             scope = scope,
             model = model,
             dependencies = InitializeProjector.Dependencies.impl(
-                localization = Localization.default,
+                strings = InitializeProjector.Strings(),
                 bubblesShower = appUIContext.bubblesShower,
             ),
         )

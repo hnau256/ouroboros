@@ -25,14 +25,23 @@ class AddressForkProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
 
         val bubblesShower: BubblesShower
 
-        fun address(): AddressProjector.Dependencies
+        fun address(
+            strings: AddressProjector.Strings,
+        ): AddressProjector.Dependencies
 
-        fun remote(): RemoteProjector.Dependencies
+        fun remote(
+            strings: RemoteProjector.Strings,
+        ): RemoteProjector.Dependencies
     }
+
+    data class Strings(
+        val address: AddressProjector.Strings = AddressProjector.Strings(),
+        val remote: RemoteProjector.Strings = RemoteProjector.Strings(),
+    )
 
     @SealUp(
         variants = [
@@ -59,7 +68,9 @@ class AddressForkProjector(
                         AddressProjector(
                             scope = scope,
                             model = addressModel,
-                            dependencies = dependencies.address(),
+                            dependencies = dependencies.address(
+                                strings = dependencies.strings.address,
+                            ),
                         ),
                     )
                 },
@@ -68,7 +79,9 @@ class AddressForkProjector(
                         RemoteProjector(
                             scope = scope,
                             model = remoteModel,
-                            dependencies = dependencies.remote(),
+                            dependencies = dependencies.remote(
+                                strings = dependencies.strings.remote,
+                            ),
                         ),
                     )
                 },

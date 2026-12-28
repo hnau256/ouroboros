@@ -14,7 +14,6 @@ import org.hnau.commons.app.projector.fractal.input.type.toInputProjectorPrototy
 import org.hnau.commons.app.projector.utils.Drawable
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.type.DeepSeekConfigModel
-import org.hnau.ouroboros.ui.client.projector.Localization
 
 class DeepSeekConfigProjector(
     scope: CoroutineScope,
@@ -25,8 +24,13 @@ class DeepSeekConfigProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val apiKey: String = "API-ключ",
+        val apiKeyShouldNotBeEmpty: String = "Введите API-ключ",
+    )
 
     private val apiKey: InputProjector = model
         .apiKey
@@ -40,12 +44,12 @@ class DeepSeekConfigProjector(
         )
         .createInputProjector(
             scope = scope,
-            title = dependencies.localization.apiKey,
+            title = dependencies.strings.apiKey,
             startAccessory = {
                 SIcon(Drawable.Vector(Icons.Default.Key))
             },
         ) { _, _ ->
-            dependencies.localization.apiKeyShouldNotBeEmpty
+            dependencies.strings.apiKeyShouldNotBeEmpty
         }
 
     @Composable

@@ -22,7 +22,6 @@ import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
-import org.hnau.ouroboros.ui.client.projector.Localization
 import kotlin.time.Instant
 
 class MainCircleIterationErrorAttentionProjector(
@@ -35,8 +34,14 @@ class MainCircleIterationErrorAttentionProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val mainCircleStateIterationError: (error: String) -> String = { error ->
+            "Ошибка итерации: $error"
+        },
+    )
 
     fun content(scope: SLazyTableScope) {
         scope.cell(key = timestamp) {
@@ -61,7 +66,7 @@ class MainCircleIterationErrorAttentionProjector(
                             ) {
                                 SText(
                                     dependencies
-                                        .localization
+                                        .strings
                                         .mainCircleStateIterationError(error),
                                 )
                             }

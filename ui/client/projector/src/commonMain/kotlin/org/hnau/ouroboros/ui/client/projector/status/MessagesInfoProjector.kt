@@ -20,7 +20,6 @@ import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.instant
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.ouroboros.ui.client.model.status.MessagesInfoModel
-import org.hnau.ouroboros.ui.client.projector.Localization
 
 class MessagesInfoProjector(
     private val model: MessagesInfoModel,
@@ -30,8 +29,12 @@ class MessagesInfoProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val messages: String = "Сообщения",
+    )
 
     fun content(
         scope: SLazyTableScope,
@@ -70,7 +73,7 @@ class MessagesInfoProjector(
                         topAccessory = {
                             SText(
                                 text = dependencies
-                                    .localization
+                                    .strings
                                     .messages,
                             )
                         },

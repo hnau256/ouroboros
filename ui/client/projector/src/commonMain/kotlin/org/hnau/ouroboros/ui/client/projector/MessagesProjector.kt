@@ -28,8 +28,12 @@ class MessagesProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val messages: String = "Сообщения",
+    )
 
     @Composable
     internal fun Content(
@@ -41,7 +45,7 @@ class MessagesProjector(
             .value
         SScreen(
             contentPadding = contentPadding,
-            title = { SText(dependencies.localization.messages) },
+            title = { SText(dependencies.strings.messages) },
             actions = {
                 Action(
                     actionOrElseOrDisabled = model

@@ -16,7 +16,6 @@ import org.hnau.ouroboros.dto.llm.fold
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.LLMConnectionModel
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.LLMConnectionModelElement
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.fold
-import org.hnau.ouroboros.ui.client.projector.Localization
 import org.hnau.ouroboros.ui.client.projector.settings.llmconnection.main.LLMConnectionMainProjector
 import org.hnau.ouroboros.ui.client.projector.settings.llmconnection.provider.LLMProviderProjector
 
@@ -34,8 +33,14 @@ class LLMConnectionProjector(
         @Pipe
         interface Dependencies {
 
-            val localization: Localization
+            val strings: Strings
         }
+
+        data class Strings(
+            val notConfigured: String = "Не настроено",
+            val deepSeek: String = "DeepSeek",
+            val ollama: String = "Ollama",
+        )
 
         val isSuccess: StateFlow<Boolean>
             get() = model.isSuccess
@@ -49,15 +54,15 @@ class LLMConnectionProjector(
                 .foldNullable(
                     ifNull = {
                         SText(
-                            text = dependencies.localization.notConfigured,
+                            text = dependencies.strings.notConfigured,
                         )
                     },
                     ifNotNull = { config ->
                         val title = config
                             .key
                             .fold(
-                                ifDeepSeek = { dependencies.localization.deepSeek },
-                                ifOllama = { dependencies.localization.ollama },
+                                ifDeepSeek = { dependencies.strings.deepSeek },
+                                ifOllama = { dependencies.strings.ollama },
                             )
                         val modelTitle = config
                             .value
@@ -75,10 +80,21 @@ class LLMConnectionProjector(
     @Pipe
     interface Dependencies {
 
-        fun llmProvider(): LLMProviderProjector.Dependencies
+        val strings: Strings
 
-        fun llmConnectionMainConfig(): LLMConnectionMainProjector.Dependencies
+        fun llmProvider(
+            strings: LLMProviderProjector.Strings,
+        ): LLMProviderProjector.Dependencies
+
+        fun llmConnectionMainConfig(
+            strings: LLMConnectionMainProjector.Strings,
+        ): LLMConnectionMainProjector.Dependencies
     }
+
+    data class Strings(
+        val llmProvider: LLMProviderProjector.Strings = LLMProviderProjector.Strings(),
+        val llmConnectionMain: LLMConnectionMainProjector.Strings = LLMConnectionMainProjector.Strings(),
+    )
 
     @SealUp(
         variants = [
@@ -115,7 +131,9 @@ class LLMConnectionProjector(
                             LLMProviderProjector(
                                 scope = scope,
                                 model = providerModel,
-                                dependencies = dependencies.llmProvider(),
+                                dependencies = dependencies.llmProvider(
+                                    strings = dependencies.strings.llmProvider,
+                                ),
                             ),
                         )
                     },
@@ -124,7 +142,9 @@ class LLMConnectionProjector(
                             LLMConnectionMainProjector(
                                 scope = scope,
                                 model = mainModel,
-                                dependencies = dependencies.llmConnectionMainConfig(),
+                                dependencies = dependencies.llmConnectionMainConfig(
+                                    strings = dependencies.strings.llmConnectionMain,
+                                ),
                             ),
                         )
                     },

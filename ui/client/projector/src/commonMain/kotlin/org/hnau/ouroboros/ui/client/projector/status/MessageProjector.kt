@@ -31,7 +31,6 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.ouroboros.ui.client.model.status.MessageModel
-import org.hnau.ouroboros.ui.client.projector.Localization
 
 class MessageProjector(
     private val dependencies: Dependencies,
@@ -41,8 +40,12 @@ class MessageProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val messageForAgent: String = "Сообщение агенту",
+    )
 
     fun content(
         scope: SLazyTableScope,
@@ -72,7 +75,7 @@ class MessageProjector(
                             topAccessory = {
                                 SText(
                                     text = dependencies
-                                        .localization
+                                        .strings
                                         .messageForAgent,
                                 )
                             },

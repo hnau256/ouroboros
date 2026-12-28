@@ -42,7 +42,6 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.ui.client.model.address.AddressModel
 import org.hnau.ouroboros.ui.client.model.server.fold
 import org.hnau.ouroboros.ui.client.model.server.scheme
-import org.hnau.ouroboros.ui.client.projector.Localization
 
 class AddressProjector(
     scope: CoroutineScope,
@@ -53,8 +52,19 @@ class AddressProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val protocol: String = "Протокол",
+        val serverAddress: String = "Адрес",
+        val serverAddressShouldNotBeEmpty: String = "Введите адрес",
+        val serverAddressIncorrect: String = "Некорректный адрес",
+        val port: String = "Порт",
+        val portShouldNotBeEmpty: String = "Введите порт",
+        val portIncorrect: String = "Некорректный порт",
+        val connect: String = "Подключиться",
+    )
 
     private val protocol: InputProjector = model
         .protocol
@@ -63,7 +73,7 @@ class AddressProjector(
         }
         .createInputProjector(
             scope = scope,
-            title = dependencies.localization.protocol,
+            title = dependencies.strings.protocol,
             startAccessory = {
                 SIcon(Drawable.Vector(Icons.Default.SwapHoriz))
             },
@@ -82,14 +92,14 @@ class AddressProjector(
         )
         .createInputProjector(
             scope = scope,
-            title = dependencies.localization.serverAddress,
+            title = dependencies.strings.serverAddress,
             startAccessory = {
                 SIcon(Drawable.Vector(Icons.Default.Dns))
             },
         ) { _, error ->
             error.fold(
-                ifEmpty = { dependencies.localization.serverAddressShouldNotBeEmpty },
-                ifInvalid = { dependencies.localization.serverAddressIncorrect },
+                ifEmpty = { dependencies.strings.serverAddressShouldNotBeEmpty },
+                ifInvalid = { dependencies.strings.serverAddressIncorrect },
             )
         }
 
@@ -107,14 +117,14 @@ class AddressProjector(
         )
         .createInputProjector(
             scope = scope,
-            title = dependencies.localization.port,
+            title = dependencies.strings.port,
             startAccessory = {
                 SIcon(Drawable.Vector(Icons.Default.Numbers))
             },
         ) { _, error ->
             error.fold(
-                ifEmpty = { dependencies.localization.portShouldNotBeEmpty },
-                ifInvalid = { dependencies.localization.portIncorrect },
+                ifEmpty = { dependencies.strings.portShouldNotBeEmpty },
+                ifInvalid = { dependencies.strings.portIncorrect },
             )
         }
 
@@ -122,7 +132,7 @@ class AddressProjector(
     internal fun Content(
         contentPadding: PaddingValues,
     ) {
-        val localization = dependencies.localization
+        val strings = dependencies.strings
         CompositionLocalProvider(
             LocalContentPadding provides contentPadding + LocalDistance.current.units.paddingValues.vertical.medium,
         ) {
@@ -143,7 +153,7 @@ class AddressProjector(
                         SButton(
                             actionOrElseOrDisabled = model.save.collectAsState().value,
                             titleOrIcon = TitleOrIcon.Both(
-                                title = localization.connect,
+                                title = strings.connect,
                                 icon = Drawable.Vector(Icons.AutoMirrored.Filled.Login),
                             ),
                         )

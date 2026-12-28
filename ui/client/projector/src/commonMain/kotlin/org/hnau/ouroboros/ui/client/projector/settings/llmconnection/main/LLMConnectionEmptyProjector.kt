@@ -20,7 +20,6 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.instant
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.main.LLMConnectionEmptyModel
-import org.hnau.ouroboros.ui.client.projector.Localization
 
 class LLMConnectionEmptyProjector(
     private val model: LLMConnectionEmptyModel,
@@ -30,17 +29,23 @@ class LLMConnectionEmptyProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val llmConnectionConfig: String = "Подключение к LLM",
+        val notConfigured: String = "Не настроено",
+        val configureProvider: String = "Настроить провайдера",
+    )
 
     @Composable
     internal fun Content(
         contentPadding: PaddingValues,
     ) {
-        val localization = dependencies.localization
+        val strings = dependencies.strings
         SScreen(
             contentPadding = contentPadding,
-            title = { SText(localization.llmConnectionConfig) },
+            title = { SText(strings.llmConnectionConfig) },
         ) {
             SLazyTable(
                 orientation = Orientation.Vertical,
@@ -55,13 +60,13 @@ class LLMConnectionEmptyProjector(
                                 SIcon(Drawable.Vector(Icons.Default.Key))
                             },
                             topAccessory = {
-                                SText(localization.notConfigured)
+                                SText(strings.notConfigured)
                             },
                             endAccessory = {
                                 SIcon(Drawable.Vector(Icons.Default.ChevronRight))
                             },
                         ) {
-                            SText(localization.configureProvider)
+                            SText(strings.configureProvider)
                         }
                     }
                 }

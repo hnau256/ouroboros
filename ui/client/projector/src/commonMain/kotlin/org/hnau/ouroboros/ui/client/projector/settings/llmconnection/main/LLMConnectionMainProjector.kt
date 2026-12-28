@@ -23,10 +23,21 @@ class LLMConnectionMainProjector(
     @Pipe
     interface Dependencies {
 
-        fun empty(): LLMConnectionEmptyProjector.Dependencies
+        val strings: Strings
 
-        fun present(): LLMConnectionPresentProjector.Dependencies
+        fun empty(
+            strings: LLMConnectionEmptyProjector.Strings,
+        ): LLMConnectionEmptyProjector.Dependencies
+
+        fun present(
+            strings: LLMConnectionPresentProjector.Strings,
+        ): LLMConnectionPresentProjector.Dependencies
     }
+
+    data class Strings(
+        val empty: LLMConnectionEmptyProjector.Strings = LLMConnectionEmptyProjector.Strings(),
+        val present: LLMConnectionPresentProjector.Strings = LLMConnectionPresentProjector.Strings(),
+    )
 
     @SealUp(
         variants = [
@@ -59,7 +70,9 @@ class LLMConnectionMainProjector(
                     Element.empty(
                         LLMConnectionEmptyProjector(
                             model = emptyModel,
-                            dependencies = dependencies.empty(),
+                            dependencies = dependencies.empty(
+                                strings = dependencies.strings.empty,
+                            ),
                         ),
                     )
                 },
@@ -67,7 +80,9 @@ class LLMConnectionMainProjector(
                     Element.present(
                         LLMConnectionPresentProjector(
                             model = presentModel,
-                            dependencies = dependencies.present(),
+                            dependencies = dependencies.present(
+                                strings = dependencies.strings.present,
+                            ),
                         ),
                     )
                 },

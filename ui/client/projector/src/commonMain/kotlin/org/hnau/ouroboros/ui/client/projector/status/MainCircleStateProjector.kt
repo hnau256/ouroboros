@@ -38,7 +38,6 @@ import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.ui.client.model.status.MainCircleStateModel
 import org.hnau.ouroboros.ui.client.model.status.fold
 import org.hnau.ouroboros.ui.client.model.status.ordinal
-import org.hnau.ouroboros.ui.client.projector.Localization
 
 class MainCircleStateProjector(
     private val scope: CoroutineScope,
@@ -49,8 +48,18 @@ class MainCircleStateProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val mainCircleState: String = "Статус главного цикла",
+        val mainCircleStateIterationError: (error: String) -> String = { error ->
+            "Ошибка итерации: $error"
+        },
+        val mainCircleStateWorking: String = "Работает",
+        val mainCircleStateWaitingForLLMConfig: String = "Ожидание настройки подключения к поставщику LLM",
+        val mainCircleStateWaitingForNewMemoryRecords: String = "Ожидание новых событий",
+    )
 
     private data class StateUIInfo(
         val icon: ImageVector?,
@@ -76,7 +85,7 @@ class MainCircleStateProjector(
                             mood = Mood.Error,
                             icon = Icons.Default.Error,
                             title = dependencies
-                                .localization
+                                .strings
                                 .mainCircleStateIterationError(error),
                             contextAction = StateUIInfo.ContextAction(
                                 icon = Icons.Default.RestartAlt,
@@ -89,7 +98,7 @@ class MainCircleStateProjector(
                             mood = Mood.Active(),
                             icon = null,
                             title = dependencies
-                                .localization
+                                .strings
                                 .mainCircleStateWorking,
                         )
                     },
@@ -98,7 +107,7 @@ class MainCircleStateProjector(
                             mood = Mood.Error,
                             icon = Icons.Default.Link,
                             title = dependencies
-                                .localization
+                                .strings
                                 .mainCircleStateWaitingForLLMConfig,
                             contextAction = StateUIInfo.ContextAction(
                                 icon = Icons.Default.ChevronRight,
@@ -111,7 +120,7 @@ class MainCircleStateProjector(
                             mood = Mood.Neutral(),
                             icon = Icons.Default.HourglassEmpty,
                             title = dependencies
-                                .localization
+                                .strings
                                 .mainCircleStateWaitingForNewMemoryRecords,
                         )
                     },
@@ -153,7 +162,7 @@ class MainCircleStateProjector(
                                     SItem(
                                         topAccessory = {
                                             SText(
-                                                text = dependencies.localization.mainCircleState,
+                                                text = dependencies.strings.mainCircleState,
                                             )
                                         },
                                         startAccessory = {

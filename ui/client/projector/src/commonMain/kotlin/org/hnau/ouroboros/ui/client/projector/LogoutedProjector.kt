@@ -55,10 +55,19 @@ class LogoutedProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
 
         val bubblesShower: BubblesShower
     }
+
+    data class Strings(
+        val login: String = "Логин",
+        val password: String = "Пароль",
+        val loginShouldNotBeEmpty: String = "Введите логин",
+        val passwordShouldNotBeEmpty: String = "Введите пароль",
+        val signIn: String = "Войти",
+        val unknownCredentials: String = "Неверный логин или пароль",
+    )
 
     init {
         dependencies.bubblesShower.showBubbles(
@@ -70,7 +79,7 @@ class LogoutedProjector(
                         .fold(
                             ifLoginFailed = { loginError ->
                                 loginError.fold(
-                                    ifUnknownCredentials = { dependencies.localization.unknownCredentials },
+                                    ifUnknownCredentials = { dependencies.strings.unknownCredentials },
                                 )
                             },
                         )
@@ -92,11 +101,11 @@ class LogoutedProjector(
         )
         .createInputProjector(
             scope = scope,
-            title = dependencies.localization.login,
+            title = dependencies.strings.login,
             startAccessory = { SIcon(Drawable.Vector(Icons.Default.Person)) },
         ) { _, error ->
             error.fold(
-                ifEmpty = { dependencies.localization.loginShouldNotBeEmpty },
+                ifEmpty = { dependencies.strings.loginShouldNotBeEmpty },
             )
         }
 
@@ -115,11 +124,11 @@ class LogoutedProjector(
         )
         .createInputProjector(
             scope = scope,
-            title = dependencies.localization.password,
+            title = dependencies.strings.password,
             startAccessory = { SIcon(Drawable.Vector(Icons.Default.Password)) },
         ) { _, error ->
             error.fold(
-                ifEmpty = { dependencies.localization.passwordShouldNotBeEmpty },
+                ifEmpty = { dependencies.strings.passwordShouldNotBeEmpty },
             )
         }
 
@@ -127,7 +136,7 @@ class LogoutedProjector(
     internal fun Content(
         contentPadding: PaddingValues,
     ) {
-        val localization = dependencies.localization
+        val strings = dependencies.strings
         CompositionLocalProvider(
             LocalContentPadding provides contentPadding + LocalDistance.current.units.paddingValues.vertical.medium,
         ) {
@@ -147,7 +156,7 @@ class LogoutedProjector(
                         SButton(
                             actionOrElseOrDisabled = model.signIn.collectAsState().value,
                             titleOrIcon = TitleOrIcon.Both(
-                                title = localization.signIn,
+                                title = strings.signIn,
                                 icon = Drawable.Vector(Icons.AutoMirrored.Filled.Login),
                             ),
                         )

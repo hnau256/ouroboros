@@ -24,10 +24,18 @@ class ConnectedProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
 
-        fun identified(): IdentifiedProjector.Dependencies
+        fun identified(
+            strings: IdentifiedProjector.Strings,
+        ): IdentifiedProjector.Dependencies
     }
+
+    data class Strings(
+        val appName: String = "Ouroboros",
+        val connecting: String = "Подключение…",
+        val identified: IdentifiedProjector.Strings = IdentifiedProjector.Strings(),
+    )
 
     private val identified: StateFlow<Loadable<IdentifiedProjector>> = model
         .identified
@@ -36,7 +44,9 @@ class ConnectedProjector(
                 IdentifiedProjector(
                     scope = scope,
                     model = identified,
-                    dependencies = dependencies.identified(),
+                    dependencies = dependencies.identified(
+                        strings = dependencies.strings.identified,
+                    ),
                 )
             }
         }
@@ -54,8 +64,8 @@ class ConnectedProjector(
                 loadingContent = {
                     MessageScreen(
                         contentPadding = contentPadding,
-                        title = dependencies.localization.appName,
-                        lines = listOf(dependencies.localization.connecting),
+                        title = dependencies.strings.appName,
+                        lines = listOf(dependencies.strings.connecting),
                     )
                 },
             ) { identified ->

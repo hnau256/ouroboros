@@ -10,7 +10,6 @@ import org.hnau.commons.app.projector.fractal.table.lazy.separator
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.ui.client.model.status.StatusModel
-import org.hnau.ouroboros.ui.client.projector.Localization
 
 class StatusProjector(
     private val scope: CoroutineScope,
@@ -21,35 +20,59 @@ class StatusProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
 
-        fun mainCircleState(): MainCircleStateProjector.Dependencies
+        fun mainCircleState(
+            strings: MainCircleStateProjector.Strings,
+        ): MainCircleStateProjector.Dependencies
 
-        fun messagesInfo(): MessagesInfoProjector.Dependencies
+        fun messagesInfo(
+            strings: MessagesInfoProjector.Strings,
+        ): MessagesInfoProjector.Dependencies
 
-        fun memoryInfo(): MemoryInfoProjector.Dependencies
+        fun memoryInfo(
+            strings: MemoryInfoProjector.Strings,
+        ): MemoryInfoProjector.Dependencies
 
-        fun message(): MessageProjector.Dependencies
+        fun message(
+            strings: MessageProjector.Strings,
+        ): MessageProjector.Dependencies
     }
+
+    data class Strings(
+        val status: String = "Статус",
+        val mainCircleState: MainCircleStateProjector.Strings = MainCircleStateProjector.Strings(),
+        val messagesInfo: MessagesInfoProjector.Strings = MessagesInfoProjector.Strings(),
+        val memoryInfo: MemoryInfoProjector.Strings = MemoryInfoProjector.Strings(),
+        val message: MessageProjector.Strings = MessageProjector.Strings(),
+    )
 
     private val mainCircleState = MainCircleStateProjector(
         scope = scope,
-        dependencies = dependencies.mainCircleState(),
+        dependencies = dependencies.mainCircleState(
+            strings = dependencies.strings.mainCircleState,
+        ),
         model = model.mainCircleState,
     )
 
     private val messagesInfo = MessagesInfoProjector(
         model = model.messagesInfo,
-        dependencies = dependencies.messagesInfo(),
+        dependencies = dependencies.messagesInfo(
+            strings = dependencies.strings.messagesInfo,
+        ),
     )
 
     private val memoryInfo = MemoryInfoProjector(
         model = model.memoryInfo,
-        dependencies = dependencies.memoryInfo(),
+        dependencies = dependencies.memoryInfo(
+            strings = dependencies.strings.memoryInfo,
+        ),
     )
 
     private val message = MessageProjector(
-        dependencies = dependencies.message(),
+        dependencies = dependencies.message(
+            strings = dependencies.strings.message,
+        ),
         model = model.message,
     )
 
@@ -59,7 +82,7 @@ class StatusProjector(
     ) {
         SScreen(
             contentPadding = contentPadding,
-            title = { SText(dependencies.localization.status) },
+            title = { SText(dependencies.strings.status) },
         ) {
             SLazyTable(
                 orientation = Orientation.Vertical,

@@ -17,7 +17,6 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.instant
 import org.hnau.ouroboros.ui.client.model.status.MemoryInfoModel
-import org.hnau.ouroboros.ui.client.projector.Localization
 
 class MemoryInfoProjector(
     private val model: MemoryInfoModel,
@@ -27,8 +26,12 @@ class MemoryInfoProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val memory: String = "Память",
+    )
 
     fun content(
         scope: SLazyTableScope,
@@ -57,7 +60,7 @@ class MemoryInfoProjector(
                     topAccessory = {
                         SText(
                             text = dependencies
-                                .localization
+                                .strings
                                 .memory,
                         )
                     },

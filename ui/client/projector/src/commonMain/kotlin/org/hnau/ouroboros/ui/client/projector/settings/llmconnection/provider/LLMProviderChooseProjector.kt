@@ -21,7 +21,6 @@ import org.hnau.commons.kotlin.coroutines.instant
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.LLMProviderChooseModel
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.LLMProviderType
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.fold
-import org.hnau.ouroboros.ui.client.projector.Localization
 
 class LLMProviderChooseProjector(
     private val model: LLMProviderChooseModel,
@@ -31,17 +30,23 @@ class LLMProviderChooseProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val chooseProvider: String = "Выберите провайдера",
+        val deepSeek: String = "DeepSeek",
+        val ollama: String = "Ollama",
+    )
 
     @Composable
     internal fun Content(
         contentPadding: PaddingValues,
     ) {
-        val localization = dependencies.localization
+        val strings = dependencies.strings
         SScreen(
             contentPadding = contentPadding,
-            title = { SText(localization.chooseProvider) },
+            title = { SText(strings.chooseProvider) },
         ) {
             SLazyTable(
                 orientation = Orientation.Vertical,
@@ -63,8 +68,8 @@ class LLMProviderChooseProjector(
                         ) {
                             SText(
                                 text = type.fold(
-                                    ifDeepSeek = { localization.deepSeek },
-                                    ifOllama = { localization.ollama },
+                                    ifDeepSeek = { strings.deepSeek },
+                                    ifOllama = { strings.ollama },
                                 )
                             )
                         }

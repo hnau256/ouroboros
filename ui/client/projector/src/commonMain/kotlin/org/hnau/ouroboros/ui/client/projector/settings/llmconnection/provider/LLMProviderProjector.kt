@@ -22,10 +22,21 @@ class LLMProviderProjector(
     @Pipe
     interface Dependencies {
 
-        fun choose(): LLMProviderChooseProjector.Dependencies
+        val strings: Strings
 
-        fun type(): LLMProviderTypeProjector.Dependencies
+        fun choose(
+            strings: LLMProviderChooseProjector.Strings,
+        ): LLMProviderChooseProjector.Dependencies
+
+        fun type(
+            strings: LLMProviderTypeProjector.Strings,
+        ): LLMProviderTypeProjector.Dependencies
     }
+
+    data class Strings(
+        val choose: LLMProviderChooseProjector.Strings = LLMProviderChooseProjector.Strings(),
+        val type: LLMProviderTypeProjector.Strings = LLMProviderTypeProjector.Strings(),
+    )
 
     @SealUp(
         variants = [
@@ -61,7 +72,9 @@ class LLMProviderProjector(
                         Element.choose(
                             LLMProviderChooseProjector(
                                 model = chooseModel,
-                                dependencies = dependencies.choose(),
+                                dependencies = dependencies.choose(
+                                    strings = dependencies.strings.choose,
+                                ),
                             ),
                         )
                     },
@@ -70,7 +83,9 @@ class LLMProviderProjector(
                             LLMProviderTypeProjector(
                                 scope = scope,
                                 model = typeModel,
-                                dependencies = dependencies.type(),
+                                dependencies = dependencies.type(
+                                    strings = dependencies.strings.type,
+                                ),
                             ),
                         )
                     },

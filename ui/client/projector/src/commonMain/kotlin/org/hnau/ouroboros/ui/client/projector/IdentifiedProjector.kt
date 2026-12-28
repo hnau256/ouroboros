@@ -23,10 +23,21 @@ class IdentifiedProjector(
     @Pipe
     interface Dependencies {
 
-        fun logouted(): LogoutedProjector.Dependencies
+        val strings: Strings
 
-        fun logged(): LoggedProjector.Dependencies
+        fun logouted(
+            strings: LogoutedProjector.Strings,
+        ): LogoutedProjector.Dependencies
+
+        fun logged(
+            strings: LoggedProjector.Strings,
+        ): LoggedProjector.Dependencies
     }
+
+    data class Strings(
+        val logouted: LogoutedProjector.Strings = LogoutedProjector.Strings(),
+        val logged: LoggedProjector.Strings = LoggedProjector.Strings(),
+    )
 
     @SealUp(
         variants = [
@@ -52,14 +63,18 @@ class IdentifiedProjector(
                     Element.logoutedProjector(
                         scope = scope,
                         model = logouted,
-                        dependencies = dependencies.logouted(),
+                        dependencies = dependencies.logouted(
+                            strings = dependencies.strings.logouted,
+                        ),
                     )
                 },
                 ifLoggedModel = { logged ->
                     Element.loggedProjector(
                         scope = scope,
                         model = logged,
-                        dependencies = dependencies.logged(),
+                        dependencies = dependencies.logged(
+                            strings = dependencies.strings.logged,
+                        ),
                     )
                 },
             )

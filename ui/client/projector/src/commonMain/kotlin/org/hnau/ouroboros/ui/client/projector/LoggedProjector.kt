@@ -29,18 +29,38 @@ class LoggedProjector(
     @Pipe
     interface Dependencies {
 
+        val strings: Strings
+
         val bubblesShower: BubblesShower
 
-        fun attentions(): AttentionsProjector.Dependencies
+        fun attentions(
+            strings: AttentionsProjector.Strings,
+        ): AttentionsProjector.Dependencies
 
-        fun status(): StatusProjector.Dependencies
+        fun status(
+            strings: StatusProjector.Strings,
+        ): StatusProjector.Dependencies
 
-        fun messages(): MessagesProjector.Dependencies
+        fun messages(
+            strings: MessagesProjector.Strings,
+        ): MessagesProjector.Dependencies
 
-        fun memory(): MemoryProjector.Dependencies
+        fun memory(
+            strings: MemoryProjector.Strings,
+        ): MemoryProjector.Dependencies
 
-        fun settings(): SettingsProjector.Dependencies
+        fun settings(
+            strings: SettingsProjector.Strings,
+        ): SettingsProjector.Dependencies
     }
+
+    data class Strings(
+        val attentions: AttentionsProjector.Strings = AttentionsProjector.Strings(),
+        val status: StatusProjector.Strings = StatusProjector.Strings(),
+        val messages: MessagesProjector.Strings = MessagesProjector.Strings(),
+        val memory: MemoryProjector.Strings = MemoryProjector.Strings(),
+        val settings: SettingsProjector.Strings = SettingsProjector.Strings(),
+    )
 
     init {
         dependencies.bubblesShower.showBubbles(
@@ -82,35 +102,45 @@ class LoggedProjector(
                         Element.attentionsProjector(
                             scope = scope,
                             model = attentionsModel,
-                            dependencies = dependencies.attentions(),
+                            dependencies = dependencies.attentions(
+                                strings = dependencies.strings.attentions,
+                            ),
                         )
                     },
                     ifStatusModel = { statusModel ->
                         Element.statusProjector(
                             scope = scope,
                             model = statusModel,
-                            dependencies = dependencies.status(),
+                            dependencies = dependencies.status(
+                                strings = dependencies.strings.status,
+                            ),
                         )
                     },
                     ifSettingsModel = { settingsModel ->
                         Element.settingsProjector(
                             scope = scope,
                             model = settingsModel,
-                            dependencies = dependencies.settings(),
+                            dependencies = dependencies.settings(
+                                strings = dependencies.strings.settings,
+                            ),
                         )
                     },
                     ifMessagesModel = { messagesModel ->
                         Element.messagesProjector(
                             scope = scope,
                             model = messagesModel,
-                            dependencies = dependencies.messages(),
+                            dependencies = dependencies.messages(
+                                strings = dependencies.strings.messages,
+                            ),
                         )
                     },
                     ifMemoryModel = { memoryModel ->
                         Element.memoryProjector(
                             scope = scope,
                             model = memoryModel,
-                            dependencies = dependencies.memory(),
+                            dependencies = dependencies.memory(
+                                strings = dependencies.strings.memory,
+                            ),
                         )
                     }
                 )

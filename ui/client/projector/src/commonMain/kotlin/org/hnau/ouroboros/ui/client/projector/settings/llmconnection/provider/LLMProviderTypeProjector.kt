@@ -22,7 +22,6 @@ import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.LLMProviderTypeModel
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.provider.fold
-import org.hnau.ouroboros.ui.client.projector.Localization
 import org.hnau.ouroboros.ui.client.projector.settings.llmconnection.provider.type.DeepSeekConfigProjector
 import org.hnau.ouroboros.ui.client.projector.settings.llmconnection.provider.type.OllamaConfigProjector
 
@@ -35,12 +34,23 @@ class LLMProviderTypeProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
 
-        fun deepSeek(): DeepSeekConfigProjector.Dependencies
+        fun deepSeek(
+            strings: DeepSeekConfigProjector.Strings,
+        ): DeepSeekConfigProjector.Dependencies
 
-        fun ollama(): OllamaConfigProjector.Dependencies
+        fun ollama(
+            strings: OllamaConfigProjector.Strings,
+        ): OllamaConfigProjector.Dependencies
     }
+
+    data class Strings(
+        val llmConnectionConfig: String = "Подключение к LLM",
+        val save: String = "Сохранить",
+        val deepSeek: DeepSeekConfigProjector.Strings = DeepSeekConfigProjector.Strings(),
+        val ollama: OllamaConfigProjector.Strings = OllamaConfigProjector.Strings(),
+    )
 
     @SealUp(
         variants = [
@@ -71,7 +81,9 @@ class LLMProviderTypeProjector(
                     DeepSeekConfigProjector(
                         scope = scope,
                         model = deepSeekModel,
-                        dependencies = dependencies.deepSeek(),
+                        dependencies = dependencies.deepSeek(
+                            strings = dependencies.strings.deepSeek,
+                        ),
                     ),
                 )
             },
@@ -80,7 +92,9 @@ class LLMProviderTypeProjector(
                     OllamaConfigProjector(
                         scope = scope,
                         model = ollamaModel,
-                        dependencies = dependencies.ollama(),
+                        dependencies = dependencies.ollama(
+                            strings = dependencies.strings.ollama,
+                        ),
                     ),
                 )
             },
@@ -92,7 +106,7 @@ class LLMProviderTypeProjector(
     ) {
         SScreen(
             contentPadding = contentPadding,
-            title = { SText(dependencies.localization.llmConnectionConfig) },
+            title = { SText(dependencies.strings.llmConnectionConfig) },
         ) {
             SContentWithActions(
                 content = {
@@ -112,7 +126,7 @@ class LLMProviderTypeProjector(
                             .collectAsState()
                             .value,
                         titleOrIcon = TitleOrIcon.Both(
-                            title = dependencies.localization.save,
+                            title = dependencies.strings.save,
                             icon = Drawable.Vector(Icons.Default.Save),
                         ),
                     )

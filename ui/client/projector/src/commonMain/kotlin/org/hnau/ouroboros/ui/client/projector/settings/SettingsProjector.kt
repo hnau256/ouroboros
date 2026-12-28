@@ -24,12 +24,26 @@ class SettingsProjector(
     @Pipe
     interface Dependencies {
 
-        fun main(): SettingsMainProjector.Dependencies
+        val strings: Strings
 
-        fun llmConnectionConfig(): LLMConnectionProjector.Dependencies
+        fun main(
+            strings: SettingsMainProjector.Strings,
+        ): SettingsMainProjector.Dependencies
 
-        fun mainCircleUserPrompt(): MainCircleUserPromptProjector.Dependencies
+        fun llmConnectionConfig(
+            strings: LLMConnectionProjector.Strings,
+        ): LLMConnectionProjector.Dependencies
+
+        fun mainCircleUserPrompt(
+            strings: MainCircleUserPromptProjector.Strings,
+        ): MainCircleUserPromptProjector.Dependencies
     }
+
+    data class Strings(
+        val main: SettingsMainProjector.Strings = SettingsMainProjector.Strings(),
+        val llmConnectionConfig: LLMConnectionProjector.Strings = LLMConnectionProjector.Strings(),
+        val mainCircleUserPrompt: MainCircleUserPromptProjector.Strings = MainCircleUserPromptProjector.Strings(),
+    )
 
     @SealUp(
         variants = [
@@ -73,7 +87,9 @@ class SettingsProjector(
                     ifSettingsMainModel = { mainModel ->
                         Element.settingsMainProjector(
                             model = mainModel,
-                            dependencies = dependencies.main(),
+                            dependencies = dependencies.main(
+                                strings = dependencies.strings.main,
+                            ),
                         )
                     },
                     ifSettingsModelElementPage = { pageModel ->
@@ -83,13 +99,17 @@ class SettingsProjector(
                                     Element.Page.llmConnectionProjector(
                                         scope = scope,
                                         model = lLMConnectionConfigModel,
-                                        dependencies = dependencies.llmConnectionConfig(),
+                                        dependencies = dependencies.llmConnectionConfig(
+                                            strings = dependencies.strings.llmConnectionConfig,
+                                        ),
                                     )
                                 },
                                 ifMainCircleUserPromptModel = { mainCircleUserPromptModel ->
                                     Element.Page.mainCircleUserPromptProjector(
                                         model = mainCircleUserPromptModel,
-                                        dependencies = dependencies.mainCircleUserPrompt(),
+                                        dependencies = dependencies.mainCircleUserPrompt(
+                                            strings = dependencies.strings.mainCircleUserPrompt,
+                                        ),
                                     )
                                 },
                             ),

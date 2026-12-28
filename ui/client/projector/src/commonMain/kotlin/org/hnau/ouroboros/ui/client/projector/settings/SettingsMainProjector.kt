@@ -36,7 +36,6 @@ import org.hnau.commons.kotlin.coroutines.instant
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.ouroboros.ui.client.model.settings.SettingsMainModel
 import org.hnau.ouroboros.ui.client.model.settings.fold
-import org.hnau.ouroboros.ui.client.projector.Localization
 import org.hnau.ouroboros.ui.client.projector.settings.llmconnection.LLMConnectionProjector
 import org.hnau.ouroboros.ui.client.projector.settings.maincircle.MainCircleUserPromptProjector
 
@@ -48,12 +47,26 @@ class SettingsMainProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
 
-        fun llmConnectionConfig(): LLMConnectionProjector.Tab.Dependencies
+        fun llmConnectionConfig(
+            strings: LLMConnectionProjector.Tab.Strings,
+        ): LLMConnectionProjector.Tab.Dependencies
 
-        fun mainCircleUserPrompt(): MainCircleUserPromptProjector.Tab.Dependencies
+        fun mainCircleUserPrompt(
+            strings: MainCircleUserPromptProjector.Tab.Strings,
+        ): MainCircleUserPromptProjector.Tab.Dependencies
     }
+
+    data class Strings(
+        val settings: String = "Настройки",
+        val logout: String = "Выйти",
+        val llmConnectionConfig: String = "Подключение к LLM",
+        val mainCircleUserPrompt: String = "Промпт главного цикла",
+        val llmConnectionTab: LLMConnectionProjector.Tab.Strings = LLMConnectionProjector.Tab.Strings(),
+        val mainCircleUserPromptTab: MainCircleUserPromptProjector.Tab.Strings =
+            MainCircleUserPromptProjector.Tab.Strings(),
+    )
 
     @SealUp(
         variants = [
@@ -84,20 +97,24 @@ class SettingsMainProjector(
                 ifLlmConnectionModelTab = { llmConnectionConfigModel ->
                     val projector = Tab.llmConnectionProjectorTab(
                         model = llmConnectionConfigModel,
-                        dependencies = dependencies.llmConnectionConfig(),
+                        dependencies = dependencies.llmConnectionConfig(
+                            strings = dependencies.strings.llmConnectionTab,
+                        ),
                     )
                     val title = dependencies
-                        .localization
+                        .strings
                         .llmConnectionConfig
                     title to projector
                 },
                 ifMainCircleUserPromptModelTab = { mainCircleUserPromptModel ->
                     val projector = Tab.mainCircleUserPromptProjectorTab(
                         model = mainCircleUserPromptModel,
-                        dependencies = dependencies.mainCircleUserPrompt(),
+                        dependencies = dependencies.mainCircleUserPrompt(
+                            strings = dependencies.strings.mainCircleUserPromptTab,
+                        ),
                     )
                     val title = dependencies
-                        .localization
+                        .strings
                         .mainCircleUserPrompt
                     title to projector
                 },
@@ -115,7 +132,7 @@ class SettingsMainProjector(
     ) {
         SScreen(
             contentPadding = contentPadding,
-            title = { SText(dependencies.localization.settings) },
+            title = { SText(dependencies.strings.settings) },
         ) {
             SLazyTable(
                 orientation = Orientation.Vertical,
@@ -178,7 +195,7 @@ class SettingsMainProjector(
                         modifier = Modifier.fillMaxWidth(),
                         actionOrElseOrDisabled = model.logout.collectAsState().value,
                         titleOrIcon = TitleOrIcon.Both(
-                            title = dependencies.localization.logout,
+                            title = dependencies.strings.logout,
                             icon = Drawable.Painter(
                                 rememberVectorPainter(
                                     Icons.AutoMirrored.Filled.Logout,

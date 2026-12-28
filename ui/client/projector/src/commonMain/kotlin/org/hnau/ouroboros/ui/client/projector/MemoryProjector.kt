@@ -26,21 +26,28 @@ class MemoryProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val memory: String = "Память",
+        val memoryEmpty: String = "Записи отсутствуют",
+        val memoryRecordOld: String = "Старая запись",
+        val memoryRecordNew: String = "Новая запись",
+    )
 
     @Composable
     internal fun Content(
         contentPadding: PaddingValues,
     ) {
-        val localization = dependencies.localization
+        val strings = dependencies.strings
         val records = model
             .records
             .collectAsState()
             .value
         SScreen(
             contentPadding = contentPadding,
-            title = { SText(localization.memory) },
+            title = { SText(strings.memory) },
         ) {
             SLazyTable(
                 orientation = Orientation.Vertical,
@@ -50,7 +57,7 @@ class MemoryProjector(
                         SPanel(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            SText(localization.memoryEmpty)
+                            SText(strings.memoryEmpty)
                         }
                     }
                 } else {
@@ -62,8 +69,8 @@ class MemoryProjector(
                         ) {
                             SText(
                                 text = record.age.fold(
-                                    ifOld = { localization.memoryRecordOld },
-                                    ifNew = { localization.memoryRecordNew },
+                                    ifOld = { strings.memoryRecordOld },
+                                    ifNew = { strings.memoryRecordNew },
                                 )
                             )
                             SText(record.content)

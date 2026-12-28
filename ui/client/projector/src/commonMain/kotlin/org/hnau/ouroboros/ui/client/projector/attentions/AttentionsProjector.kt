@@ -31,7 +31,6 @@ import org.hnau.commons.kotlin.coroutines.instant
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.ui.client.model.attentions.AttentionsModel
 import org.hnau.ouroboros.ui.client.model.attentions.fold
-import org.hnau.ouroboros.ui.client.projector.Localization
 import kotlin.time.Instant
 
 class AttentionsProjector(
@@ -43,12 +42,25 @@ class AttentionsProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
 
-        fun mainCircleIterationError(): MainCircleIterationErrorAttentionProjector.Dependencies
+        fun mainCircleIterationError(
+            strings: MainCircleIterationErrorAttentionProjector.Strings,
+        ): MainCircleIterationErrorAttentionProjector.Dependencies
 
-        fun llmConnectionIsNotConfigured(): LLMConnectionIsNotConfiguredAttentionProjector.Dependencies
+        fun llmConnectionIsNotConfigured(
+            strings: LLMConnectionIsNotConfiguredAttentionProjector.Strings,
+        ): LLMConnectionIsNotConfiguredAttentionProjector.Dependencies
     }
+
+    data class Strings(
+        val attentions: String = "Требуется решение",
+        val attentionsEmpty: String = "Нет объектов, требующих решения",
+        val mainCircleIterationError: MainCircleIterationErrorAttentionProjector.Strings =
+            MainCircleIterationErrorAttentionProjector.Strings(),
+        val llmConnectionIsNotConfigured: LLMConnectionIsNotConfiguredAttentionProjector.Strings =
+            LLMConnectionIsNotConfiguredAttentionProjector.Strings(),
+    )
 
     @SealUp(
         variants = [
@@ -99,7 +111,9 @@ class AttentionsProjector(
                     timestamp = timestamp,
                     error = error,
                     tryAgain = tryAgain,
-                    dependencies = dependencies.mainCircleIterationError(),
+                    dependencies = dependencies.mainCircleIterationError(
+                        strings = dependencies.strings.mainCircleIterationError,
+                    ),
                 )
             }
         },
@@ -108,7 +122,9 @@ class AttentionsProjector(
                 Element.llmConnectionIsNotConfiguredAttentionProjector(
                     timestamp = timestamp,
                     openLLMConfig = openLLMConfig,
-                    dependencies = dependencies.llmConnectionIsNotConfigured(),
+                    dependencies = dependencies.llmConnectionIsNotConfigured(
+                        strings = dependencies.strings.llmConnectionIsNotConfigured,
+                    ),
                 )
             }
         },
@@ -118,14 +134,14 @@ class AttentionsProjector(
     internal fun Content(
         contentPadding: PaddingValues,
     ) {
-        val localization = dependencies.localization
+        val strings = dependencies.strings
         val attentionsOrNull = this
             .attentions
             .collectAsState()
             .value
         SScreen(
             contentPadding = contentPadding,
-            title = { SText(localization.attentions) },
+            title = { SText(strings.attentions) },
             actions = {
                 Action(
                     actionOrElseOrDisabled = ActionOrElse.instant { model.openStatus() },
@@ -150,7 +166,7 @@ class AttentionsProjector(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center,
                         ) {
-                            SText(localization.attentionsEmpty)
+                            SText(strings.attentionsEmpty)
                         }
                     }
                 },

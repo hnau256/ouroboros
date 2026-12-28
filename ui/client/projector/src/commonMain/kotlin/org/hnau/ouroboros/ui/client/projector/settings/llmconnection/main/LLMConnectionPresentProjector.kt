@@ -31,7 +31,6 @@ import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.dto.llm.fold
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.main.LLMConnectionPresentModel
 import org.hnau.ouroboros.ui.client.model.settings.llmconnection.main.fold
-import org.hnau.ouroboros.ui.client.projector.Localization
 
 class LLMConnectionPresentProjector(
     private val model: LLMConnectionPresentModel,
@@ -41,21 +40,33 @@ class LLMConnectionPresentProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val llmConnectionConfig: String = "Подключение к LLM",
+        val llmProvider: String = "Провайдер",
+        val deepSeek: String = "DeepSeek",
+        val ollama: String = "Ollama",
+        val models: String = "Модели",
+        val modelsLoading: String = "Загрузка моделей…",
+        val modelsLoadError: String = "Не удалось загрузить модели",
+        val modelsEmpty: String = "Модели не найдены",
+        val retry: String = "Повторить",
+    )
 
     @Composable
     internal fun Content(
         contentPadding: PaddingValues,
     ) {
-        val localization = dependencies.localization
+        val strings = dependencies.strings
         val modelsOrLoading = model
             .models
             .collectAsState()
             .value
         SScreen(
             contentPadding = contentPadding,
-            title = { SText(localization.llmConnectionConfig) },
+            title = { SText(strings.llmConnectionConfig) },
         ) {
             SLazyTable(
                 orientation = Orientation.Vertical,
@@ -78,7 +89,7 @@ class LLMConnectionPresentProjector(
                                 )
                             },
                             topAccessory = {
-                                SText(localization.llmProvider)
+                                SText(strings.llmProvider)
                             },
                             endAccessory = {
                                 SIcon(Drawable.Vector(Icons.Default.ChevronRight))
@@ -86,8 +97,8 @@ class LLMConnectionPresentProjector(
                         ) {
                             SText(
                                 text = provider.fold(
-                                    ifDeepSeek = { localization.deepSeek },
-                                    ifOllama = { localization.ollama },
+                                    ifDeepSeek = { strings.deepSeek },
+                                    ifOllama = { strings.ollama },
                                 )
                             )
                         }
@@ -102,10 +113,10 @@ class LLMConnectionPresentProjector(
                             ) {
                                 SItem(
                                     topAccessory = {
-                                        SText(localization.models)
+                                        SText(strings.models)
                                     },
                                 ) {
-                                    SText(localization.modelsLoading)
+                                    SText(strings.modelsLoading)
                                 }
                             }
                         }
@@ -119,7 +130,7 @@ class LLMConnectionPresentProjector(
                                     ) {
                                         SItem(
                                             topAccessory = {
-                                                SText(localization.modelsLoadError)
+                                                SText(strings.modelsLoadError)
                                             },
                                             bottomAccessory = error.foldNullable(
                                                 ifNull = { null },
@@ -136,7 +147,7 @@ class LLMConnectionPresentProjector(
                                                     .collectAsState()
                                                     .value,
                                                 titleOrIcon = TitleOrIcon.Title(
-                                                    localization.retry,
+                                                    strings.retry,
                                                 ),
                                             )
                                         }
@@ -151,10 +162,10 @@ class LLMConnectionPresentProjector(
                                         ) {
                                             SItem(
                                                 topAccessory = {
-                                                    SText(localization.models)
+                                                    SText(strings.models)
                                                 },
                                             ) {
-                                                SText(localization.modelsEmpty)
+                                                SText(strings.modelsEmpty)
                                             }
                                         }
                                     }

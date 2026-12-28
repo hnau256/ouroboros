@@ -31,7 +31,6 @@ import org.hnau.commons.app.projector.utils.collectAsMutableAccessor
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.ouroboros.ui.client.model.settings.maincircle.MainCircleUserPromptModel
-import org.hnau.ouroboros.ui.client.projector.Localization
 
 class MainCircleUserPromptProjector(
     private val model: MainCircleUserPromptModel,
@@ -46,8 +45,12 @@ class MainCircleUserPromptProjector(
         @Pipe
         interface Dependencies {
 
-            val localization: Localization
+            val strings: Strings
         }
+
+        data class Strings(
+            val notConfigured: String = "Не настроено",
+        )
 
         val isSuccess: StateFlow<Boolean> =
             true.toMutableStateFlowAsInitial()
@@ -61,7 +64,7 @@ class MainCircleUserPromptProjector(
                     .value
                     ?.markDown
                     ?.text
-                    ?: dependencies.localization.notConfigured,
+                    ?: dependencies.strings.notConfigured,
             )
         }
     }
@@ -69,17 +72,22 @@ class MainCircleUserPromptProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val mainCircleUserPrompt: String = "Промпт главного цикла",
+        val save: String = "Сохранить",
+    )
 
     @Composable
     internal fun Content(
         contentPadding: PaddingValues,
     ) {
-        val localization = dependencies.localization
+        val strings = dependencies.strings
         SScreen(
             contentPadding = contentPadding,
-            title = { SText(localization.mainCircleUserPrompt) },
+            title = { SText(strings.mainCircleUserPrompt) },
         ) {
             SContentWithActions(
                 content = {
@@ -95,7 +103,7 @@ class MainCircleUserPromptProjector(
                                         SIcon(Drawable.Vector(Icons.AutoMirrored.Filled.Rule))
                                     },
                                     topAccessory = {
-                                        SText(localization.mainCircleUserPrompt)
+                                        SText(strings.mainCircleUserPrompt)
                                     },
                                 ) {
                                     var input: String by model
@@ -127,7 +135,7 @@ class MainCircleUserPromptProjector(
                             .collectAsState()
                             .value,
                         titleOrIcon = TitleOrIcon.Both(
-                            title = localization.save,
+                            title = strings.save,
                             icon = Drawable.Vector(Icons.Default.Save),
                         ),
                     )

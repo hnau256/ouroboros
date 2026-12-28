@@ -17,7 +17,6 @@ import org.hnau.commons.app.projector.utils.Drawable
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.instant
-import org.hnau.ouroboros.ui.client.projector.Localization
 import kotlin.time.Instant
 
 class LLMConnectionIsNotConfiguredAttentionProjector(
@@ -29,8 +28,12 @@ class LLMConnectionIsNotConfiguredAttentionProjector(
     @Pipe
     interface Dependencies {
 
-        val localization: Localization
+        val strings: Strings
     }
+
+    data class Strings(
+        val llmConnectionIsNotConfigured: String = "Подключение к LLM не настроено",
+    )
 
     fun content(scope: SLazyTableScope) {
         scope.cell(key = timestamp) {
@@ -57,7 +60,7 @@ class LLMConnectionIsNotConfiguredAttentionProjector(
                             )
                         },
                     ) {
-                        SText(dependencies.localization.llmConnectionIsNotConfigured)
+                        SText(dependencies.strings.llmConnectionIsNotConfigured)
                     }
                 }
             }

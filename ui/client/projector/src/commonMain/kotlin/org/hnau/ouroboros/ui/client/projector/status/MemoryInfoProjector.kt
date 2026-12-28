@@ -1,4 +1,4 @@
-package org.hnau.ouroboros.ui.client.projector.main
+package org.hnau.ouroboros.ui.client.projector.status
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
@@ -16,7 +16,7 @@ import org.hnau.commons.app.projector.utils.Drawable
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.instant
-import org.hnau.ouroboros.ui.client.model.main.MemoryInfoModel
+import org.hnau.ouroboros.ui.client.model.status.MemoryInfoModel
 import org.hnau.ouroboros.ui.client.projector.Localization
 
 class MemoryInfoProjector(

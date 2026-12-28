@@ -89,8 +89,12 @@ class LoggedPresenter internal constructor(
         ),
         attentions = dependencies
             .userProcessor
-            .mainCircle
             .attentions
+            .mapState(scope) { attentions ->
+                attentions.mapValues { (_, attention) ->
+                    attention.toAttentionState()
+                }
+            }
             .toRemoteMap(),
     )
 }

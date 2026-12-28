@@ -1,4 +1,4 @@
-package org.hnau.ouroboros.ui.client.projector.main
+package org.hnau.ouroboros.ui.client.projector.status
 
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
@@ -30,7 +30,7 @@ import org.hnau.commons.app.projector.utils.collectAsMutableAccessor
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
-import org.hnau.ouroboros.ui.client.model.main.MessageModel
+import org.hnau.ouroboros.ui.client.model.status.MessageModel
 import org.hnau.ouroboros.ui.client.projector.Localization
 
 class MessageProjector(

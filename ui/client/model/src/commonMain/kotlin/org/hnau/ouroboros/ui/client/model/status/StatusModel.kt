@@ -1,4 +1,4 @@
-package org.hnau.ouroboros.ui.client.model.main
+package org.hnau.ouroboros.ui.client.model.status
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.Serializable
@@ -8,7 +8,7 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.ui.client.model.settings.SettingsOpener
 import org.hnau.ouroboros.ui.common.LoggedState
 
-class MainModel(
+class StatusModel(
     scope: CoroutineScope,
     skeleton: Skeleton,
     private val dependencies: Dependencies,
@@ -55,12 +55,6 @@ class MainModel(
         dependencies = dependencies.message(),
         skeleton = skeleton.message,
     )
-
-    fun openSettings() {
-        dependencies
-            .settingsOpener
-            .openSettings(null)
-    }
 
     val goBackHandler: GoBackHandler
         get() = NeverGoBackHandler

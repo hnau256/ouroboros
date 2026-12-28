@@ -1,7 +1,6 @@
 package org.hnau.ouroboros.ui.common
 
 import kotlinx.serialization.Serializable
-import org.hnau.ouroboros.processor.api.attention.Attention
 import org.hnau.remotestate.common.RemoteMap
 import org.hnau.remotestate.common.RemoteState
 import kotlin.time.Instant
@@ -12,5 +11,5 @@ data class LoggedState(
     val settings: SettingsState,
     val memory: MemoryState,
     val messages: MessagesState,
-    val attentions: RemoteMap<Instant, Attention>,
+    val attentions: RemoteMap<Instant, AttentionState>,
 )

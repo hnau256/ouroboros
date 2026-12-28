@@ -15,13 +15,15 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.ouroboros.ui.client.model.main.MainModel
+import org.hnau.ouroboros.ui.client.model.attentions.AttentionsModel
 import org.hnau.ouroboros.ui.client.model.memory.MemoryModel
 import org.hnau.ouroboros.ui.client.model.memory.MemoryOpener
 import org.hnau.ouroboros.ui.client.model.messages.MessagesModel
 import org.hnau.ouroboros.ui.client.model.messages.MessagesOpener
 import org.hnau.ouroboros.ui.client.model.settings.SettingsModel
 import org.hnau.ouroboros.ui.client.model.settings.SettingsOpener
+import org.hnau.ouroboros.ui.client.model.status.StatusModel
+import org.hnau.ouroboros.ui.client.model.status.StatusOpener
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.MemoryState
 import org.hnau.ouroboros.ui.common.MessagesState
@@ -38,11 +40,16 @@ class LoggedModel(
 
         val loggedState: LoggedState
 
-        fun main(
+        fun attentions(
+            settingsOpener: SettingsOpener,
+            statusOpener: StatusOpener,
+        ): AttentionsModel.Dependencies
+
+        fun status(
             settingsOpener: SettingsOpener,
             messagesOpener: MessagesOpener,
             memoryOpener: MemoryOpener,
-        ): MainModel.Dependencies
+        ): StatusModel.Dependencies
 
         fun messages(
             messagesState: MessagesState,
@@ -63,7 +70,8 @@ class LoggedModel(
 
     @SealUp(
         variants = [
-            Variant(type = MainModel::class),
+            Variant(type = AttentionsModel::class),
+            Variant(type = StatusModel::class),
             Variant(type = MessagesModel::class),
             Variant(type = MemoryModel::class),
             Variant(type = SettingsModel::class),
@@ -78,7 +86,8 @@ class LoggedModel(
 
     @SealUp(
         variants = [
-            Variant(type = MainModel.Skeleton::class),
+            Variant(type = Unit::class, identifier = "attentions"),
+            Variant(type = StatusModel.Skeleton::class),
             Variant(type = Unit::class, identifier = "messages"),
             Variant(type = Unit::class, identifier = "memory"),
             Variant(type = SettingsModel.Skeleton::class),
@@ -93,7 +102,7 @@ class LoggedModel(
     @Serializable
     data class Skeleton(
         val stack: MutableStateFlow<NonEmptyStack<LoggedModelElementSkeleton>> = NonEmptyStack(
-            tail = ElementSkeleton.mainModelSkeleton(),
+            tail = ElementSkeleton.attentions,
         ).toMutableStateFlowAsInitial(),
     )
 
@@ -130,15 +139,33 @@ class LoggedModel(
             },
         )
 
+    private val statusOpener
+        get() = StatusOpener(
+            openStatus = {
+                skeleton.stack.push(
+                    ElementSkeleton.statusModelSkeleton(),
+                )
+            },
+        )
+
     private fun createModel(
         modelScope: CoroutineScope,
         modelSkeleton: LoggedModelElementSkeleton,
     ): LoggedModelElement = modelSkeleton.fold(
-        ifMainModelSkeleton = { mainSkeleton ->
-            Element.mainModel(
+        ifAttentions = {
+            Element.attentionsModel(
                 scope = modelScope,
-                skeleton = mainSkeleton,
-                dependencies = dependencies.main(
+                dependencies = dependencies.attentions(
+                    settingsOpener = settingsOpener,
+                    statusOpener = statusOpener,
+                ),
+            )
+        },
+        ifStatusModelSkeleton = { statusSkeleton ->
+            Element.statusModel(
+                scope = modelScope,
+                skeleton = statusSkeleton,
+                dependencies = dependencies.status(
                     settingsOpener = settingsOpener,
                     messagesOpener = MessagesOpener(
                         openMessages = {
@@ -157,15 +184,6 @@ class LoggedModel(
                 ),
             )
         },
-        ifSettingsModelSkeleton = { settingsSkeleton ->
-            Element.settingsModel(
-                scope = modelScope,
-                skeleton = settingsSkeleton,
-                dependencies = dependencies.settings(
-                    settingsState = dependencies.loggedState.settings,
-                ),
-            )
-        },
         ifMessages = {
             Element.messagesModel(
                 scope = modelScope,
@@ -181,7 +199,16 @@ class LoggedModel(
                     memoryState = dependencies.loggedState.memory,
                 ),
             )
-        }
+        },
+        ifSettingsModelSkeleton = { settingsSkeleton ->
+            Element.settingsModel(
+                scope = modelScope,
+                skeleton = settingsSkeleton,
+                dependencies = dependencies.settings(
+                    settingsState = dependencies.loggedState.settings,
+                ),
+            )
+        },
     )
 
     val stack: StateFlow<NonEmptyStack<LoggedModelElement>> =

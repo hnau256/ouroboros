@@ -1,4 +1,4 @@
-package org.hnau.ouroboros.ui.client.model.main
+package org.hnau.ouroboros.ui.client.model.status
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow

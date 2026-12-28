@@ -1,27 +1,20 @@
-package org.hnau.ouroboros.ui.client.projector.main
+package org.hnau.ouroboros.ui.client.projector.status
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.app.projector.fractal.SScreen
 import org.hnau.commons.app.projector.fractal.SText
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
 import org.hnau.commons.app.projector.fractal.table.lazy.separator
-import org.hnau.commons.app.projector.utils.Drawable
 import org.hnau.commons.app.projector.utils.Orientation
-import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.commons.kotlin.coroutines.ActionOrElse
-import org.hnau.commons.kotlin.coroutines.instant
-import org.hnau.ouroboros.ui.client.model.main.MainModel
+import org.hnau.ouroboros.ui.client.model.status.StatusModel
 import org.hnau.ouroboros.ui.client.projector.Localization
 
-class MainProjector(
+class StatusProjector(
     private val scope: CoroutineScope,
-    private val model: MainModel,
+    private val model: StatusModel,
     private val dependencies: Dependencies,
 ) {
 
@@ -66,17 +59,7 @@ class MainProjector(
     ) {
         SScreen(
             contentPadding = contentPadding,
-            title = { SText(dependencies.localization.appName) },
-            actions = {
-                Action(
-                    actionOrElseOrDisabled = ActionOrElse.instant { model.openSettings() },
-                    titleOrIcon = TitleOrIcon.Icon(
-                        Drawable.Painter(
-                            rememberVectorPainter(Icons.Default.Settings),
-                        )
-                    )
-                )
-            }
+            title = { SText(dependencies.localization.status) },
         ) {
             SLazyTable(
                 orientation = Orientation.Vertical,

@@ -16,8 +16,9 @@ import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.ouroboros.ui.client.model.LoggedModel
 import org.hnau.ouroboros.ui.client.model.LoggedModelElement
 import org.hnau.ouroboros.ui.client.model.fold
-import org.hnau.ouroboros.ui.client.projector.main.MainProjector
+import org.hnau.ouroboros.ui.client.projector.attentions.AttentionsProjector
 import org.hnau.ouroboros.ui.client.projector.settings.SettingsProjector
+import org.hnau.ouroboros.ui.client.projector.status.StatusProjector
 
 class LoggedProjector(
     private val scope: CoroutineScope,
@@ -30,7 +31,9 @@ class LoggedProjector(
 
         val bubblesShower: BubblesShower
 
-        fun main(): MainProjector.Dependencies
+        fun attentions(): AttentionsProjector.Dependencies
+
+        fun status(): StatusProjector.Dependencies
 
         fun messages(): MessagesProjector.Dependencies
 
@@ -51,7 +54,8 @@ class LoggedProjector(
 
     @SealUp(
         variants = [
-            Variant(type = MainProjector::class),
+            Variant(type = AttentionsProjector::class),
+            Variant(type = StatusProjector::class),
             Variant(type = MessagesProjector::class),
             Variant(type = MemoryProjector::class),
             Variant(type = SettingsProjector::class),
@@ -74,11 +78,18 @@ class LoggedProjector(
             extractKey = LoggedModelElement::ordinal,
             createProjector = { scope, model ->
                 model.fold(
-                    ifMainModel = { mainModel ->
-                        Element.mainProjector(
+                    ifAttentionsModel = { attentionsModel ->
+                        Element.attentionsProjector(
                             scope = scope,
-                            model = mainModel,
-                            dependencies = dependencies.main(),
+                            model = attentionsModel,
+                            dependencies = dependencies.attentions(),
+                        )
+                    },
+                    ifStatusModel = { statusModel ->
+                        Element.statusProjector(
+                            scope = scope,
+                            model = statusModel,
+                            dependencies = dependencies.status(),
                         )
                     },
                     ifSettingsModel = { settingsModel ->

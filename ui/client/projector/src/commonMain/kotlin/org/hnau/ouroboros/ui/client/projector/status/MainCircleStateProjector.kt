@@ -1,4 +1,4 @@
-package org.hnau.ouroboros.ui.client.projector.main
+package org.hnau.ouroboros.ui.client.projector.status
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -35,9 +35,9 @@ import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.foldNullable
-import org.hnau.ouroboros.ui.client.model.main.MainCircleStateModel
-import org.hnau.ouroboros.ui.client.model.main.fold
-import org.hnau.ouroboros.ui.client.model.main.ordinal
+import org.hnau.ouroboros.ui.client.model.status.MainCircleStateModel
+import org.hnau.ouroboros.ui.client.model.status.fold
+import org.hnau.ouroboros.ui.client.model.status.ordinal
 import org.hnau.ouroboros.ui.client.projector.Localization
 
 class MainCircleStateProjector(

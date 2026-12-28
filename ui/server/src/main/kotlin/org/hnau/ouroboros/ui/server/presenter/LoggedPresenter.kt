@@ -4,9 +4,11 @@ import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.ouroboros.processor.api.UserProcessor
+import org.hnau.ouroboros.processor.api.async.AsyncInfo
 import org.hnau.ouroboros.processor.api.circle.MainCircle
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
 import org.hnau.ouroboros.processor.api.memory.MemoryRecordAge
+import org.hnau.ouroboros.ui.common.AsyncsState
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.MemoryState
 import org.hnau.ouroboros.ui.common.MessagesState
@@ -86,6 +88,16 @@ class LoggedPresenter internal constructor(
                     .mailbox
                     .markAllAsRead()
             },
+        ),
+        asyncs = AsyncsState(
+            active = dependencies
+                .userProcessor
+                .mainCircle
+                .asyncs
+                .mapState(scope) { asyncs ->
+                    asyncs.map(AsyncInfo::toAsyncState)
+                }
+                .toRemoteState(),
         ),
         attentions = dependencies
             .userProcessor

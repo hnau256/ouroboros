@@ -13,9 +13,11 @@ import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.gen.loggable.annotations.Loggable
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
+import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.partition
 import org.hnau.ouroboros.processor.api.tool.ToolId
+import org.hnau.ouroboros.processor.api.async.AsyncInfo
 import org.hnau.ouroboros.processor.api.async.AsyncLaunchInfo
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.markdown.MarkDown
@@ -44,7 +46,30 @@ internal class AsyncRegistry internal constructor(
     private val launches: MutableStateFlow<List<AsyncLaunchInfo>> =
         dependencies.asyncsStorage.initialAsyncs.toMutableStateFlowAsInitial()
 
-    internal val active: StateFlow<List<AsyncLaunchInfo>> = launches
+    internal val active: StateFlow<List<AsyncInfo>> = launches.mapState(scope) { launchInfos ->
+        launchInfos.map { launchInfo ->
+            launchInfo.toAsyncInfo()
+        }
+    }
+
+    private fun AsyncLaunchInfo.toAsyncInfo(): AsyncInfo {
+        val arguments = asyncToolInfos
+            .firstOrNull { (val key) -> key == id }
+            ?.value
+            ?.describeArgument(serializedArgument)
+            ?.fold(
+                ifLeft = { error ->
+                    MarkDown("${serializedArgument} (arguments cannot be described: ${error.message})")
+                },
+                ifRight = { argumentDescription -> argumentDescription },
+            )
+            ?: MarkDown("${serializedArgument} (tool \"${id.id}\" is not available)")
+        return AsyncInfo(
+            toolId = id,
+            description = description.markDown,
+            arguments = arguments,
+        )
+    }
 
     init {
         dependencies

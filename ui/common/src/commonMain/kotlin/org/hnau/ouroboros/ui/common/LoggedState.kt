@@ -11,5 +11,6 @@ data class LoggedState(
     val settings: SettingsState,
     val memory: MemoryState,
     val messages: MessagesState,
+    val asyncs: AsyncsState,
     val attentions: RemoteMap<Instant, AttentionState>,
 )

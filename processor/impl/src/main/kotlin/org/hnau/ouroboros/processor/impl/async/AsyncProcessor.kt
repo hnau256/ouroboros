@@ -1,8 +1,10 @@
 package org.hnau.ouroboros.processor.impl.async
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
+import org.hnau.ouroboros.processor.api.async.AsyncInfo
 import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
 import org.hnau.ouroboros.processor.impl.circle.async.CircleAsyncProcessor
@@ -42,6 +44,9 @@ internal class AsyncProcessor internal constructor(
                 )
         },
     )
+
+    internal val active: StateFlow<List<AsyncInfo>>
+        get() = registry.active
 
     internal fun createCircleProcessor(): CircleAsyncProcessor = CircleAsyncProcessor(
         asyncToolInfos = asyncToolInfos,

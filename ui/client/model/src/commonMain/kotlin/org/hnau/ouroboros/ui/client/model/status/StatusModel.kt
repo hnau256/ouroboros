@@ -27,6 +27,8 @@ class StatusModel(
 
         fun memoryInfo(): MemoryInfoModel.Dependencies
 
+        fun asyncsInfo(): AsyncsInfoModel.Dependencies
+
         fun message(): MessageModel.Dependencies
     }
 
@@ -48,6 +50,11 @@ class StatusModel(
     val memoryInfo = MemoryInfoModel(
         scope = scope,
         dependencies = dependencies.memoryInfo(),
+    )
+
+    val asyncsInfo = AsyncsInfoModel(
+        scope = scope,
+        dependencies = dependencies.asyncsInfo(),
     )
 
     val message = MessageModel(

@@ -16,6 +16,7 @@ import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.ouroboros.ui.client.model.LoggedModel
 import org.hnau.ouroboros.ui.client.model.LoggedModelElement
 import org.hnau.ouroboros.ui.client.model.fold
+import org.hnau.ouroboros.ui.client.projector.asyncs.AsyncsProjector
 import org.hnau.ouroboros.ui.client.projector.attentions.AttentionsProjector
 import org.hnau.ouroboros.ui.client.projector.settings.SettingsProjector
 import org.hnau.ouroboros.ui.client.projector.status.StatusProjector
@@ -49,6 +50,10 @@ class LoggedProjector(
             strings: MemoryProjector.Strings,
         ): MemoryProjector.Dependencies
 
+        fun asyncs(
+            strings: AsyncsProjector.Strings,
+        ): AsyncsProjector.Dependencies
+
         fun settings(
             strings: SettingsProjector.Strings,
         ): SettingsProjector.Dependencies
@@ -59,6 +64,7 @@ class LoggedProjector(
         val status: StatusProjector.Strings = StatusProjector.Strings(),
         val messages: MessagesProjector.Strings = MessagesProjector.Strings(),
         val memory: MemoryProjector.Strings = MemoryProjector.Strings(),
+        val asyncs: AsyncsProjector.Strings = AsyncsProjector.Strings(),
         val settings: SettingsProjector.Strings = SettingsProjector.Strings(),
     )
 
@@ -78,6 +84,7 @@ class LoggedProjector(
             Variant(type = StatusProjector::class),
             Variant(type = MessagesProjector::class),
             Variant(type = MemoryProjector::class),
+            Variant(type = AsyncsProjector::class),
             Variant(type = SettingsProjector::class),
         ],
     )
@@ -142,7 +149,16 @@ class LoggedProjector(
                                 strings = dependencies.strings.memory,
                             ),
                         )
-                    }
+                    },
+                    ifAsyncsModel = { asyncsModel ->
+                        Element.asyncsProjector(
+                            scope = scope,
+                            model = asyncsModel,
+                            dependencies = dependencies.asyncs(
+                                strings = dependencies.strings.asyncs,
+                            ),
+                        )
+                    },
                 )
             }
         )

@@ -2,6 +2,7 @@ package org.hnau.ouroboros.processor.api.circle
 
 import kotlinx.coroutines.flow.StateFlow
 import org.hnau.commons.gen.fold.annotations.Fold
+import org.hnau.ouroboros.processor.api.async.AsyncInfo
 import org.hnau.ouroboros.processor.api.attention.Attention
 import org.hnau.ouroboros.processor.api.memory.Memory
 import kotlin.time.Instant
@@ -10,6 +11,7 @@ data class MainCircle(
     val state: StateFlow<State>,
     val memory: Memory,
     val attentions: StateFlow<Map<Instant, Attention>>,
+    val asyncs: StateFlow<List<AsyncInfo>>,
 ) {
 
     data class Strings(

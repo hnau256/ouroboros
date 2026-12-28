@@ -129,6 +129,7 @@ internal class MainCircleImpl(
         state = state,
         memory = memory.api,
         attentions = attentions,
+        asyncs = asyncProcessor.active,
     )
 
     private fun launchIterations(

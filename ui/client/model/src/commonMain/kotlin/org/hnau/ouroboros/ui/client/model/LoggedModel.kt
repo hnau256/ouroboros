@@ -15,6 +15,8 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
+import org.hnau.ouroboros.ui.client.model.asyncs.AsyncsModel
+import org.hnau.ouroboros.ui.client.model.asyncs.AsyncsOpener
 import org.hnau.ouroboros.ui.client.model.attentions.AttentionsModel
 import org.hnau.ouroboros.ui.client.model.memory.MemoryModel
 import org.hnau.ouroboros.ui.client.model.memory.MemoryOpener
@@ -24,6 +26,7 @@ import org.hnau.ouroboros.ui.client.model.settings.SettingsModel
 import org.hnau.ouroboros.ui.client.model.settings.SettingsOpener
 import org.hnau.ouroboros.ui.client.model.status.StatusModel
 import org.hnau.ouroboros.ui.client.model.status.StatusOpener
+import org.hnau.ouroboros.ui.common.AsyncsState
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.MemoryState
 import org.hnau.ouroboros.ui.common.MessagesState
@@ -49,11 +52,16 @@ class LoggedModel(
             settingsOpener: SettingsOpener,
             messagesOpener: MessagesOpener,
             memoryOpener: MemoryOpener,
+            asyncsOpener: AsyncsOpener,
         ): StatusModel.Dependencies
 
         fun messages(
             messagesState: MessagesState,
         ): MessagesModel.Dependencies
+
+        fun asyncs(
+            asyncsState: AsyncsState,
+        ): AsyncsModel.Dependencies
 
         fun newMessagesDelegate(
             messagesState: MessagesState,
@@ -74,6 +82,7 @@ class LoggedModel(
             Variant(type = StatusModel::class),
             Variant(type = MessagesModel::class),
             Variant(type = MemoryModel::class),
+            Variant(type = AsyncsModel::class),
             Variant(type = SettingsModel::class),
         ],
     )
@@ -90,6 +99,7 @@ class LoggedModel(
             Variant(type = StatusModel.Skeleton::class),
             Variant(type = Unit::class, identifier = "messages"),
             Variant(type = Unit::class, identifier = "memory"),
+            Variant(type = Unit::class, identifier = "asyncs"),
             Variant(type = SettingsModel.Skeleton::class),
         ],
         serializable = true,
@@ -181,6 +191,13 @@ class LoggedModel(
                             )
                         }
                     ),
+                    asyncsOpener = AsyncsOpener(
+                        openAsyncs = {
+                            skeleton.stack.push(
+                                ElementSkeleton.asyncs,
+                            )
+                        }
+                    ),
                 ),
             )
         },
@@ -197,6 +214,14 @@ class LoggedModel(
                 scope = modelScope,
                 dependencies = dependencies.memory(
                     memoryState = dependencies.loggedState.memory,
+                ),
+            )
+        },
+        ifAsyncs = {
+            Element.asyncsModel(
+                scope = modelScope,
+                dependencies = dependencies.asyncs(
+                    asyncsState = dependencies.loggedState.asyncs,
                 ),
             )
         },

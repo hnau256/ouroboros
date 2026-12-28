@@ -15,7 +15,7 @@ import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.commons.kotlin.it
-import org.hnau.ouroboros.db.ToolId
+import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.api.circle.CircleConfig
 import org.hnau.ouroboros.processor.impl.changes.DeferredChanges

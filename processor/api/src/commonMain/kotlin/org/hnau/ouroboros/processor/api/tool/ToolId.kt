@@ -1,6 +1,7 @@
-package org.hnau.ouroboros.db
+package org.hnau.ouroboros.processor.api.tool
 
 import kotlinx.serialization.Serializable
+import kotlin.jvm.JvmInline
 
 @Serializable
 @JvmInline

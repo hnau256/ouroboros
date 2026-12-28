@@ -10,9 +10,9 @@ import kotlinx.serialization.json.Json
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.foldBoolean
-import org.hnau.ouroboros.db.Description
-import org.hnau.ouroboros.db.ToolId
-import org.hnau.ouroboros.db.async.AsyncLaunchInfo
+import org.hnau.ouroboros.processor.api.async.Description
+import org.hnau.ouroboros.processor.api.tool.ToolId
+import org.hnau.ouroboros.processor.api.async.AsyncLaunchInfo
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.impl.async.AsyncRegistry
 import org.hnau.ouroboros.processor.impl.async.AsyncToolInfo

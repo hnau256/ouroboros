@@ -6,7 +6,7 @@ import arrow.core.raise.context.result
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.runCatchingCancellable
-import org.hnau.ouroboros.db.ToolId
+import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.koog.withAIAgentBuilder

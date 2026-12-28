@@ -3,7 +3,7 @@ package org.hnau.ouroboros.processor.impl.circle.tool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import kotlinx.serialization.Serializable
 import org.hnau.commons.gen.pipe.annotations.Pipe
-import org.hnau.ouroboros.db.ToolId
+import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.api.message.MessageToUser
 

@@ -5,9 +5,17 @@ import kotlinx.coroutines.awaitCancellation
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.app.utils.server.HandleUIServerDependencies
 import org.hnau.ouroboros.app.utils.server.handleUIServer
+import org.hnau.ouroboros.db.AsyncsStorageImpl
+import org.hnau.ouroboros.db.MessagesStorageImpl
+import org.hnau.ouroboros.db.SettingsStorageImpl
+import org.hnau.ouroboros.db.UsersStorageImpl
+import org.hnau.ouroboros.db.impl
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.processor.api.UsersProcessor
 import org.hnau.ouroboros.processor.api.circle.CircleConfig
+import org.hnau.ouroboros.processor.api.storage.AsyncsStorage
+import org.hnau.ouroboros.processor.api.storage.MessagesStorage
+import org.hnau.ouroboros.processor.api.storage.UsersStorage
 import org.hnau.ouroboros.processor.impl.UsersProcessorImplDependenciesInputs
 import org.hnau.ouroboros.processor.impl.create
 import java.io.File
@@ -26,10 +34,25 @@ internal data object App {
 
         val clock: Clock
 
-        fun handleServer(
+        @Pipe
+        interface WithDBAccessor {
+
+            fun handleServer(
+                usersProcessor: UsersProcessor,
+            ): HandleUIServerDependencies
+
+
+            fun messageStorage(): MessagesStorageImpl.Dependencies
+
+            fun asyncStorage(): AsyncsStorageImpl.Dependencies
+
+            fun usersStorage(): UsersStorageImpl.Dependencies
+            fun settingsStorage(): SettingsStorageImpl.Dependencies
+        }
+
+        fun withDBAccessor(
             dbAccessor: DBAccessor,
-            usersProcessor: UsersProcessor,
-        ): HandleUIServerDependencies
+        ): WithDBAccessor
 
         companion object
     }
@@ -43,15 +66,28 @@ internal data object App {
         dependencies: Dependencies,
     ): Nothing {
 
-        val dbAccessor = DBAccessor.create(
-            databaseFile = dependencies.dbFile,
+        val dependenciesWithDBAccessor = dependencies.withDBAccessor(
+            dbAccessor = DBAccessor.create(
+                databaseFile = dependencies.dbFile,
+            )
         )
 
         val usersProcessor = UsersProcessor.create(
             scope = scope,
             inputs = UsersProcessorImplDependenciesInputs(
-                dbAccessor = dbAccessor,
                 strings = dependencies.strings.users,
+                messagesStorage = MessagesStorageImpl(
+                    dependencies = dependenciesWithDBAccessor.messageStorage(),
+                ).api,
+                asyncsStorage = AsyncsStorageImpl(
+                    dependencies = dependenciesWithDBAccessor.asyncStorage(),
+                ).api,
+                usersStorage = UsersStorageImpl(
+                    dependencies = dependenciesWithDBAccessor.usersStorage(),
+                ).api,
+                settingsStorage = SettingsStorageImpl(
+                    dependencies = dependenciesWithDBAccessor.settingsStorage(),
+                ).api,
                 clock = dependencies.clock,
                 circleConfig = dependencies.circleConfig,
             ),
@@ -59,8 +95,7 @@ internal data object App {
 
         handleUIServer(
             scope = scope,
-            dependencies = dependencies.handleServer(
-                dbAccessor = dbAccessor,
+            dependencies = dependenciesWithDBAccessor.handleServer(
                 usersProcessor = usersProcessor,
             )
         )

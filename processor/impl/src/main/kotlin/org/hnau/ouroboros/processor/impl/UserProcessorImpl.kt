@@ -15,6 +15,8 @@ import org.hnau.ouroboros.processor.api.settings.UserSettings
 import org.hnau.ouroboros.processor.api.utils.plusOrIncrease
 import org.hnau.ouroboros.processor.impl.circle.MailboxImpl
 import org.hnau.ouroboros.processor.impl.circle.MainCircleImpl
+import org.hnau.ouroboros.processor.impl.storage.UserAsyncsStorage
+import org.hnau.ouroboros.processor.impl.storage.UserMessagesStorage
 import kotlin.time.Instant
 
 internal class UserProcessorImpl(
@@ -27,13 +29,13 @@ internal class UserProcessorImpl(
 
         val settings: Settings
 
-        val mailboxFactory: MailboxImpl.Factory
+        val messagesStorage: UserMessagesStorage
+
+        val asyncsStorage: UserAsyncsStorage
 
         val strings: UserProcessor.Strings
 
-        fun mailbox(
-            factory: MailboxImpl.Factory,
-        ): MailboxImpl.Dependencies
+        fun mailbox(): MailboxImpl.Dependencies
 
         fun mainCircle(
             mailbox: MailboxImpl,
@@ -43,9 +45,7 @@ internal class UserProcessorImpl(
 
     private val mailbox = MailboxImpl(
         scope = scope,
-        dependencies = dependencies.mailbox(
-            factory = dependencies.mailboxFactory,
-        ),
+        dependencies = dependencies.mailbox(),
     )
 
     private val mainCircle = MainCircleImpl(

@@ -9,6 +9,7 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(project(":dto"))
+                implementation(hnau.kotlinx.serialization.json)
             }
         }
     }

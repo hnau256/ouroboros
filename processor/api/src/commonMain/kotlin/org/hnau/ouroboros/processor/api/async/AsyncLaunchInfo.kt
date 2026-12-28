@@ -1,12 +1,11 @@
-package org.hnau.ouroboros.db.async
+package org.hnau.ouroboros.processor.api.async
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import org.hnau.commons.kotlin.mapper.Mapper
 import org.hnau.commons.kotlin.mapper.toMapper
-import org.hnau.ouroboros.db.Description
-import org.hnau.ouroboros.db.ToolId
+import org.hnau.ouroboros.processor.api.tool.ToolId
 
 @Serializable
 data class AsyncLaunchInfo(

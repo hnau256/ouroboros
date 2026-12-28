@@ -3,7 +3,7 @@ package org.hnau.ouroboros.processor.impl.circle.tool
 import ai.koog.agents.core.tools.Tool
 import ai.koog.serialization.TypeToken
 import ai.koog.serialization.typeToken
-import org.hnau.ouroboros.db.ToolId
+import org.hnau.ouroboros.processor.api.tool.ToolId
 
 
 internal fun <I, O> ToolInfo<I, O>.createTool(

@@ -15,15 +15,13 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
 import org.hnau.commons.kotlin.partition
-import org.hnau.ouroboros.db.ToolId
-import org.hnau.ouroboros.db.async.AsyncLaunchInfo
-import org.hnau.ouroboros.db.async.deleteAsync
-import org.hnau.ouroboros.db.async.insertAsyncLaunchInfos
-import org.hnau.ouroboros.db.async.readAsyncLaunchInfos
+import org.hnau.ouroboros.processor.api.tool.ToolId
+import org.hnau.ouroboros.processor.api.async.AsyncLaunchInfo
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.impl.circle.tool.createTool
+import org.hnau.ouroboros.processor.impl.storage.UserAsyncsStorage
 
 @Loggable
 internal class AsyncRegistry internal constructor(
@@ -40,18 +38,18 @@ internal class AsyncRegistry internal constructor(
     @Pipe
     internal interface Dependencies {
 
-        val factory: Factory
+        val asyncsStorage: UserAsyncsStorage
     }
 
     private val launches: MutableStateFlow<List<AsyncLaunchInfo>> =
-        dependencies.factory.initialLaunches.toMutableStateFlowAsInitial()
+        dependencies.asyncsStorage.initialAsyncs.toMutableStateFlowAsInitial()
 
     internal val active: StateFlow<List<AsyncLaunchInfo>> = launches
 
     init {
         dependencies
-            .factory
-            .initialLaunches
+            .asyncsStorage
+            .initialAsyncs
             .forEach { launchInfo ->
                 prepareLaunch(
                     launchInfo = launchInfo,
@@ -78,7 +76,7 @@ internal class AsyncRegistry internal constructor(
             .toNonEmptyListOrNull()
             ?.let(::raise)
 
-        dependencies.factory.addToDB(launchInfos)
+        dependencies.asyncsStorage.addToDB(launchInfos)
 
         launches.update { current -> current + launchInfos }
 
@@ -121,7 +119,7 @@ internal class AsyncRegistry internal constructor(
                 preparedAsyncTool.argumentDescription,
                 responseDescription,
             )
-            dependencies.factory.removeFromDB(launchInfo)
+            dependencies.asyncsStorage.removeFromDB(launchInfo)
             launches.update { it - launchInfo }
         }
     }
@@ -156,61 +154,4 @@ internal class AsyncRegistry internal constructor(
         )
     }
 
-    data class Factory(
-        internal val initialLaunches: List<AsyncLaunchInfo>,
-        internal val addToDB: suspend (NonEmptyList<AsyncLaunchInfo>) -> Unit,
-        internal val removeFromDB: suspend (AsyncLaunchInfo) -> Unit,
-    ) {
-
-        @Pipe
-        internal interface Dependencies {
-
-            val dbAccessor: DBAccessor
-
-            val userId: UserId
-        }
-
-        companion object {
-
-            internal fun create(
-                dependencies: Dependencies,
-                initialAsyncs: List<AsyncLaunchInfo>,
-            ): Factory = Factory(
-                initialLaunches = initialAsyncs,
-                addToDB = { asyncs ->
-                    dependencies.dbAccessor.withConnection { connection ->
-                        connection.insertAsyncLaunchInfos(
-                            userId = dependencies.userId,
-                            asyncLaunchInfos = asyncs,
-                        )
-                    }
-                },
-                removeFromDB = { asyncLaunchInfo ->
-                    dependencies.dbAccessor.withConnection { connection ->
-                        connection.deleteAsync(
-                            userId = dependencies.userId,
-                            asyncLaunchInfo = asyncLaunchInfo,
-                        )
-                    }
-                },
-            )
-
-            internal suspend fun readInitialAsyncsAndCreate(
-                dependencies: Dependencies,
-            ): Factory {
-                val initialAsyncs: List<AsyncLaunchInfo> = dependencies
-                    .dbAccessor
-                    .withConnection { connection ->
-                        connection.readAsyncLaunchInfos(
-                            userId = dependencies.userId,
-                        )
-                    }
-                return create(
-                    dependencies = dependencies,
-                    initialAsyncs = initialAsyncs,
-                )
-            }
-
-        }
-    }
 }

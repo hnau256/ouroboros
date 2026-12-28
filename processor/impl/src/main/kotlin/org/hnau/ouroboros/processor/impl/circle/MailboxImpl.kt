@@ -9,18 +9,14 @@ import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.Timestamped
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.ouroboros.db.ToolId
-import org.hnau.ouroboros.db.message.insertMessageToUser
-import org.hnau.ouroboros.db.message.markAllMessagesToUserAsRead
-import org.hnau.ouroboros.db.message.readUnreadMessagesToUser
-import org.hnau.ouroboros.db.utils.DBAccessor
-import org.hnau.ouroboros.dto.user.UserId
+import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.processor.api.attention.Attention
 import org.hnau.ouroboros.processor.api.circle.Mailbox
 import org.hnau.ouroboros.processor.api.message.MessageToUser
 import org.hnau.ouroboros.processor.api.utils.toTimestampedMap
 import org.hnau.ouroboros.processor.impl.circle.tool.SendMessageToUserTool
 import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
+import org.hnau.ouroboros.processor.impl.storage.UserMessagesStorage
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -32,7 +28,7 @@ internal class MailboxImpl(
     @Pipe
     internal interface Dependencies {
 
-        val factory: Factory
+        val messagesStorage: UserMessagesStorage
 
         fun sendMessageTool(
             send: suspend (MessageToUser) -> Unit,
@@ -40,7 +36,7 @@ internal class MailboxImpl(
     }
 
     private val messages: MutableStateFlow<List<Timestamped<MessageToUser>>> =
-        dependencies.factory.initialMessages.toMutableStateFlowAsInitial()
+        dependencies.messagesStorage.initialMessages.toMutableStateFlowAsInitial()
 
     private val attentions: StateFlow<Map<Instant, Attention.Message>> = messages.mapState(
         scope = scope,
@@ -52,7 +48,7 @@ internal class MailboxImpl(
                 Attention.Message(
                     message = Timestamped(timestamp, message),
                     markAsRead = {
-                        dependencies.factory.markAsRead(timestamp)
+                        dependencies.messagesStorage.markAsRead(timestamp)
                         messages.update { messages ->
                             messages.filter { (val itemTimestamp = timestamp) ->
                                 itemTimestamp != timestamp
@@ -67,7 +63,7 @@ internal class MailboxImpl(
         messages = messages,
         attentions = attentions,
         markAllAsRead = {
-            dependencies.factory.markAllAsReadInDB()
+            dependencies.messagesStorage.markAllAsReadInDB()
             messages.update { emptyList() }
         },
         send = { message ->
@@ -75,7 +71,7 @@ internal class MailboxImpl(
                 timestamp = Clock.System.now(),
                 value = message,
             )
-            dependencies.factory.addToDB(timestampedMessage)
+            dependencies.messagesStorage.addToDB(timestampedMessage)
             messages.update { currentMessages -> currentMessages + timestampedMessage }
         },
     )
@@ -90,62 +86,4 @@ internal class MailboxImpl(
             ),
         ),
     )
-
-    internal data class Factory(
-        internal val initialMessages: List<Timestamped<MessageToUser>>,
-        internal val addToDB: suspend (Timestamped<MessageToUser>) -> Unit,
-        internal val markAllAsReadInDB: suspend () -> Unit,
-        internal val markAsRead: suspend (Instant) -> Unit,
-    ) {
-
-        @Pipe
-        internal interface Dependencies {
-
-            val dbAccessor: DBAccessor
-
-            val userId: UserId
-        }
-
-        companion object {
-
-            internal fun create(
-                dependencies: Dependencies,
-                initialMessages: List<Timestamped<MessageToUser>>,
-            ): Factory = Factory(
-                initialMessages = initialMessages,
-                addToDB = { message ->
-                    dependencies.dbAccessor.withConnection { connection ->
-                        connection.insertMessageToUser(
-                            userId = dependencies.userId,
-                            message = message,
-                        )
-                    }
-                },
-                markAllAsReadInDB = {
-                    dependencies.dbAccessor.withConnection { connection ->
-                        connection.markAllMessagesToUserAsRead(
-                            userId = dependencies.userId,
-                        )
-                    }
-                },
-                markAsRead = TODO(),
-            )
-
-            internal suspend fun readInitialMessagesAndCreate(
-                dependencies: Dependencies,
-            ): Factory {
-                val initialMessages = dependencies
-                    .dbAccessor
-                    .withConnection { connection ->
-                        connection.readUnreadMessagesToUser(
-                            userId = dependencies.userId,
-                        )
-                    }
-                return create(
-                    dependencies = dependencies,
-                    initialMessages = initialMessages,
-                )
-            }
-        }
-    }
 }

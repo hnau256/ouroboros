@@ -15,10 +15,18 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.hnau.ouroboros.db.AsyncsStorageImpl
+import org.hnau.ouroboros.db.MessagesStorageImpl
+import org.hnau.ouroboros.db.SettingsStorageImpl
+import org.hnau.ouroboros.db.UsersStorageImpl
+import org.hnau.ouroboros.db.impl
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.api.UsersProcessor
 import org.hnau.ouroboros.processor.api.circle.CircleConfig
+import org.hnau.ouroboros.processor.api.storage.AsyncsStorage
+import org.hnau.ouroboros.processor.api.storage.MessagesStorage
+import org.hnau.ouroboros.processor.api.storage.UsersStorage
 import org.hnau.ouroboros.processor.impl.UsersProcessorImplDependenciesInputs
 import org.hnau.ouroboros.processor.impl.create
 import org.hnau.ouroboros.ui.common.InstallationId
@@ -106,8 +114,27 @@ internal class UIServerTest {
                 val usersProcessor = UsersProcessor.create(
                     scope = scope,
                     inputs = UsersProcessorImplDependenciesInputs(
-                        dbAccessor = dbAccessor,
                         strings = UsersProcessor.Strings(),
+                        messagesStorage = MessagesStorageImpl(
+                            dependencies = MessagesStorageImpl.Dependencies.impl(
+                                dbAccessor = dbAccessor,
+                            ),
+                        ).api,
+                        asyncsStorage = AsyncsStorageImpl(
+                            dependencies = AsyncsStorageImpl.Dependencies.impl(
+                                dbAccessor = dbAccessor,
+                            ),
+                        ).api,
+                        usersStorage = UsersStorageImpl(
+                            dependencies = UsersStorageImpl.Dependencies.impl(
+                                dbAccessor = dbAccessor,
+                            ),
+                        ).api,
+                        settingsStorage = SettingsStorageImpl(
+                            dependencies = SettingsStorageImpl.Dependencies.impl(
+                                dbAccessor = dbAccessor,
+                            ),
+                        ).api,
                         clock = Clock.System,
                         circleConfig = CircleConfig(maxIterations = 40),
                     ),

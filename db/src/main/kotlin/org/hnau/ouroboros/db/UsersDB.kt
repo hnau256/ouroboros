@@ -37,19 +37,3 @@ internal fun Connection.readUsersWithSettings(): List<UserWithSettings> = prepar
             }
     }
 
-fun Connection.insertUser(
-    userId: UserId,
-) {
-    prepareStatement(
-        """
-        INSERT INTO ${UsersDBConstants.UsersTable} (
-            ${UsersDBConstants.UserIdColumn}
-        )
-        VALUES (?)
-        """.trimIndent()
-    )
-        .apply {
-            setString(1, userId.let(UserId.stringMapper.reverse))
-        }
-        .use(PreparedStatement::executeUpdate)
-}

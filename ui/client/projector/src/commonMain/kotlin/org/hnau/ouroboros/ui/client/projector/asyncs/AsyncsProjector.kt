@@ -59,8 +59,9 @@ class AsyncsProjector(
                     }
                 } else {
                     cells(
-                        items = asyncs,
-                    ) { async ->
+                        items = asyncs.entries.toList(),
+                        key = { (val id = key) -> id.id.toString() },
+                    ) { (val async = value) ->
                         SPanel(
                             modifier = Modifier.fillMaxWidth(),
                         ) {

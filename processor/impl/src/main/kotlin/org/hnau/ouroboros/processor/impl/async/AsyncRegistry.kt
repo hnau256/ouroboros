@@ -18,10 +18,9 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowA
 import org.hnau.commons.kotlin.partition
 import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.processor.api.async.AsyncInfo
+import org.hnau.ouroboros.processor.api.async.AsyncLaunchId
 import org.hnau.ouroboros.processor.api.async.AsyncLaunchInfo
-import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.markdown.MarkDown
-import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.impl.circle.tool.createTool
 import org.hnau.ouroboros.processor.impl.storage.UserAsyncsStorage
 
@@ -43,18 +42,18 @@ internal class AsyncRegistry internal constructor(
         val asyncsStorage: UserAsyncsStorage
     }
 
-    private val launches: MutableStateFlow<List<AsyncLaunchInfo>> =
+    private val launches: MutableStateFlow<Map<AsyncLaunchId, AsyncLaunchInfo>> =
         dependencies.asyncsStorage.initialAsyncs.toMutableStateFlowAsInitial()
 
-    internal val active: StateFlow<List<AsyncInfo>> = launches.mapState(scope) { launchInfos ->
-        launchInfos.map { launchInfo ->
+    internal val active: StateFlow<Map<AsyncLaunchId, AsyncInfo>> = launches.mapState(scope) { launchInfos ->
+        launchInfos.mapValues { (val launchInfo = value) ->
             launchInfo.toAsyncInfo()
         }
     }
 
     private fun AsyncLaunchInfo.toAsyncInfo(): AsyncInfo {
         val arguments = asyncToolInfos
-            .firstOrNull { (val key) -> key == id }
+            .firstOrNull { (val key) -> key == toolId }
             ?.value
             ?.describeArgument(serializedArgument)
             ?.fold(
@@ -63,9 +62,9 @@ internal class AsyncRegistry internal constructor(
                 },
                 ifRight = { argumentDescription -> argumentDescription },
             )
-            ?: MarkDown("${serializedArgument} (tool \"${id.id}\" is not available)")
+            ?: MarkDown("${serializedArgument} (tool \"${toolId.id}\" is not available)")
         return AsyncInfo(
-            toolId = id,
+            toolId = toolId,
             description = description.markDown,
             arguments = arguments,
         )
@@ -75,12 +74,16 @@ internal class AsyncRegistry internal constructor(
         dependencies
             .asyncsStorage
             .initialAsyncs
-            .forEach { launchInfo ->
+            .forEach { (val id = key, val launchInfo = value) ->
                 prepareLaunch(
+                    id = id,
                     launchInfo = launchInfo,
                 ).fold(
                     ifLeft = { error ->
-                        logger.e { "Failed to restore async task ${launchInfo.id.id}: $error" }
+                        logger.e {
+                            "Failed to restore async task ${id.id} " +
+                                    "(tool: ${launchInfo.toolId.id}): $error"
+                        }
                     },
                     ifRight = { launch ->
                         scope.launch { launch() }
@@ -91,10 +94,19 @@ internal class AsyncRegistry internal constructor(
 
 
     internal suspend fun launch(
-        launchInfos: NonEmptyList<AsyncLaunchInfo>,
+        launchInfos: Map<AsyncLaunchId, AsyncLaunchInfo>,
     ): Either<NonEmptyList<LaunchAndRemoveError>, Unit> = either {
+        if (launchInfos.isEmpty()) {
+            return@either
+        }
+
         (val errors = first, val preparedLaunches = second) = launchInfos
-            .map(::prepareLaunch)
+            .map { (val id = key, val launchInfo = value) ->
+                prepareLaunch(
+                    id = id,
+                    launchInfo = launchInfo,
+                )
+            }
             .partition()
 
         errors
@@ -114,23 +126,24 @@ internal class AsyncRegistry internal constructor(
     internal sealed interface LaunchAndRemoveError {
 
         data class ToolNotFound(
-            val id: ToolId,
+            val toolId: ToolId,
         ) : LaunchAndRemoveError
 
         data class UnableParseArgument(
-            val id: ToolId,
+            val toolId: ToolId,
             val error: Throwable,
         ) : LaunchAndRemoveError
     }
 
     private fun prepareLaunch(
+        id: AsyncLaunchId,
         launchInfo: AsyncLaunchInfo,
     ): Either<LaunchAndRemoveError, suspend () -> Unit> = either {
 
         val asyncToolInfo = asyncToolInfos
-            .firstOrNull { (val key) -> key == launchInfo.id }
+            .firstOrNull { (val key) -> key == launchInfo.toolId }
             ?.value
-            ?: raise(LaunchAndRemoveError.ToolNotFound(launchInfo.id))
+            ?: raise(LaunchAndRemoveError.ToolNotFound(launchInfo.toolId))
 
         val preparedAsyncTool = prepareAsyncTool(
             launchInfo = launchInfo,
@@ -144,8 +157,8 @@ internal class AsyncRegistry internal constructor(
                 preparedAsyncTool.argumentDescription,
                 responseDescription,
             )
-            dependencies.asyncsStorage.removeFromDB(launchInfo)
-            launches.update { it - launchInfo }
+            dependencies.asyncsStorage.removeFromDB(id)
+            launches.update { it - id }
         }
     }
 
@@ -159,13 +172,13 @@ internal class AsyncRegistry internal constructor(
         asyncToolInfo: AsyncToolInfo<I, O>,
     ): Either<LaunchAndRemoveError.UnableParseArgument, PreparedAsyncTool> = either {
         val tool = asyncToolInfo.tool.createTool(
-            id = launchInfo.id,
+            id = launchInfo.toolId,
         )
         val argument = asyncToolInfo
             .decodeArgument(launchInfo.serializedArgument)
             .mapLeft { error ->
                 LaunchAndRemoveError.UnableParseArgument(
-                    id = launchInfo.id,
+                    toolId = launchInfo.toolId,
                     error = error,
                 )
             }

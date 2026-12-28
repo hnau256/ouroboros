@@ -9,7 +9,7 @@ import org.hnau.ouroboros.processor.api.tool.ToolId
 
 @Serializable
 data class AsyncLaunchInfo(
-    val id: ToolId,
+    val toolId: ToolId,
     val serializedArgument: JsonElement,
     val description: Description,
 ) {

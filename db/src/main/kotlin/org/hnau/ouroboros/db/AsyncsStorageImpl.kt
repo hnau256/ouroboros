@@ -4,6 +4,7 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.db.utils.buildList
 import org.hnau.ouroboros.dto.user.UserId
+import org.hnau.ouroboros.processor.api.async.AsyncLaunchId
 import org.hnau.ouroboros.processor.api.async.AsyncLaunchInfo
 import org.hnau.ouroboros.processor.api.storage.AsyncsStorage
 
@@ -15,6 +16,7 @@ class AsyncsStorageImpl(
 
         const val AsyncsTable = "asyncs"
         const val AsyncsUserIdColumn = "user_id"
+        const val AsyncsIdColumn = "id"
         const val AsyncsLaunchInfoColumn = "launch_info"
     }
 
@@ -32,7 +34,7 @@ class AsyncsStorageImpl(
                 connection
                     .prepareStatement(
                         """
-                        SELECT $AsyncsLaunchInfoColumn
+                        SELECT $AsyncsIdColumn, $AsyncsLaunchInfoColumn
                         FROM $AsyncsTable
                         WHERE $AsyncsUserIdColumn = ?
                         """.trimIndent()
@@ -45,9 +47,13 @@ class AsyncsStorageImpl(
                             .executeQuery()
                             .use { resultSet ->
                                 buildList(resultSet = resultSet) {
-                                    getString(AsyncsLaunchInfoColumn)
-                                        .let(AsyncLaunchInfo.jsonMapper.direct)
-                                }
+                                    AsyncLaunchId
+                                        .stringMapper
+                                        .direct(getString(AsyncsIdColumn)) to
+                                            AsyncLaunchInfo
+                                                .jsonMapper
+                                                .direct(getString(AsyncsLaunchInfoColumn))
+                                }.toMap()
                             }
                     }
             }
@@ -60,34 +66,36 @@ class AsyncsStorageImpl(
                         """
                         INSERT OR IGNORE INTO $AsyncsTable (
                             $AsyncsUserIdColumn,
+                            $AsyncsIdColumn,
                             $AsyncsLaunchInfoColumn
                         )
-                        VALUES (?, ?)
+                        VALUES (?, ?, ?)
                         """.trimIndent()
                     )
                     .use { statement ->
-                        asyncLaunchInfos.forEach { asyncLaunchInfo ->
+                        asyncLaunchInfos.forEach { (val asyncLaunchId = key, val asyncLaunchInfo = value) ->
                             statement.setString(1, encodedUserId)
-                            statement.setString(2, asyncLaunchInfo.let(AsyncLaunchInfo.jsonMapper.reverse))
+                            statement.setString(2, asyncLaunchId.let(AsyncLaunchId.stringMapper.reverse))
+                            statement.setString(3, asyncLaunchInfo.let(AsyncLaunchInfo.jsonMapper.reverse))
                             statement.addBatch()
                         }
                         statement.executeBatch()
                     }
             }
         },
-        removeFromDB = { userId, asyncLaunchInfo ->
+        removeFromDB = { userId, asyncLaunchId ->
             dependencies.dbAccessor.withConnection { connection ->
                 connection
                     .prepareStatement(
                         """
                         DELETE FROM $AsyncsTable
                         WHERE $AsyncsUserIdColumn = ?
-                          AND $AsyncsLaunchInfoColumn = ?
+                          AND $AsyncsIdColumn = ?
                         """.trimIndent()
                     )
                     .apply {
                         setString(1, userId.let(UserId.stringMapper.reverse))
-                        setString(2, asyncLaunchInfo.let(AsyncLaunchInfo.jsonMapper.reverse))
+                        setString(2, asyncLaunchId.let(AsyncLaunchId.stringMapper.reverse))
                     }
                     .use { statement -> statement.executeUpdate() }
             }

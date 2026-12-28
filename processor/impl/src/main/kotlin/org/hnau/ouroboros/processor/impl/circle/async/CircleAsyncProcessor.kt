@@ -5,13 +5,13 @@ import ai.koog.serialization.annotations.InternalKoogSerializationApi
 import ai.koog.serialization.typeToken
 import arrow.core.Either
 import arrow.core.raise.either
-import arrow.core.toNonEmptyListOrNull
 import kotlinx.serialization.json.Json
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.ouroboros.processor.api.async.Description
 import org.hnau.ouroboros.processor.api.tool.ToolId
+import org.hnau.ouroboros.processor.api.async.AsyncLaunchId
 import org.hnau.ouroboros.processor.api.async.AsyncLaunchInfo
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.impl.async.AsyncRegistry
@@ -32,15 +32,15 @@ internal class CircleAsyncProcessor internal constructor(
     }
 
     private data class State(
-        val reviewed: List<AsyncLaunchInfo>,
-        val notReviewed: List<AsyncLaunchInfo>,
+        val reviewed: Map<AsyncLaunchId, AsyncLaunchInfo>,
+        val notReviewed: Map<AsyncLaunchId, AsyncLaunchInfo>,
     ) {
 
         companion object {
 
             val empty = State(
-                reviewed = emptyList(),
-                notReviewed = emptyList(),
+                reviewed = emptyMap(),
+                notReviewed = emptyMap(),
             )
         }
     }
@@ -60,7 +60,7 @@ internal class CircleAsyncProcessor internal constructor(
     internal val tools: List<KeyValue<ToolId, ToolInfo<*, String>>> = asyncToolInfos.map { idWithTool ->
         idWithTool.map { tool ->
             tool.toAsyncScheduler(
-                id = idWithTool.key,
+                toolId = idWithTool.key,
             )
         }
 
@@ -77,7 +77,7 @@ internal class CircleAsyncProcessor internal constructor(
                 },
                 ifFalse = {
                     MarkDown(
-                        active.joinToString("\n") { async ->
+                        active.values.joinToString("\n") { async ->
                             "- ${async.description.text} " +
                                     "(tool: ${async.toolId.id}, arguments: ${async.arguments.text})"
                         }
@@ -87,7 +87,7 @@ internal class CircleAsyncProcessor internal constructor(
         }
 
     private fun <I, O> AsyncToolInfo<I, O>.toAsyncScheduler(
-        id: ToolId,
+        toolId: ToolId,
     ): ToolInfo<Described<I>, String> = ToolInfo(
         description = tool.description + " Tool will return immediately. " +
                 "Real execution will be launched after circle.",
@@ -96,37 +96,36 @@ internal class CircleAsyncProcessor internal constructor(
     ) { argument ->
         updateState { current ->
             current.copy(
-                notReviewed = current.notReviewed + AsyncLaunchInfo(
-                    id = id,
-                    serializedArgument = Json.encodeToJsonElement(
-                        serializer = argumentSerializer,
-                        value = argument.value,
-                    ),
-                    description = Description(
-                        MarkDown(argument.description),
-                    ),
-                )
+                notReviewed = current.notReviewed + (
+                        AsyncLaunchId.new() to AsyncLaunchInfo(
+                            toolId = toolId,
+                            serializedArgument = Json.encodeToJsonElement(
+                                serializer = argumentSerializer,
+                                value = argument.value,
+                            ),
+                            description = Description(
+                                MarkDown(argument.description),
+                            ),
+                        )
+                        )
             ) to Unit
         }
         "Tool scheduled after circle"
     }
 
     override fun getNotReviewedUpdatesAndMarkThemAsReviewed(): MarkDown? = updateState { current ->
-        val nonEmptyNotReviewed = current
-            .notReviewed
-            .toNonEmptyListOrNull()
-            ?: return@updateState Pair(
-                first = current,
-                second = null,
-            )
+        val notReviewed = current.notReviewed
+        if (notReviewed.isEmpty()) {
+            return@updateState current to null
+        }
         Pair(
             first = State(
-                reviewed = current.reviewed + nonEmptyNotReviewed,
-                notReviewed = emptyList(),
+                reviewed = current.reviewed + notReviewed,
+                notReviewed = emptyMap(),
             ),
             second = MarkDown(
                 "The following async tasks will be launched after the circle finishes:\n" +
-                        nonEmptyNotReviewed.joinToString("\n") { launchInfo ->
+                        notReviewed.values.joinToString("\n") { launchInfo ->
                             "- ${launchInfo.description.markDown.text}"
                         }
             ),
@@ -134,13 +133,14 @@ internal class CircleAsyncProcessor internal constructor(
     }
 
     override suspend fun applyUpdates(): Either<MarkDown, Unit> = either {
-        val nonEmptyLaunches = updateState { state -> state to state.reviewed }
-            .toNonEmptyListOrNull()
-            ?: return@either
+        val launches = updateState { state -> state to state.reviewed }
+        if (launches.isEmpty()) {
+            return@either
+        }
 
         dependencies
             .asyncRegistry
-            .launch(nonEmptyLaunches)
+            .launch(launches)
             .mapLeft { errors ->
                 raise(
                     MarkDown(

@@ -4,7 +4,6 @@ import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.ouroboros.processor.api.UserProcessor
-import org.hnau.ouroboros.processor.api.async.AsyncInfo
 import org.hnau.ouroboros.processor.api.circle.MainCircle
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
 import org.hnau.ouroboros.processor.api.memory.MemoryRecordAge
@@ -95,9 +94,9 @@ class LoggedPresenter internal constructor(
                 .mainCircle
                 .asyncs
                 .mapState(scope) { asyncs ->
-                    asyncs.map(AsyncInfo::toAsyncState)
+                    asyncs.mapValues { (val async = value) -> async.toAsyncState() }
                 }
-                .toRemoteState(),
+                .toRemoteMap(),
         ),
         attentions = dependencies
             .userProcessor

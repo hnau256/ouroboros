@@ -1,5 +1,7 @@
 package org.hnau.ouroboros.ui.client.model.messages
 
+import arrow.core.NonEmptyList
+import arrow.core.toNonEmptyListOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import org.hnau.commons.app.model.goback.GoBackHandler
@@ -10,13 +12,14 @@ import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.actionOrCancelIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
+import org.hnau.commons.kotlin.coroutines.flow.state.stickNotNull
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
 import org.hnau.ouroboros.ui.client.model.invokeCatching
 import org.hnau.ouroboros.ui.common.MessagesState
 
 class MessagesModel(
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val dependencies: Dependencies,
 ) {
 
@@ -28,20 +31,27 @@ class MessagesModel(
         val networkErrorShower: NetworkErrorShower
     }
 
-    val unreadMessages: StateFlow<List<Timestamped<MarkDown>>> = dependencies
-        .messagesState
-        .unreadMessages
-        .state
-        .mapState(scope) { messages ->
-            messages
-                .map { (val timestamp = key, val message = value) ->
-                    Timestamped(
-                        timestamp = timestamp,
-                        value = message,
-                    )
-                }
-                .sortedBy(Timestamped<*>::timestamp)
-        }
+    val unreadMessages: StateFlow<StateFlow<NonEmptyList<Timestamped<MarkDown>>>?> =
+        dependencies
+            .messagesState
+            .unreadMessages
+            .state
+            .mapState(
+                scope = scope,
+            ) { messages ->
+                messages
+                    .map { (val timestamp = key, val message = value) ->
+                        Timestamped(
+                            timestamp = timestamp,
+                            value = message,
+                        )
+                    }
+                    .sortedBy(Timestamped<*>::timestamp)
+                    .toNonEmptyListOrNull()
+            }
+            .stickNotNull(
+                scope = scope,
+            )
 
     val markAllAsRead: StateFlow<ActionOrElse<Unit, CancelOrInProgress.Cancel>> =
         actionOrCancelIfExecuting(scope) {

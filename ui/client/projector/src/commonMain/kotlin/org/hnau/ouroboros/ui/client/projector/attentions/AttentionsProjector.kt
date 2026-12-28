@@ -2,22 +2,23 @@ package org.hnau.ouroboros.ui.client.projector.attentions
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import arrow.core.NonEmptyList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import org.hnau.commons.app.projector.fractal.SPanel
 import org.hnau.commons.app.projector.fractal.SScreen
 import org.hnau.commons.app.projector.fractal.SText
-import org.hnau.commons.app.projector.fractal.padding.LocalContentPaddingBox
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTableScope
+import org.hnau.commons.app.projector.uikit.state.NullableStateContent
+import org.hnau.commons.app.projector.uikit.transition.TransitionSpec
 import org.hnau.commons.app.projector.utils.Drawable
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
@@ -27,8 +28,8 @@ import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.flow.state.ReusableStateScope
 import org.hnau.commons.kotlin.coroutines.flow.state.mapReusable
+import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.coroutines.instant
-import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.ui.client.model.attentions.AttentionsModel
 import org.hnau.ouroboros.ui.client.model.attentions.fold
 import kotlin.time.Instant
@@ -76,21 +77,19 @@ class AttentionsProjector(
         companion object
     }
 
-    private val attentions: StateFlow<NonEmptyList<AttentionsProjectorElement>?> = model
-        .attentions
-        .mapReusable(scope) { attentionsOrNull ->
-            attentionsOrNull.foldNullable(
-                ifNull = { null },
-                ifNotNull = { nonEmptyAttentions ->
+    private val attentions: StateFlow<StateFlow<NonEmptyList<AttentionsProjectorElement>>?> =
+        model
+            .attentions
+            .mapWithScope(scope) { scope, attentionsStateFlowOrNull ->
+                attentionsStateFlowOrNull?.mapReusable(scope) { nonEmptyAttentions ->
                     nonEmptyAttentions.map { attention ->
                         toProjectorElement(
                             timestamp = attention.timestamp,
                             attention = attention.value,
                         )
                     }
-                },
-            )
-        }
+                }
+            }
 
     private fun ReusableStateScope<Instant, AttentionsProjectorElement>.toProjectorElement(
         timestamp: Instant,
@@ -135,10 +134,6 @@ class AttentionsProjector(
         contentPadding: PaddingValues,
     ) {
         val strings = dependencies.strings
-        val attentionsOrNull = this
-            .attentions
-            .collectAsState()
-            .value
         SScreen(
             contentPadding = contentPadding,
             title = { SText(strings.attentions) },
@@ -157,20 +152,22 @@ class AttentionsProjector(
                 )
             },
         ) {
-            attentionsOrNull.foldNullable(
-                ifNull = {
-                    LocalContentPaddingBox(
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
+            attentions
+                .collectAsState()
+                .value
+                .NullableStateContent(
+                    transitionSpec = TransitionSpec.rememberCrossfade(),
+                    nullContent = {
                         Box(
-                            modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center,
                         ) {
-                            SText(strings.attentionsEmpty)
+                            SPanel {
+                                SText(strings.attentionsEmpty)
+                            }
                         }
-                    }
-                },
-                ifNotNull = { nonEmptyAttentions ->
+                    },
+                ) { nonEmptyAttentionsStateFlow ->
+                    val nonEmptyAttentions by nonEmptyAttentionsStateFlow.collectAsState()
                     SLazyTable(
                         orientation = Orientation.Vertical,
                     ) {
@@ -179,8 +176,7 @@ class AttentionsProjector(
                             attention.content(tableScope)
                         }
                     }
-                },
-            )
+                }
         }
     }
 }

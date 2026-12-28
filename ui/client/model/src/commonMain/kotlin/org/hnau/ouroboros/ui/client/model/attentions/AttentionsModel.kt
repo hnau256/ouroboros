@@ -13,6 +13,7 @@ import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.actionOrCancelIfExecuting
 import org.hnau.commons.kotlin.coroutines.flow.state.mapReusable
+import org.hnau.commons.kotlin.coroutines.flow.state.stickNotNull
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.ui.client.model.NetworkErrorShower
 import org.hnau.ouroboros.ui.client.model.invokeCatching
@@ -24,7 +25,7 @@ import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.fold
 
 class AttentionsModel(
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val dependencies: Dependencies,
 ) {
 
@@ -58,30 +59,34 @@ class AttentionsModel(
         ) : Attention
     }
 
-    val attentions: StateFlow<NonEmptyList<Timestamped<Attention>>?> = dependencies
-        .loggedState
-        .attentions
-        .state
-        .mapReusable(
-            scope = scope,
-        ) { attentions ->
-            attentions
-                .map { (val timestamp = key, val attention = value) ->
-                    Timestamped(
-                        timestamp = timestamp,
-                        value = getOrPutItem(
-                            key = timestamp,
-                            build = { itemScope ->
-                                attention.toAttention(
-                                    itemScope = itemScope,
-                                )
-                            },
-                        ),
-                    )
-                }
-                .sortedBy(Timestamped<*>::timestamp)
-                .toNonEmptyListOrNull()
-        }
+    val attentions: StateFlow<StateFlow<NonEmptyList<Timestamped<Attention>>>?> =
+        dependencies
+            .loggedState
+            .attentions
+            .state
+            .mapReusable(
+                scope = scope,
+            ) { attentions ->
+                attentions
+                    .map { (val timestamp = key, val attention = value) ->
+                        Timestamped(
+                            timestamp = timestamp,
+                            value = getOrPutItem(
+                                key = timestamp,
+                                build = { itemScope ->
+                                    attention.toAttention(
+                                        itemScope = itemScope,
+                                    )
+                                },
+                            ),
+                        )
+                    }
+                    .sortedBy(Timestamped<*>::timestamp)
+                    .toNonEmptyListOrNull()
+            }
+            .stickNotNull(
+                scope = scope,
+            )
 
     private fun AttentionState.toAttention(
         itemScope: CoroutineScope,

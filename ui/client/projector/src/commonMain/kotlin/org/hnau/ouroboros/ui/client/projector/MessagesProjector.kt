@@ -1,18 +1,21 @@
 package org.hnau.ouroboros.ui.client.projector
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.app.projector.fractal.SPanel
 import org.hnau.commons.app.projector.fractal.SScreen
 import org.hnau.commons.app.projector.fractal.SText
 import org.hnau.commons.app.projector.fractal.table.lazy.SLazyTable
 import org.hnau.commons.app.projector.fractal.table.lazy.cells
+import org.hnau.commons.app.projector.uikit.state.NullableStateContent
+import org.hnau.commons.app.projector.uikit.transition.TransitionSpec
 import org.hnau.commons.app.projector.utils.Drawable
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
@@ -33,19 +36,17 @@ class MessagesProjector(
 
     data class Strings(
         val messages: String = "Сообщения",
+        val messagesEmpty: String = "Сообщения отсутствуют",
     )
 
     @Composable
     internal fun Content(
         contentPadding: PaddingValues,
     ) {
-        val messages = model
-            .unreadMessages
-            .collectAsState()
-            .value
+        val strings = dependencies.strings
         SScreen(
             contentPadding = contentPadding,
-            title = { SText(dependencies.strings.messages) },
+            title = { SText(strings.messages) },
             actions = {
                 Action(
                     actionOrElseOrDisabled = model
@@ -58,22 +59,38 @@ class MessagesProjector(
                 )
             },
         ) {
-            SLazyTable(
-                orientation = Orientation.Vertical,
-            ) {
-                cells(
-                    items = messages,
-                    key = { message -> message.timestamp },
-                ) { message ->
-                    SPanel(
-                        modifier = Modifier.fillMaxWidth(),
+            model
+                .unreadMessages
+                .collectAsState()
+                .value
+                .NullableStateContent(
+                    transitionSpec = TransitionSpec.rememberCrossfade(),
+                    nullContent = {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SPanel {
+                                SText(strings.messagesEmpty)
+                            }
+                        }
+                    },
+                ) { nonEmptyMessagesStateFlow ->
+                    val nonEmptyMessages by nonEmptyMessagesStateFlow.collectAsState()
+                    SLazyTable(
+                        orientation = Orientation.Vertical,
                     ) {
-                        SText(
-                            text = message.value.text,
-                        )
+                        cells(
+                            items = nonEmptyMessages,
+                            key = { message -> message.timestamp },
+                        ) { message ->
+                            SPanel {
+                                SText(
+                                    text = message.value.text,
+                                )
+                            }
+                        }
                     }
                 }
-            }
         }
     }
 }

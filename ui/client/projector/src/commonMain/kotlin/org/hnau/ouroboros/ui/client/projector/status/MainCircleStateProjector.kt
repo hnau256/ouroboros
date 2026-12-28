@@ -192,16 +192,18 @@ class MainCircleStateProjector(
                             uiInfo
                                 .contextAction
                                 ?.let { contextAction ->
-                                    SButton(
-                                        titleOrIcon = TitleOrIcon.Icon(
-                                            Drawable.Painter(
-                                                rememberVectorPainter(
-                                                    contextAction.icon,
+                                    SCell {
+                                        SButton(
+                                            titleOrIcon = TitleOrIcon.Icon(
+                                                Drawable.Painter(
+                                                    rememberVectorPainter(
+                                                        contextAction.icon,
+                                                    ),
                                                 ),
                                             ),
-                                        ),
-                                        actionOrElseOrDisabled = contextAction.actionOrInProgress.collectAsState().value,
-                                    )
+                                            actionOrElseOrDisabled = contextAction.actionOrInProgress.collectAsState().value,
+                                        )
+                                    }
                                 }
                         }
                     }

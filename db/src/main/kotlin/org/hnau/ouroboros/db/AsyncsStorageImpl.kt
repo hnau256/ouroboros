@@ -7,13 +7,16 @@ import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.api.async.AsyncLaunchInfo
 import org.hnau.ouroboros.processor.api.storage.AsyncsStorage
 
-private const val AsyncsTable = "asyncs"
-private const val AsyncsUserIdColumn = "user_id"
-private const val AsyncsLaunchInfoColumn = "launch_info"
-
 class AsyncsStorageImpl(
     private val dependencies: Dependencies,
 ) {
+
+    private companion object {
+
+        const val AsyncsTable = "asyncs"
+        const val AsyncsUserIdColumn = "user_id"
+        const val AsyncsLaunchInfoColumn = "launch_info"
+    }
 
     @Pipe(fromArguments = true)
     interface Dependencies {

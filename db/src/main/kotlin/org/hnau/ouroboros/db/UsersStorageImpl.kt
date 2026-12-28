@@ -5,12 +5,15 @@ import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.api.storage.UsersStorage
 
-private const val UsersTable = "users"
-private const val UsersUserIdColumn = "user_id"
-
 class UsersStorageImpl(
     private val dependencies: Dependencies,
 ) {
+
+    private companion object {
+
+        const val UsersTable = "users"
+        const val UsersUserIdColumn = "user_id"
+    }
 
     @Pipe(fromArguments = true)
     interface Dependencies {

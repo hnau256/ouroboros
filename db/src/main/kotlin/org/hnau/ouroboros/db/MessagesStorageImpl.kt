@@ -11,18 +11,21 @@ import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.api.message.MessageToUser
 import org.hnau.ouroboros.processor.api.storage.MessagesStorage
 
-private const val MessagesTable = "messages_to_user"
-private const val MessagesUserIdColumn = "user_id"
-private const val MessagesTimestampColumn = "timestamp"
-private const val MessagesMessageColumn = "message"
-private const val MessagesIsReadColumn = "is_read"
-
-private val messageToUserJsonMapper: Mapper<String, MessageToUser> =
-    Json.toMapper(MessageToUser.serializer())
-
 class MessagesStorageImpl(
     private val dependencies: Dependencies,
 ) {
+
+    private companion object {
+
+        const val MessagesTable = "messages_to_user"
+        const val MessagesUserIdColumn = "user_id"
+        const val MessagesTimestampColumn = "timestamp"
+        const val MessagesMessageColumn = "message"
+        const val MessagesIsReadColumn = "is_read"
+
+        val messageToUserJsonMapper: Mapper<String, MessageToUser> =
+            Json.toMapper(MessageToUser.serializer())
+    }
 
     @Pipe(fromArguments = true)
     interface Dependencies {

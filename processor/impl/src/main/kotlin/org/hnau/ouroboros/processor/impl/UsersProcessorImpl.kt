@@ -61,11 +61,10 @@ internal class UsersProcessorImpl private constructor(
             accessMutex.withLock {
                 dependencies.usersStorage.insert(userId)
                 val user = createUserProcessor(
+                    userId = userId,
                     scope = scope,
                     dependencies = dependencies,
                     settings = dependencies.settingsStorage.create(userId),
-                    messagesStorage = dependencies.messagesStorage.bind(userId),
-                    asyncsStorage = dependencies.asyncsStorage.bind(userId),
                 )
                 mutableUsers.update { users -> users + (userId to user) }
             }
@@ -83,15 +82,12 @@ internal class UsersProcessorImpl private constructor(
             val initialUsers = dependencies
                 .settingsStorage
                 .createAll()
-                .mapValues { entry ->
-                    val userId = entry.key
-                    val settings = entry.value
+                .mapValues { (val userId = key, val settings = value) ->
                     createUserProcessor(
+                        userId = userId,
                         scope = scope,
                         dependencies = dependencies,
                         settings = settings,
-                        messagesStorage = dependencies.messagesStorage.bind(userId),
-                        asyncsStorage = dependencies.asyncsStorage.bind(userId),
                     )
                 }
             return UsersProcessorImpl(
@@ -101,18 +97,17 @@ internal class UsersProcessorImpl private constructor(
             )
         }
 
-        private fun createUserProcessor(
+        private suspend fun createUserProcessor(
+            userId: UserId,
             scope: CoroutineScope,
             dependencies: Dependencies,
             settings: Settings,
-            messagesStorage: UserMessagesStorage,
-            asyncsStorage: UserAsyncsStorage,
         ): UserProcessor = UserProcessorImpl(
             scope = scope,
             dependencies = dependencies.user(
                 settings = settings,
-                messagesStorage = messagesStorage,
-                asyncsStorage = asyncsStorage,
+                messagesStorage = dependencies.messagesStorage.bind(userId),
+                asyncsStorage = dependencies.asyncsStorage.bind(userId),
                 strings = dependencies.strings.user,
             ),
         ).api

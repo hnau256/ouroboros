@@ -37,7 +37,7 @@ fun createOuroborosRootModelFactory(
 )
 
 val OuroborosRootProjectorFactory: RootProjectorFactory<InitializeModel, InitializeProjector> = RootProjectorFactory(
-    fallbackHue = Hue(135),
+    fallbackHue = Hue(240),
     createRootProjector = { scope, model, appUIContext ->
         InitializeProjector(
             scope = scope,

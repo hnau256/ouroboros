@@ -14,6 +14,7 @@ import org.hnau.ouroboros.processor.api.circle.Event
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
 import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.processor.api.user.UserPrompt
+import org.hnau.ouroboros.processor.impl.asciikey.AsciiKeyAllocator
 import org.hnau.ouroboros.processor.impl.async.AsyncProcessor
 import org.hnau.ouroboros.processor.impl.changes.CompositeDeferredChanges
 import org.hnau.ouroboros.processor.impl.changes.DeferredChanges
@@ -53,15 +54,20 @@ internal data object MainCircleIteration {
         ) -> Unit,
     ): Result<Unit> = result {
 
+        val asciiKeyAllocator = AsciiKeyAllocator()
+
         val memory = CircleMemory(
             initialRecords = initialMemoryState,
+            asciiKeyAllocator = asciiKeyAllocator,
             dependencies = dependencies.circleMemory(),
             updateMemory = updateMemory,
         )
 
         val circleAsyncRegistry = dependencies
             .asyncProcessor
-            .createCircleProcessor()
+            .createCircleProcessor(
+                asciiKeyAllocator = asciiKeyAllocator,
+            )
 
         val deferredChanges: DeferredChanges = CompositeDeferredChanges(
             parts = listOf(

@@ -5,7 +5,6 @@ import arrow.core.raise.either
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.impl.changes.DeferredChanges
-import org.hnau.ouroboros.processor.impl.memory.dto.markDown
 
 internal class CircleMemoryDeferredChanges(
     initialState: CircleMemoryState,
@@ -34,7 +33,7 @@ internal class CircleMemoryDeferredChanges(
                 previousContentById[record.key].foldNullable(
                     ifNull = {
                         add(
-                            MarkDown("- added ${record.key.markDown.text}: ${currentContent.content}")
+                            MarkDown("- added ${record.key.code}: ${currentContent.content}")
                         )
                     },
                     ifNotNull = { previousContent ->
@@ -43,7 +42,7 @@ internal class CircleMemoryDeferredChanges(
                         }
                         add(
                             MarkDown(
-                                "- changed ${record.key.markDown.text}: " +
+                                "- changed ${record.key.code}: " +
                                         "$previousContent -> ${currentContent.content}"
                             )
                         )
@@ -52,7 +51,7 @@ internal class CircleMemoryDeferredChanges(
             }
             previousState.forEach { record ->
                 if (record.key !in currentContentById) {
-                    add(MarkDown("- deleted ${record.key.markDown.text}"))
+                    add(MarkDown("- deleted ${record.key.code}"))
                 }
             }
         }

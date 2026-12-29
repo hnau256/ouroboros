@@ -8,6 +8,7 @@ import org.hnau.ouroboros.processor.api.async.AsyncInfo
 import org.hnau.ouroboros.processor.api.async.AsyncLaunchId
 import org.hnau.ouroboros.processor.api.circle.Event
 import org.hnau.ouroboros.processor.api.tool.ToolId
+import org.hnau.ouroboros.processor.impl.asciikey.AsciiKeyAllocator
 import org.hnau.ouroboros.processor.impl.circle.EventsQueueImpl
 import org.hnau.ouroboros.processor.impl.circle.async.CircleAsyncProcessor
 
@@ -49,8 +50,11 @@ internal class AsyncProcessor internal constructor(
     internal val active: StateFlow<Map<AsyncLaunchId, AsyncInfo>>
         get() = registry.active
 
-    internal fun createCircleProcessor(): CircleAsyncProcessor = CircleAsyncProcessor(
+    internal fun createCircleProcessor(
+        asciiKeyAllocator: AsciiKeyAllocator,
+    ): CircleAsyncProcessor = CircleAsyncProcessor(
         asyncToolInfos = asyncToolInfos,
+        asciiKeyAllocator = asciiKeyAllocator,
         dependencies = dependencies.circleAsyncRegistry(
             registry = registry,
         )

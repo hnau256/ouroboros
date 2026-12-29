@@ -9,17 +9,16 @@ import kotlinx.serialization.Serializable
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.foldNullable
-import org.hnau.commons.kotlin.ifNull
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
 import org.hnau.ouroboros.processor.api.tool.ToolId
+import org.hnau.ouroboros.processor.impl.asciikey.AsciiKey
+import org.hnau.ouroboros.processor.impl.asciikey.AsciiKeyAllocator
 import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
-import org.hnau.ouroboros.processor.impl.memory.dto.MemoryRecordId
-import org.hnau.ouroboros.processor.impl.memory.dto.markDown
 
 internal interface RecordUpdater {
 
     fun <R> updateRecord(
-        id: MemoryRecordId,
+        id: AsciiKey,
         update: (MemoryRecord) -> Pair<MemoryRecord?, R>,
     ): R
 }
@@ -44,19 +43,20 @@ internal data object CircleMemoryTools {
 
     internal fun create(
         dependencies: CircleMemoryTools.Dependencies,
+        asciiKeyAllocator: AsciiKeyAllocator,
     ): List<KeyValue<ToolId, ToolInfo<*, *>>> {
 
         val recordUpdater: RecordUpdater = object : RecordUpdater {
 
             override fun <R> updateRecord(
-                id: MemoryRecordId,
+                id: AsciiKey,
                 update: (MemoryRecord) -> Pair<MemoryRecord?, R>,
             ): R = dependencies
                 .circleMemoryStateUpdater
                 .updateCircleMemoryState { currentState ->
                     (val newState = first, val resultOrNone = second) = currentState
                         .fold<_, Pair<CircleMemoryState, Option<R>>>(
-                            initial = emptyList<KeyValue<MemoryRecordId, MemoryRecord>>() to None,
+                            initial = emptyList<KeyValue<AsciiKey, MemoryRecord>>() to None,
                         ) { (val state = first, val resultOrNone = second), idWithRecord ->
 
                             (val currentId = key, val record = value) = idWithRecord
@@ -79,7 +79,7 @@ internal data object CircleMemoryTools {
                             newState to Some(result)
                         }
                     val result = resultOrNone.getOrElse {
-                        error("Memory record ${id.markDown.text} is not found.")
+                        error("Memory record ${id.code} is not found.")
                     }
                     newState to result
                 }
@@ -91,6 +91,7 @@ internal data object CircleMemoryTools {
                 key = AddTool.id,
                 value = AddTool.create(
                     dependencies = dependencies.add(),
+                    asciiKeyAllocator = asciiKeyAllocator,
                 ),
             ),
             KeyValue(
@@ -131,27 +132,22 @@ internal data object AddTool {
 
     internal fun create(
         dependencies: Dependencies,
+        asciiKeyAllocator: AsciiKeyAllocator,
     ): ToolInfo<Argument, String> = ToolInfo.create(
         description = "Add a new memory record. Returns the id of the added record.",
     ) { argument ->
-        val addedId = dependencies
+        val addedId = asciiKeyAllocator.next()
+        dependencies
             .circleMemoryStateUpdater
             .updateCircleMemoryState { current ->
-                current
-                    .maxOfOrNull { it.key.id }
-                    ?.let { it + 1 }
-                    .ifNull { 0 }
-                    .let(::MemoryRecordId)
-                    .let { id ->
-                        val newRecord = KeyValue(
-                            key = id,
-                            value = MemoryRecord(argument.content)
-                        )
-                        val newState = current + newRecord
-                        newState to id
-                    }
+                val newRecord = KeyValue(
+                    key = addedId,
+                    value = MemoryRecord(argument.content)
+                )
+                val newState = current + newRecord
+                newState to Unit
             }
-        "Memory record added with id ${addedId.markDown.text}."
+        "Memory record added with id ${addedId.code}."
     }
 }
 
@@ -166,9 +162,9 @@ internal data object ReplaceTool {
     @Serializable
     internal data class Argument(
         @LLMDescription(
-            "The numeric id of the memory record, shown in brackets in the Memory records section.",
+            "The 4-character key shown before the memory record content in the Memory records section.",
         )
-        val id: Int,
+        val id: AsciiKey,
         @LLMDescription(
             "The exact substring of the record content to replace. It must occur exactly once in the record.",
         )
@@ -194,7 +190,7 @@ internal data object ReplaceTool {
         }
 
         dependencies.recordUpdater.updateRecord(
-            id = argument.id.let(::MemoryRecordId),
+            id = argument.id,
         ) { recordToUpdate ->
 
             val oldContent = recordToUpdate.content
@@ -237,9 +233,9 @@ internal data object DeleteTool {
     @Serializable
     internal data class Argument(
         @LLMDescription(
-            "The numeric id of the memory record, shown in brackets in the Memory records section.",
+            "The 4-character key shown before the memory record content in the Memory records section.",
         )
-        val id: Int,
+        val id: AsciiKey,
     )
 
     internal val id: ToolId = ToolId("memory_delete")
@@ -247,10 +243,10 @@ internal data object DeleteTool {
     internal fun create(
         dependencies: Dependencies,
     ): ToolInfo<Argument, String> = ToolInfo.create(
-        description = "Delete an existing memory record by its numeric id.",
+        description = "Delete an existing memory record by its 4-character key.",
     ) { argument ->
         dependencies.recordUpdater.updateRecord(
-            id = argument.id.let(::MemoryRecordId),
+            id = argument.id,
         ) { null to Unit }
 
         "Memory record deleted."

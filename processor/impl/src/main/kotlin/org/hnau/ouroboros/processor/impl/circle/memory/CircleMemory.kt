@@ -6,20 +6,20 @@ import org.hnau.commons.kotlin.Mutable
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
 import org.hnau.ouroboros.processor.api.tool.ToolId
+import org.hnau.ouroboros.processor.impl.asciikey.AsciiKeyAllocator
 import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
-import org.hnau.ouroboros.processor.impl.memory.dto.MemoryRecordId
-import org.hnau.ouroboros.processor.impl.memory.dto.markDown
 
 internal class CircleMemory internal constructor(
     private val initialRecords: List<MemoryRecord>,
+    private val asciiKeyAllocator: AsciiKeyAllocator,
     dependencies: Dependencies,
     updateMemory: suspend (records: List<MemoryRecord>) -> Unit,
 ) {
 
     private val initialState: CircleMemoryState = initialRecords
-        .mapIndexed { index, record ->
+        .map { record ->
             KeyValue(
-                key = MemoryRecordId(index),
+                key = asciiKeyAllocator.next(),
                 value = record,
             )
         }
@@ -61,12 +61,13 @@ internal class CircleMemory internal constructor(
                 }
 
             },
-        )
+        ),
+        asciiKeyAllocator = asciiKeyAllocator,
     )
 
     internal val stateDescription: MarkDown = initialState
         .joinToString(separator = "\n") { record ->
-            "${record.key.markDown.text} ${record.value.content}"
+            "${record.key.code} ${record.value.content}"
         }
         .let(::MarkDown)
 }

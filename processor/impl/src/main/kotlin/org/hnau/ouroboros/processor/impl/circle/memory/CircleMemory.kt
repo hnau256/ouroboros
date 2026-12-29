@@ -7,6 +7,7 @@ import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
 import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.processor.impl.asciikey.AsciiKeyAllocator
+import org.hnau.ouroboros.processor.impl.changes.ReviewedAndNot
 import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
 
 internal class CircleMemory internal constructor(
@@ -24,8 +25,11 @@ internal class CircleMemory internal constructor(
             )
         }
 
-    private val state: Mutable<CircleMemoryState> = Mutable(
-        value = initialState,
+    private val state: Mutable<ReviewedAndNot<CircleMemoryState>> = Mutable(
+        value = ReviewedAndNot(
+            reviewed = initialState,
+            notReviewed = initialState,
+        ),
     )
 
     @Pipe
@@ -37,12 +41,17 @@ internal class CircleMemory internal constructor(
     }
 
     internal val deferredChanges = CircleMemoryDeferredChanges(
-        initialState = initialState,
-        getCurrentState = { state.value },
+        getState = { state.value },
+        markReviewed = {
+            state.value = state.value.copy(
+                reviewed = state.value.notReviewed,
+            )
+        },
         applyMemoryUpdates = {
             updateMemory(
                 state
                     .value
+                    .notReviewed
                     .map { record -> record.value },
             )
         }
@@ -55,8 +64,10 @@ internal class CircleMemory internal constructor(
                 override fun <R> updateCircleMemoryState(
                     update: (CircleMemoryState) -> Pair<CircleMemoryState, R>,
                 ): R {
-                    (val newState = first, val result = second) = update(state.value)
-                    state.value = newState
+                    (val newState = first, val result = second) = update(state.value.notReviewed)
+                    state.value = state.value.copy(
+                        notReviewed = newState,
+                    )
                     return result
                 }
 

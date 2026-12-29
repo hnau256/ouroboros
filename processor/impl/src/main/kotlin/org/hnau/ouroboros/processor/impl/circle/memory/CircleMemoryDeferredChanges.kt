@@ -5,22 +5,22 @@ import arrow.core.raise.either
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.impl.changes.DeferredChanges
+import org.hnau.ouroboros.processor.impl.changes.ReviewedAndNot
 
 internal class CircleMemoryDeferredChanges(
-    initialState: CircleMemoryState,
-    private val getCurrentState: () -> CircleMemoryState,
+    private val getState: () -> ReviewedAndNot<CircleMemoryState>,
+    private val markReviewed: () -> Unit,
     private val applyMemoryUpdates: suspend () -> Unit,
 ) : DeferredChanges {
 
-    private var reviewedState: CircleMemoryState = initialState
-
     override fun getNotReviewedUpdatesAndMarkThemAsReviewed(): MarkDown? {
-        val currentState = getCurrentState()
-        if (currentState == reviewedState) {
+        val state = getState()
+        val previousState = state.reviewed
+        val currentState = state.notReviewed
+        if (currentState == previousState) {
             return null
         }
-        val previousState = reviewedState
-        reviewedState = currentState
+        markReviewed()
         val previousContentById = previousState.associate { record ->
             record.key to record.value.content
         }

@@ -1,6 +1,5 @@
 package org.hnau.ouroboros.processor.impl.circle.async
 
-import ai.koog.agents.core.tools.annotations.LLMDescription
 import kotlinx.serialization.Serializable
 import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.processor.impl.asciikey.AsciiKey
@@ -12,7 +11,6 @@ internal data object CancelAsyncTool {
 
     @Serializable
     internal data class Argument(
-        @LLMDescription("The 4-character key shown before the active async task description.")
         val id: AsciiKey,
     )
 

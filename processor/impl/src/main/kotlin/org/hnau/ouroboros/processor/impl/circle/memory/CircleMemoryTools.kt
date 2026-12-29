@@ -161,10 +161,6 @@ internal data object ReplaceTool {
 
     @Serializable
     internal data class Argument(
-        //TODO Create AsciiKey data class to move LLMDescriptionInside
-        @LLMDescription(
-            "The 4-character key shown before the memory record content in the Memory records section.",
-        )
         val id: AsciiKey,
         @LLMDescription(
             "The exact substring of the record content to replace. It must occur exactly once in the record.",
@@ -233,9 +229,6 @@ internal data object DeleteTool {
 
     @Serializable
     internal data class Argument(
-        @LLMDescription(
-            "The 4-character key shown before the memory record content in the Memory records section.",
-        )
         val id: AsciiKey,
     )
 

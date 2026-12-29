@@ -1,5 +1,6 @@
 package org.hnau.ouroboros.processor.impl.asciikey
 
+import ai.koog.agents.core.tools.annotations.LLMDescription
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -8,8 +9,10 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import org.hnau.ouroboros.processor.impl.tool.llmDescribedDescriptor
 
 @Serializable(with = AsciiKeySerializer::class)
+@LLMDescription(AsciiKey.LLM_DESCRIPTION)
 @JvmInline
 value class AsciiKey(
     val index: Int,
@@ -19,6 +22,9 @@ value class AsciiKey(
         get() = encode(index)
 
     companion object {
+
+        const val LLM_DESCRIPTION: String =
+            "The 4-character key shown before the memory record content or active async task description."
 
         private const val ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz"
         private const val KEY_LENGTH = 4
@@ -118,9 +124,11 @@ value class AsciiKey(
 
 object AsciiKeySerializer : KSerializer<AsciiKey> {
 
-    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor(
-        serialName = "AsciiKey",
-        kind = PrimitiveKind.STRING,
+    override val descriptor: SerialDescriptor = llmDescribedDescriptor<AsciiKey>(
+        base = PrimitiveSerialDescriptor(
+            serialName = "AsciiKey",
+            kind = PrimitiveKind.STRING,
+        ),
     )
 
     override fun serialize(

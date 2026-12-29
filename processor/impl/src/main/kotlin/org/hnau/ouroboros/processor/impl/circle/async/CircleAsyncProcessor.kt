@@ -23,6 +23,10 @@ import org.hnau.ouroboros.processor.impl.asciikey.AsciiKeyStorage
 import org.hnau.ouroboros.processor.impl.async.AsyncRegistry
 import org.hnau.ouroboros.processor.impl.async.AsyncToolInfo
 import org.hnau.ouroboros.processor.impl.changes.DeferredChanges
+import org.hnau.ouroboros.processor.impl.changes.ReviewedAndNot
+import org.hnau.ouroboros.processor.impl.changes.addNotReviewed
+import org.hnau.ouroboros.processor.impl.changes.emptyReviewedAndNot
+import org.hnau.ouroboros.processor.impl.changes.markReviewed
 import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
 
 @OptIn(InternalKoogSerializationApi::class)
@@ -38,21 +42,16 @@ internal class CircleAsyncProcessor internal constructor(
         val asyncRegistry: AsyncRegistry
     }
 
-    //TODO create ReviewedAndNot abstraction
     private data class State(
-        val reviewed: Map<AsyncLaunchId, AsyncLaunchInfo>,
-        val notReviewed: Map<AsyncLaunchId, AsyncLaunchInfo>,
-        val reviewedCancellations: Map<AsyncLaunchId, AsciiKey>,
-        val notReviewedCancellations: Map<AsyncLaunchId, AsciiKey>,
+        val launches: ReviewedAndNot<Map<AsyncLaunchId, AsyncLaunchInfo>>,
+        val cancellations: ReviewedAndNot<Map<AsyncLaunchId, AsciiKey>>,
     ) {
 
         companion object {
 
             val empty = State(
-                reviewed = emptyMap(),
-                notReviewed = emptyMap(),
-                reviewedCancellations = emptyMap(),
-                notReviewedCancellations = emptyMap(),
+                launches = emptyReviewedAndNot(),
+                cancellations = emptyReviewedAndNot(),
             )
         }
     }
@@ -133,7 +132,12 @@ internal class CircleAsyncProcessor internal constructor(
         val asyncId = ensureActiveAsyncId(key)
         updateState { current ->
             current.copy(
-                notReviewedCancellations = current.notReviewedCancellations + (asyncId to key),
+                cancellations = current
+                    .cancellations
+                    .addNotReviewed(
+                        key = asyncId,
+                        value = key,
+                    ),
             ) to Unit
         }
     }
@@ -146,28 +150,33 @@ internal class CircleAsyncProcessor internal constructor(
         inType = KSerializerTypeToken(Described.serializer(argumentSerializer)),
         outType = typeToken<String>(),
     ) { argument ->
+        val launchId = AsyncLaunchId.new()
+        val launchInfo = AsyncLaunchInfo(
+            toolId = toolId,
+            serializedArgument = Json.encodeToJsonElement(
+                serializer = argumentSerializer,
+                value = argument.value,
+            ),
+            description = Description(
+                MarkDown(argument.description),
+            ),
+        )
         updateState { current ->
             current.copy(
-                notReviewed = current.notReviewed + (
-                        AsyncLaunchId.new() to AsyncLaunchInfo(
-                            toolId = toolId,
-                            serializedArgument = Json.encodeToJsonElement(
-                                serializer = argumentSerializer,
-                                value = argument.value,
-                            ),
-                            description = Description(
-                                MarkDown(argument.description),
-                            ),
-                        )
-                        )
+                launches = current
+                    .launches
+                    .addNotReviewed(
+                        key = launchId,
+                        value = launchInfo,
+                    ),
             ) to Unit
         }
         "Tool scheduled after circle"
     }
 
     override fun getNotReviewedUpdatesAndMarkThemAsReviewed(): MarkDown? = updateState { current ->
-        val notReviewedLaunches = current.notReviewed
-        val notReviewedCancellations = current.notReviewedCancellations
+        val notReviewedLaunches = current.launches.notReviewed
+        val notReviewedCancellations = current.cancellations.notReviewed
         if (notReviewedLaunches.isEmpty() && notReviewedCancellations.isEmpty()) {
             return@updateState current to null
         }
@@ -200,10 +209,8 @@ internal class CircleAsyncProcessor internal constructor(
         }
         Pair(
             first = State(
-                reviewed = current.reviewed + notReviewedLaunches,
-                notReviewed = emptyMap(),
-                reviewedCancellations = current.reviewedCancellations + notReviewedCancellations,
-                notReviewedCancellations = emptyMap(),
+                launches = current.launches.markReviewed(),
+                cancellations = current.cancellations.markReviewed(),
             ),
             second = MarkDown(
                 changes.joinToString(separator = "\n\n"),
@@ -213,8 +220,8 @@ internal class CircleAsyncProcessor internal constructor(
 
     override suspend fun applyUpdates(): Either<MarkDown, Unit> = either {
         val reviewedState = updateState { current -> current to current }
-        val launches = reviewedState.reviewed
-        val cancellations = reviewedState.reviewedCancellations.keys
+        val launches = reviewedState.launches.reviewed
+        val cancellations = reviewedState.cancellations.reviewed.keys
         if (launches.isNotEmpty()) {
             dependencies
                 .asyncRegistry

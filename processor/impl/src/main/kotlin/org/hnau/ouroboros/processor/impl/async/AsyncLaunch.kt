@@ -37,7 +37,6 @@ internal class AsyncLaunch(
 
     val info: AsyncInfo = AsyncInfo(
         toolId = launchInfo.toolId,
-        description = launchInfo.description.markDown,
         arguments = launchInfo.describeArguments(
             asyncToolInfos = asyncToolInfos,
         ),

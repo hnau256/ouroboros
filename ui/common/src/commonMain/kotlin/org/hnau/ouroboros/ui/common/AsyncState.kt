@@ -7,6 +7,5 @@ import org.hnau.ouroboros.processor.api.tool.ToolId
 @Serializable
 data class AsyncState(
     val toolId: ToolId,
-    val description: MarkDown,
     val arguments: MarkDown,
 )

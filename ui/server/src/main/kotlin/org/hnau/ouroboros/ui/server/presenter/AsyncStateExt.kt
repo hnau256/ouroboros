@@ -5,6 +5,5 @@ import org.hnau.ouroboros.ui.common.AsyncState
 
 internal fun AsyncInfo.toAsyncState(): AsyncState = AsyncState(
     toolId = toolId,
-    description = description,
     arguments = arguments,
 )

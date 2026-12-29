@@ -11,7 +11,6 @@ import org.hnau.ouroboros.processor.api.tool.ToolId
 data class AsyncLaunchInfo(
     val toolId: ToolId,
     val serializedArgument: JsonElement,
-    val description: Description,
 ) {
 
     companion object {

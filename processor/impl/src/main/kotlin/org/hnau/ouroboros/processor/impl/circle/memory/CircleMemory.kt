@@ -5,24 +5,19 @@ import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.Mutable
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
+import org.hnau.ouroboros.processor.api.memory.MemoryRecordId
 import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.processor.impl.asciikey.AsciiKeyAllocator
 import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
 
 internal class CircleMemory internal constructor(
-    private val initialRecords: List<MemoryRecord>,
-    private val asciiKeyAllocator: AsciiKeyAllocator,
+    initialRecords: Map<MemoryRecordId, MemoryRecord>,
+    asciiKeyAllocator: AsciiKeyAllocator,
     dependencies: Dependencies,
-    updateMemory: suspend (records: List<MemoryRecord>) -> Unit,
+    updateMemory: suspend (records: Map<MemoryRecordId, MemoryRecord>) -> Unit,
 ) {
 
     private val initialState: CircleMemoryState = initialRecords
-        .map { record ->
-            KeyValue(
-                key = asciiKeyAllocator.next(),
-                value = record,
-            )
-        }
 
     private val state: Mutable<CircleMemoryState> = Mutable(
         value = initialState,
@@ -41,9 +36,7 @@ internal class CircleMemory internal constructor(
         getCurrentRecords = { state.value },
         applyMemoryUpdates = {
             updateMemory(
-                state
-                    .value
-                    .map { record -> record.value },
+                state.value,
             )
         },
     )
@@ -66,8 +59,9 @@ internal class CircleMemory internal constructor(
     )
 
     internal val stateDescription: MarkDown = initialState
-        .joinToString(separator = "\n") { record ->
-            "${record.key.code} ${record.value.content}"
+        .entries
+        .joinToString(separator = "\n") { (val id = key, val record = value) ->
+            "${id.key.code} ${record.content}"
         }
         .let(::MarkDown)
 }

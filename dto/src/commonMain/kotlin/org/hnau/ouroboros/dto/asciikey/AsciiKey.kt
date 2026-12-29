@@ -1,6 +1,5 @@
-package org.hnau.ouroboros.processor.impl.asciikey
+package org.hnau.ouroboros.dto.asciikey
 
-import ai.koog.agents.core.tools.annotations.LLMDescription
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -9,10 +8,10 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import org.hnau.ouroboros.processor.impl.tool.llmDescribedDescriptor
+import org.hnau.commons.kotlin.mapper.Mapper
+import kotlin.jvm.JvmInline
 
 @Serializable(with = AsciiKeySerializer::class)
-@LLMDescription(AsciiKey.LLM_DESCRIPTION)
 @JvmInline
 value class AsciiKey(
     val index: Int,
@@ -21,18 +20,21 @@ value class AsciiKey(
     val code: String
         get() = encode(index)
 
+    fun nextOrNull(): AsciiKey? = index
+        .takeIf { current -> current in 0 until MAX_INDEX - 1 }
+        ?.let { current -> AsciiKey(current + 1) }
+
     companion object {
 
-        const val LLM_DESCRIPTION: String =
-            "The 4-character key shown before the memory record content or active async task description."
-
         private const val ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz"
-        private const val KEY_LENGTH = 4
-        private const val KEY_BITS = 20
-        private const val HALF_BITS = 10
+        private const val BITS_PER_CHAR = 5
+        const val KEY_LENGTH = 6
+        private const val KEY_BITS = KEY_LENGTH * BITS_PER_CHAR
+        private const val MAX_INDEX = 1 shl KEY_BITS
+        private const val HALF_BITS = KEY_BITS / 2
         private const val HALF_MASK = (1 shl HALF_BITS) - 1
         private const val ROUNDS = 4
-        private const val SYMBOL_MASK = (1 shl 5) - 1
+        private const val SYMBOL_MASK = (1 shl BITS_PER_CHAR) - 1
 
         fun tryParse(
             raw: String,
@@ -47,12 +49,20 @@ value class AsciiKey(
             .let(::decode)
             ?.let(::AsciiKey)
 
+        val stringMapper: Mapper<String, AsciiKey> = Mapper(
+            direct = { raw ->
+                tryParse(raw)
+                    ?: error("Invalid AsciiKey \"$raw\".")
+            },
+            reverse = AsciiKey::code,
+        )
+
         private fun encode(
             index: Int,
         ): String {
             val permuted = permute(index)
             return buildString(KEY_LENGTH) {
-                (KEY_BITS - 5 downTo 0 step 5).forEach { shift ->
+                (KEY_BITS - BITS_PER_CHAR downTo 0 step BITS_PER_CHAR).forEach { shift ->
                     append(ALPHABET[(permuted ushr shift) and SYMBOL_MASK])
                 }
             }
@@ -124,11 +134,9 @@ value class AsciiKey(
 
 object AsciiKeySerializer : KSerializer<AsciiKey> {
 
-    override val descriptor: SerialDescriptor = llmDescribedDescriptor<AsciiKey>(
-        base = PrimitiveSerialDescriptor(
-            serialName = "AsciiKey",
-            kind = PrimitiveKind.STRING,
-        ),
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor(
+        serialName = "AsciiKey",
+        kind = PrimitiveKind.STRING,
     )
 
     override fun serialize(

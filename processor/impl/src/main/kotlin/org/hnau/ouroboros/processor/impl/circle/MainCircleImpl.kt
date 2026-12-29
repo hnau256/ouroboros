@@ -21,6 +21,7 @@ import org.hnau.ouroboros.processor.api.circle.CircleConfig
 import org.hnau.ouroboros.processor.api.circle.MainCircle
 import org.hnau.ouroboros.processor.api.circle.fold
 import org.hnau.ouroboros.processor.api.user.UserPrompt
+import org.hnau.ouroboros.processor.impl.asciikey.AsciiKeyAllocator
 import org.hnau.ouroboros.processor.impl.async.AsyncProcessor
 import org.hnau.ouroboros.processor.impl.circle.tool.AlarmTool
 import org.hnau.ouroboros.processor.impl.memory.MemoryImpl
@@ -38,6 +39,8 @@ internal class MainCircleImpl(
         val clock: Clock
 
         val settings: Settings
+
+        val asciiKeyAllocator: AsciiKeyAllocator
 
         val circleConfig: CircleConfig
 

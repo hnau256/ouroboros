@@ -23,6 +23,7 @@ class MemoryModel(
     }
 
     data class Record(
+        val key: String,
         val content: String,
     )
 
@@ -35,8 +36,9 @@ class MemoryModel(
                 scope = scope,
             ) { memory ->
                 memory
-                    .map { record ->
+                    .map { (val id = key, val record = value) ->
                         Record(
+                            key = id.key.code,
                             content = record.content,
                         )
                     }

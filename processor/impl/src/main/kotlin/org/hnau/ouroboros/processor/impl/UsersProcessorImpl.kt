@@ -16,6 +16,7 @@ import org.hnau.ouroboros.processor.api.storage.AsyncsStorage
 import org.hnau.ouroboros.processor.api.storage.EventsStorage
 import org.hnau.ouroboros.processor.api.storage.MessagesStorage
 import org.hnau.ouroboros.processor.api.storage.UsersStorage
+import org.hnau.ouroboros.processor.impl.asciikey.AsciiKeyAllocator
 import org.hnau.ouroboros.processor.impl.storage.UserAsyncsStorage
 import org.hnau.ouroboros.processor.impl.storage.UserEventsStorage
 import org.hnau.ouroboros.processor.impl.storage.UserMessagesStorage
@@ -47,6 +48,7 @@ internal class UsersProcessorImpl private constructor(
             messagesStorage: UserMessagesStorage,
             asyncsStorage: UserAsyncsStorage,
             eventsStorage: UserEventsStorage,
+            asciiKeyAllocator: AsciiKeyAllocator,
             strings: UserProcessor.Strings,
         ): UserProcessorImpl.Dependencies
     }
@@ -114,6 +116,9 @@ internal class UsersProcessorImpl private constructor(
                 messagesStorage = dependencies.messagesStorage.bind(userId),
                 asyncsStorage = dependencies.asyncsStorage.bind(userId),
                 eventsStorage = dependencies.eventsStorage.bind(userId),
+                asciiKeyAllocator = AsciiKeyAllocator(
+                    lastKey = settings.lastAsciiKey,
+                ),
                 strings = dependencies.strings.user,
             ),
         ).api

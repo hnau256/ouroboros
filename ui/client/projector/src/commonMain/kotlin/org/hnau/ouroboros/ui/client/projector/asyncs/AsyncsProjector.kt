@@ -77,8 +77,8 @@ class AsyncsProjector(
                     ) {
                         cells(
                             items = nonEmptyAsyncs,
-                            key = { (val id = key) -> id.id.toString() },
-                        ) { (val async = value) ->
+                            key = { (val id = key) -> id.key.code },
+                        ) { (val id = key, val async = value) ->
                             SPanel {
                                 SElements {
                                     Box {
@@ -94,14 +94,11 @@ class AsyncsProjector(
                                             },
                                             value = {
                                                 SText(
-                                                    text = async.toolId.id,
+                                                    text = "${id.key.code} ${async.toolId.id}",
                                                 )
                                             },
                                         )
                                     }
-                                    SText(
-                                        text = async.description.text,
-                                    )
                                     SText(
                                         text = async.arguments.text,
                                     )

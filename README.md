@@ -23,8 +23,8 @@ Ouroboros — персональный LLM-агент для пользоват�
 | **Главный цикл (`MainCircle`)** | Ждёт LLM-конфиг и первое событие, запускает итерации по одному событию. |
 | **Событие (`Event`)** | Свободный текст в очереди `events_queue`. Появляется из UI, от асинхронных задач и т.п. |
 | **Итерация / круг** | Запуск Koog-агента с `functionalStrategy` для обработки одного события. Ограничена `CircleConfig.maxIterations`. |
-| **Память (`MemoryRecord`)** | Список свободных текстовых записей в настройке `memory` пользователя. |
-| **Ключ (`AsciiKey`)** | 4-символьный ключ записи памяти или активной async-задачи в рамках одной итерации. |
+| **Память (`MemoryRecord`)** | Map свободных текстовых записей с постоянными ключами `MemoryRecordId` в настройке `memory` пользователя. |
+| **Ключ (`AsciiKey`)** | 6-символьный постоянный ключ сущности (записи памяти или async-задачи), общий монотонный счётчик на пользователя. |
 | **Staging / CircleChanges** | Изменения, накопленные итерацией (память, запуск/отмена async-задач) и применяемые при `finish`. |
 | **Асинхронная задача** | Персистентная задача (`asyncs`), запускаемая при завершении итерации (`finish`); результат становится событием. |
 | **Mailbox** | Сообщения пользователю от агента (`messages_to_user`) и attention-ы о непрочитанных сообщениях. |
@@ -35,24 +35,28 @@ Ouroboros — персональный LLM-агент для пользоват�
 
 ### 3.1. Память
 
-Память пользователя хранится в колонке `users.memory` как JSON-массив `List<MemoryRecord>`:
+Память пользователя хранится в колонке `users.memory` как JSON-объект `Map<MemoryRecordId, MemoryRecord>`:
 
 ```kotlin
 @JvmInline
 @Serializable
 value class MemoryRecord(val content: String)
+
+@JvmInline
+@Serializable
+value class MemoryRecordId(val key: AsciiKey)
 ```
 
-- У записи нет timestamp, id в БД или семантического типа — только контент.
-- Чтение и запись идут через `Settings.memory: Setting<List<MemoryRecord>>`. UI видит память через `Memory.records: StateFlow<List<MemoryRecord>>`.
+- У записи нет timestamp или семантического типа — только контент; ключ хранится в контексте коллекции.
+- Чтение и запись идут через `Settings.memory: Setting<Map<MemoryRecordId, MemoryRecord>>`. UI видит память через `Memory.records: StateFlow<Map<MemoryRecordId, MemoryRecord>>`.
 - Память — это **рабочая модель**, а не лог: вся история событий в ней не хранится.
-- В начале итерации все записи получают 4-символьные ключи `AsciiKey` (`AsciiKeyAllocator`), начиная с последовательного индекса `0, 1, 2, ...` в порядке списка. Ключи нужны только внутри итерации; между итерациями записи не идентифицируются по ключу.
+- Ключи записей постоянные и выдаются `AsciiKeyAllocator` при `memory_add`; они не меняются между итерациями.
 - Модель работает с памятью через инструменты:
-  - `memory_add(content)` — добавить запись в конец, вернуть её новый ключ;
+  - `memory_add(content)` — добавить запись, вернуть её новый ключ;
   - `memory_replace(id, replaceFrom, replaceTo)` — заменить **единственное вхождение** подстроки `replaceFrom` на `replaceTo` в записи с ключом `id`;
   - `memory_delete(id)` — удалить запись с ключом `id`.
 - Изменения памяти накапливаются в `CircleMemory` и реально записываются в настройку только при `finish`.
-- Ключ `AsciiKey` — это 4 символа из алфавита `0-9a-hjkmnpqrstvwxyz`, получаемые перестановкой 20-битного индекса. При парсинге ключ нормализуется (trim, снятие квадратных скобок, lowercase).
+- Ключ `AsciiKey` — это 6 символов из алфавита `0-9a-hjkmnpqrstvwxyz`, получаемые перестановкой 30-битного индекса. При парсинге ключ нормализуется (trim, снятие квадратных скобок, lowercase).
 
 ### 3.2. Очередь событий
 
@@ -71,7 +75,7 @@ value class Event(val content: String)
 - Если итерация упала, событие остаётся в очереди; пользователь видит `MainCircle.State.IterationError` и может нажать «повторить» (сброс ошибки возвращает цикл к обработке того же события).
 - Источники событий сейчас:
   - сообщение пользователя из UI: `Event("Message from user: ...")`;
-  - завершение асинхронной задачи: `Event("Async task \"...\" (tool: ..., arguments: ...) completed with result:\n...")`;
+  - завершение асинхронной задачи: `Event("Async task <key> (tool: ..., arguments: ...) completed with result:\n...")`;
   - любые другие добавления через `EventsQueue.add`.
 
 ## 4. Главный цикл пользователя
@@ -104,8 +108,8 @@ sealed interface MainCircle.State {
 
 `MainCircleIteration.launch` собирает всё заново на каждую итерацию:
 
-- новый `AsciiKeyAllocator`;
-- новый `CircleMemory` на снимке `List<MemoryRecord>`;
+- общий `AsciiKeyAllocator` пользователя (персистентный, через `Setting<AsciiKey?>`);
+- новый `CircleMemory` на снимке `Map<MemoryRecordId, MemoryRecord>`;
 - новый `CircleAsyncProcessor` на снимке активных async-задач;
 - новый `CircleStrategy` и Koog-агент с `functionalStrategy`;
 - новый `ToolRegistry`.
@@ -127,11 +131,11 @@ Received at: <Instant> (UTC).
 <event content>
 
 #Memory records
-<4-char key> <record content>
+<6-char key> <record content>
 ...
 
 #Active async tasks
-<4-char key> <description> (tool: <toolId>, arguments: <arguments>)
+<6-char key> (tool: <toolId>, arguments: <arguments>)
 ...
 ```
 
@@ -149,7 +153,7 @@ Received at: <Instant> (UTC).
 
 Дублирование `ToolId` запрещено — при сборке реестра бросается ошибка.
 
-Описания и типы инструментов строятся через `ToolInfo` (`inType`, `outType`, описание, описания аргументов из `@LLMDescription`). Для специальных типов (`AsciiKey`, `Timestamp`) используются кастомные сериализаторы с `LLMDescription`.
+Описания и типы инструментов строятся через `ToolInfo` (`inType`, `outType`, описание, описания аргументов из `@LLMDescription`). Для специальных типов (`Timestamp`) используются кастомные сериализаторы с `LLMDescription`; `AsciiKey` вынесен в `:dto` как чистый тип без зависимости от Koog, а описания его аргументов задаются на уровне полей инструментов.
 
 ### 5.3. Поведение стратегии
 
@@ -208,19 +212,15 @@ internal class CircleChanges(
 - `argumentDescriber: (I) -> MarkDown`;
 - `responseDescriber: (O) -> MarkDown`.
 
-Внутри итерации каждый такой инструмент доступен как обёртка с аргументом `Described<I>`:
+Внутри итерации каждый такой инструмент доступен с обычными аргументами `I` и возвращает `AsyncLaunchId` — постоянный 6-символьный ключ задачи:
 
 ```kotlin
+@JvmInline
 @Serializable
-data class Described<out T>(
-    @LLMDescription("A short, unique label for this async task ...")
-    val description: String,
-    @LLMDescription("The tool arguments.")
-    val value: T,
-)
+value class AsyncLaunchId(val key: AsciiKey)
 ```
 
-Обёртка сразу валидирует и подготавливает запуск через `AsyncLaunchPreparer.prepare`: проверяет существование инструмента, парсит аргументы и строит их описание. Если подготовить запуск не удалось, модель получает ошибку инструмента. Иначе в staging складывается `PreparedAsyncLaunch` (с `AsyncLaunchInfo`, описанием аргументов и действием выполнения), а инструмент отвечает: `Tool scheduled after circle`. Описание результата строится при завершении через `responseDescriber`.
+Планирование сразу валидирует и подготавливает запуск через `AsyncLaunchPreparer.prepare`: проверяет существование инструмента, парсит аргументы и строит их описание. Если подготовить запуск не удалось, модель получает ошибку инструмента. Иначе в staging складывается `PreparedAsyncLaunch` (с `AsyncLaunchInfo`, описанием аргументов и действием выполнения), а инструмент возвращает ключ задачи. Модель сохраняет этот ключ и причину запуска в память; описание результата строится при завершении через `responseDescriber`.
 
 ### 6.2. Реестр и персистентность
 
@@ -234,14 +234,14 @@ data class Described<out T>(
   1. записывает `AsyncLaunchInfo` в `asyncs` (`INSERT OR IGNORE`);
   2. запускает корутины.
 - при завершении задачи (успешном или с ошибкой, а также при отмене) удаляет её из `asyncs` и из in-memory реестра;
-- при успешном выполнении дополнительно добавляет событие с описанием задачи, аргументов и результата в `EventsQueue`:
-  `Async task "<description>" (tool: <toolId>, arguments: <args>) completed with result:\n<result>`.
+- при успешном выполнении дополнительно добавляет событие с ключом задачи, аргументами и результатом в `EventsQueue`:
+  `Async task <key> (tool: <toolId>, arguments: <args>) completed with result:\n<result>`.
 
 `AsyncLaunch` запускается в общем scope пользователя. Отмена (`AsyncInfo.cancel`) отменяет и дожидается корутину и удаляет задачу; событие о завершении при отмене не создаётся. Ошибка выполнения логируется, событие с ошибкой не создаётся.
 
 ### 6.3. Отмена
 
-В итерации доступен `async_cancel(id)` с 4-символьным ключом активной задачи. Он не отменяет задачу сразу, а складывает отмену в staging; отмена применяется при `finish`. В сводке `review_changes` отменяемые задачи перечисляются отдельно.
+В итерации доступен `async_cancel(id)` с `AsyncLaunchId` (тем же постоянным 6-символьным ключом активной задачи). Он не отменяет задачу сразу, а складывает отмену в staging; отмена применяется при `finish`. В сводке `review_changes` отменяемые задачи перечисляются отдельно.
 
 ### 6.4. Текущие асинхронные инструменты
 
@@ -289,7 +289,7 @@ UI показывает attention-ы отдельным экраном/секц�
 
 | Таблица | Назначение |
 |---|---|
-| `users` | Пользователь + его настройки в колонках: `llm_connection_config`, `main_circle_user_prompt`, `memory`. |
+| `users` | Пользователь + его настройки в колонках: `llm_connection_config`, `main_circle_user_prompt`, `memory`, `last_ascii_key`. |
 | `password_credentials` | Логин, bcrypt-хеш пароля, привязка к `user_id`. |
 | `sessions` | Сессии установок: `id_hash` (хеш installation id), `user_id`, `updated_at`. |
 | `events_queue` | Очередь событий пользователя: `(user_id, timestamp, event)`. |
@@ -305,7 +305,8 @@ UI показывает attention-ы отдельным экраном/секц�
 class Settings(
     val llmConnectionConfig: Setting<LLMConnectionConfig?>,
     val mainCircleUserPrompt: Setting<UserPrompt?>,
-    val memory: Setting<List<MemoryRecord>>,
+    val memory: Setting<Map<MemoryRecordId, MemoryRecord>>,
+    val lastAsciiKey: Setting<AsciiKey?>,
 )
 
 interface Setting<T> {
@@ -318,7 +319,8 @@ interface Setting<T> {
 - `Setting.update` под per-key `Mutex` читает текущее значение, применяет блок, пишет новое значение в БД и только затем обновляет `StateFlow`.
 - `llm_connection_config` — JSON `LLMConnectionConfig(provider, modelId)`, где провайдер — `DeepSeek(apiKey)` или `Ollama(url)`.
 - `main_circle_user_prompt` — строка (MarkDown), пустая строка трактуется как `null`.
-- `memory` — JSON-массив `MemoryRecord`; при отсутствии/пустом значении — пустой список.
+- `memory` — JSON-объект `Map<MemoryRecordId, MemoryRecord>`; при отсутствии/пустом значении — пустая map.
+- `last_ascii_key` — последний выданный пользователю `AsciiKey`; изначально `null`. `AsciiKeyAllocator` берёт следующий ключ после него и сохраняет новый `last_ascii_key`.
 - `UserSettings`/`UserSetting` — публичные API-обёртки для UI: `value: StateFlow<T>` + `update`.
 - `UsersProcessor.create` при старте загружает все строки пользователей и создаёт для каждого `UserProcessor`; `createUser()` вставляет нового пользователя и поднимает его компоненты.
 
@@ -378,10 +380,10 @@ interface Setting<T> {
 
 - `mainCircleState` — состояние главного цикла (`WaitingForLLMConfig`, `WaitingForNewEvents`, `Working`, `IterationError`);
 - `settings` — настройки LLM (выбор провайдера, список моделей, выбранная модель), пользовательский промпт главного цикла, logout;
-- `memory` — список записей памяти;
+- `memory` — map записей памяти с ключами;
 - `events` — очередь событий;
 - `messages` — непрочитанные сообщения, отправка сообщения (`Event("Message from user: ...")`), «прочитать все»;
-- `asyncs` — активные async-задачи (toolId, description, arguments);
+- `asyncs` — активные async-задачи (toolId, arguments);
 - `attentions` — map `Instant -> AttentionState`.
 
 Экраны клиента: attention-ы, статус (главный цикл, память, события, asyncs, сообщения), сообщения, память, события, async-задачи, настройки (LLM-провайдер DeepSeek/Ollama, выбор модели, пользовательский промпт).
@@ -396,11 +398,11 @@ interface Setting<T> {
 
 | Модуль | Ответственность |
 |---|---|
-| `dto` | Общие DTO: `MarkDown`, `UserId`, `LLMConnectionConfig`, `LLMProviderConfig`, `ApiKey`, `ModelId`. |
+| `dto` | Общие DTO: `MarkDown`, `UserId`, `AsciiKey`, `LLMConnectionConfig`, `LLMProviderConfig`, `ApiKey`, `ModelId`. |
 | `db` | SQLite, миграция `V1__init.sql`, реализации стораджей, `Settings`, сессии, пароли. |
 | `koog` | Koog-клиенты, `withAIAgentBuilder`, загрузка моделей провайдеров. |
 | `processor:api` | Публичные контракты: `UsersProcessor`, `UserProcessor`, `MainCircle`, `Memory`, `EventsQueue`, `Mailbox`, `AsyncInfo`, `Attention`, `UserSettings`, типы событий/памяти/задач, интерфейсы стораджей. |
-| `processor:impl` | Реализация главного цикла, итераций, `CircleMemory`, `CircleStrategy`, `AsyncRegistry`, `AsyncProcessor`, `EventsQueueImpl`, `MailboxImpl`, инструментов, `AsciiKey`, `CircleChanges`. |
+| `processor:impl` | Реализация главного цикла, итераций, `CircleMemory`, `CircleStrategy`, `AsyncRegistry`, `AsyncProcessor`, `EventsQueueImpl`, `MailboxImpl`, инструментов, `AsciiKeyAllocator`, `CircleChanges`. |
 | `ui:common` | Сериализуемое состояние для remoteState: `RootState`, `LoggedState`, экраны и DTO UI. |
 | `ui:server` | Ktor WebSocket-сервер, презентеры, аутентификация, маппинг процессорных состояний в UI-состояния. |
 | `ui:client:model` | Модели клиентского приложения (стек, настройки, экраны, remote-подключение). |

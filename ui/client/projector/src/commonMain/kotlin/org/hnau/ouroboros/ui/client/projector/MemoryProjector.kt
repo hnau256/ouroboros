@@ -66,10 +66,10 @@ class MemoryProjector(
                     ) {
                         cells(
                             items = nonEmptyRecords,
-                            key = { record -> record.content },
+                            key = { record -> record.key },
                         ) { record ->
                             SPanel {
-                                SText(record.content)
+                                SText("${record.key} ${record.content}")
                             }
                         }
                     }

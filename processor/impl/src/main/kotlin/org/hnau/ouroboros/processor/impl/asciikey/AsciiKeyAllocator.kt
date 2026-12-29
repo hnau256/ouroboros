@@ -1,16 +1,21 @@
 package org.hnau.ouroboros.processor.impl.asciikey
 
-class AsciiKeyAllocator {
+import org.hnau.commons.kotlin.foldNullable
+import org.hnau.ouroboros.db.settings.Setting
+import org.hnau.ouroboros.dto.asciikey.AsciiKey
 
-    private val lock = Any()
+class AsciiKeyAllocator(
+    private val lastKey: Setting<AsciiKey?>,
+) {
 
-    private var nextIndex: Int = 0
-
-    fun next(): AsciiKey = synchronized(lock) {
-        val index = nextIndex
-        nextIndex += 1
-        AsciiKey(
-            index = index,
+    suspend fun next(): AsciiKey = lastKey.update { current ->
+        val next = current.foldNullable(
+            ifNull = { AsciiKey(0) },
+            ifNotNull = { key ->
+                key.nextOrNull()
+                    ?: error("AsciiKey space is exhausted.")
+            },
         )
+        next to next
     }
 }

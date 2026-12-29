@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.json.Json
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
@@ -16,15 +16,18 @@ import org.hnau.commons.kotlin.mapper.takeIf
 import org.hnau.commons.kotlin.mapper.toMapper
 import org.hnau.ouroboros.db.readUsersWithSettings
 import org.hnau.ouroboros.db.utils.DBAccessor
+import org.hnau.ouroboros.dto.asciikey.AsciiKey
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
+import org.hnau.ouroboros.processor.api.memory.MemoryRecordId
 import org.hnau.ouroboros.processor.api.user.UserPrompt
 
 class Settings private constructor(
     val llmConnectionConfig: Setting<LLMConnectionConfig?>,
     val mainCircleUserPrompt: Setting<UserPrompt?>,
-    val memory: Setting<List<MemoryRecord>>,
+    val memory: Setting<Map<MemoryRecordId, MemoryRecord>>,
+    val lastAsciiKey: Setting<AsciiKey?>,
 ) {
 
     companion object {
@@ -114,11 +117,22 @@ class Settings private constructor(
                     column = UserSettingsColumn.Memory,
                     valuesFromDB = valuesFromDB,
                     mapper = Json.toMapper(
-                        serializer = ListSerializer(
-                            elementSerializer = MemoryRecord.serializer(),
+                        serializer = MapSerializer(
+                            keySerializer = MemoryRecordId.serializer(),
+                            valueSerializer = MemoryRecord.serializer(),
                         )
                     ),
-                    createDefaultValue = { emptyList() },
+                    createDefaultValue = { emptyMap() },
+                    writeToDB = writeToDB,
+                ),
+                lastAsciiKey = createSetting(
+                    column = UserSettingsColumn.LastAsciiKey,
+                    valuesFromDB = valuesFromDB,
+                    mapper = Mapper.takeIf(
+                        predicate = String::isNotEmpty,
+                        restore = { "" },
+                    ) + AsciiKey.stringMapper.nullable,
+                    createDefaultValue = { null },
                     writeToDB = writeToDB,
                 ),
             )

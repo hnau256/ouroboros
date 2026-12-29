@@ -9,4 +9,5 @@ internal enum class UserSettingsColumn(
     LLMConnectionConfig("llm_connection_config"),
     MainCircleUserPrompt("main_circle_user_prompt"),
     Memory("memory"),
+    LastAsciiKey("last_ascii_key"),
 }

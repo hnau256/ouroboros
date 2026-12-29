@@ -14,7 +14,8 @@ internal fun Connection.readUserSettingsRow(
         """
         SELECT ${UserSettingsColumn.LLMConnectionConfig.columnName},
                ${UserSettingsColumn.MainCircleUserPrompt.columnName},
-               ${UserSettingsColumn.Memory.columnName}
+               ${UserSettingsColumn.Memory.columnName},
+               ${UserSettingsColumn.LastAsciiKey.columnName}
         FROM ${UsersDBConstants.UsersTable}
         WHERE ${UsersDBConstants.UserIdColumn} = ?
         """.trimIndent()

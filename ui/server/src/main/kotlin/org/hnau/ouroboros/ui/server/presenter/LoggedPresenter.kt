@@ -50,7 +50,7 @@ class LoggedPresenter internal constructor(
                 .mainCircle
                 .memory
                 .records
-                .toRemoteState(),
+                .toRemoteMap(),
         ),
         events = EventsState(
             events = dependencies

@@ -34,12 +34,12 @@ internal class AsyncProcessor internal constructor(
         scope = scope,
         dependencies = dependencies.registry(),
         asyncToolInfos = asyncToolInfos,
-        onAsyncToolCompleted = { launchInfo, argumentDescription, resultDescription ->
+        onAsyncToolCompleted = { launchId, launchInfo, argumentDescription, resultDescription ->
             dependencies
                 .eventsQueue
                 .add(
                     Event(
-                        content = "Async task \"${launchInfo.description.markDown.text}\" " +
+                        content = "Async task ${launchId.key.code} " +
                                 "(tool: ${launchInfo.toolId.id}, arguments: ${argumentDescription.text}) " +
                                 "completed with result:\n${resultDescription.text}",
                     )

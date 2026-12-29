@@ -23,6 +23,7 @@ internal class AsyncRegistry internal constructor(
     private val dependencies: Dependencies,
     private val asyncToolInfos: List<KeyValue<ToolId, AsyncToolInfo<*, *>>>,
     private val onAsyncToolCompleted: suspend (
+        launchId: AsyncLaunchId,
         launchInfo: AsyncLaunchInfo,
         argumentDescription: MarkDown,
         resultDescription: MarkDown,
@@ -60,7 +61,7 @@ internal class AsyncRegistry internal constructor(
                     .fold(
                         ifLeft = { error ->
                             logger.e {
-                                "Failed to restore async task ${id.id} " +
+                                "Failed to restore async task ${id.key.code} " +
                                         "(tool: ${launchInfo.toolId.id}): $error"
                             }
                             scope.launch {
@@ -73,7 +74,9 @@ internal class AsyncRegistry internal constructor(
                             startLaunch(
                                 id = id,
                                 launchInfo = launchInfo,
-                                launchAction = preparedLaunch.toLaunchAction(),
+                                launchAction = preparedLaunch.toLaunchAction(
+                                    id = id,
+                                ),
                             )
                         },
                     )
@@ -99,14 +102,19 @@ internal class AsyncRegistry internal constructor(
             startLaunch(
                 id = id,
                 launchInfo = preparedLaunch.launchInfo,
-                launchAction = preparedLaunch.toLaunchAction(),
+                launchAction = preparedLaunch.toLaunchAction(
+                    id = id,
+                ),
             )
         }
     }
 
-    private fun PreparedAsyncLaunch.toLaunchAction(): suspend () -> Unit = {
+    private fun PreparedAsyncLaunch.toLaunchAction(
+        id: AsyncLaunchId,
+    ): suspend () -> Unit = {
         val responseDescription = execute()
         onAsyncToolCompleted(
+            id,
             launchInfo,
             argumentDescription,
             responseDescription,

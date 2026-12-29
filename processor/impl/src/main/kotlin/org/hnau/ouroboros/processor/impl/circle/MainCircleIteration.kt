@@ -12,6 +12,7 @@ import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.koog.withAIAgentBuilder
 import org.hnau.ouroboros.processor.api.circle.Event
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
+import org.hnau.ouroboros.processor.api.memory.MemoryRecordId
 import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.processor.api.user.UserPrompt
 import org.hnau.ouroboros.processor.impl.asciikey.AsciiKeyAllocator
@@ -37,6 +38,8 @@ internal data object MainCircleIteration {
 
         val mailbox: MailboxImpl
 
+        val asciiKeyAllocator: AsciiKeyAllocator
+
         fun circleMemory(): CircleMemory.Dependencies
 
         fun circleStrategy(
@@ -47,17 +50,15 @@ internal data object MainCircleIteration {
     internal suspend fun launch(
         dependencies: Dependencies,
         event: Timestamped<Event>,
-        initialMemoryState: List<MemoryRecord>,
+        initialMemoryState: Map<MemoryRecordId, MemoryRecord>,
         updateMemory: suspend (
-            records: List<MemoryRecord>,
+            records: Map<MemoryRecordId, MemoryRecord>,
         ) -> Unit,
     ): Result<Unit> = result {
 
-        val asciiKeyAllocator = AsciiKeyAllocator()
-
         val memory = CircleMemory(
             initialRecords = initialMemoryState,
-            asciiKeyAllocator = asciiKeyAllocator,
+            asciiKeyAllocator = dependencies.asciiKeyAllocator,
             dependencies = dependencies.circleMemory(),
             updateMemory = updateMemory,
         )
@@ -65,7 +66,7 @@ internal data object MainCircleIteration {
         val circleAsyncRegistry = dependencies
             .asyncProcessor
             .createCircleProcessor(
-                asciiKeyAllocator = asciiKeyAllocator,
+                asciiKeyAllocator = dependencies.asciiKeyAllocator,
             )
 
         val circleChanges = CircleChanges(

@@ -13,6 +13,7 @@ import org.hnau.ouroboros.processor.api.circle.MainCircle
 import org.hnau.ouroboros.processor.api.settings.UserSetting
 import org.hnau.ouroboros.processor.api.settings.UserSettings
 import org.hnau.ouroboros.processor.api.utils.plusOrIncrease
+import org.hnau.ouroboros.processor.impl.asciikey.AsciiKeyAllocator
 import org.hnau.ouroboros.processor.impl.circle.MailboxImpl
 import org.hnau.ouroboros.processor.impl.circle.MainCircleImpl
 import org.hnau.ouroboros.processor.impl.storage.UserAsyncsStorage
@@ -35,6 +36,8 @@ internal class UserProcessorImpl(
         val asyncsStorage: UserAsyncsStorage
 
         val eventsStorage: UserEventsStorage
+
+        val asciiKeyAllocator: AsciiKeyAllocator
 
         val strings: UserProcessor.Strings
 

@@ -7,4 +7,5 @@ data class AsyncInfo(
     val toolId: ToolId,
     val description: MarkDown,
     val arguments: MarkDown,
+    val cancel: suspend () -> Unit,
 )

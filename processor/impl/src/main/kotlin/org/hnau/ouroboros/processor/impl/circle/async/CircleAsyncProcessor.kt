@@ -237,10 +237,12 @@ internal class CircleAsyncProcessor internal constructor(
                     )
                 }
         }
-        if (cancellations.isNotEmpty()) {
-            dependencies
-                .asyncRegistry
-                .cancel(cancellations)
+        cancellations.forEach { id ->
+            activeAsyncDescriptions
+                .get(id)
+                ?.value
+                ?.cancel
+                ?.invoke()
         }
     }
 }

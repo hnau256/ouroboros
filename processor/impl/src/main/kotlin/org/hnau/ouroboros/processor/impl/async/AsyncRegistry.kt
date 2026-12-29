@@ -5,6 +5,9 @@ import arrow.core.NonEmptyList
 import arrow.core.raise.either
 import arrow.core.toNonEmptyListOrNull
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -44,6 +47,10 @@ internal class AsyncRegistry internal constructor(
 
     private val launches: MutableStateFlow<Map<AsyncLaunchId, AsyncLaunchInfo>> =
         dependencies.asyncsStorage.initialAsyncs.toMutableStateFlowAsInitial()
+
+    private val jobsLock = Any()
+
+    private var jobs: Map<AsyncLaunchId, Job> = emptyMap()
 
     internal val active: StateFlow<Map<AsyncLaunchId, AsyncInfo>> = launches.mapState(scope) { launchInfos ->
         launchInfos.mapValues { (val launchInfo = value) ->
@@ -86,7 +93,10 @@ internal class AsyncRegistry internal constructor(
                         }
                     },
                     ifRight = { launch ->
-                        scope.launch { launch() }
+                        startLaunch(
+                            id = id,
+                            launchAction = launch,
+                        )
                     },
                 )
             }
@@ -105,7 +115,12 @@ internal class AsyncRegistry internal constructor(
                 prepareLaunch(
                     id = id,
                     launchInfo = launchInfo,
-                )
+                ).map { launch ->
+                    KeyValue(
+                        key = id,
+                        value = launch,
+                    )
+                }
             }
             .partition()
 
@@ -117,9 +132,47 @@ internal class AsyncRegistry internal constructor(
 
         launches.update { current -> current + launchInfos }
 
-        preparedLaunches.forEach { launch ->
-            scope.launch { launch() }
+        preparedLaunches.forEach { (val id = key, val launchAction = value) ->
+            startLaunch(
+                id = id,
+                launchAction = launchAction,
+            )
         }
+    }
+
+    internal suspend fun cancel(
+        ids: Set<AsyncLaunchId>,
+    ) {
+        val jobsToCancel = synchronized(jobsLock) {
+            ids.mapNotNull { id -> jobs[id] }
+        }
+        jobsToCancel.forEach { job ->
+            job.cancelAndJoin()
+        }
+        ids.forEach { id ->
+            dependencies.asyncsStorage.removeFromDB(id)
+            launches.update { current -> current - id }
+        }
+    }
+
+    private fun startLaunch(
+        id: AsyncLaunchId,
+        launchAction: suspend () -> Unit,
+    ) {
+        val job = scope.launch(
+            start = CoroutineStart.LAZY,
+        ) {
+            launchAction()
+        }
+        synchronized(jobsLock) {
+            jobs = jobs + (id to job)
+        }
+        job.invokeOnCompletion {
+            synchronized(jobsLock) {
+                jobs = jobs - id
+            }
+        }
+        job.start()
     }
 
     @Fold

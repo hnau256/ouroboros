@@ -161,6 +161,7 @@ internal data object ReplaceTool {
 
     @Serializable
     internal data class Argument(
+        //TODO Create AsciiKey data class to move LLMDescriptionInside
         @LLMDescription(
             "The 4-character key shown before the memory record content in the Memory records section.",
         )

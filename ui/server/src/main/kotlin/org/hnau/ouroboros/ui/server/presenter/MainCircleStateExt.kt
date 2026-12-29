@@ -12,6 +12,6 @@ internal fun MainCircle.State.toMainCircleState(): MainCircleState = fold(
         )
     },
     ifWaitingForLLMConfig = { MainCircleState.WaitingForLLMConfig },
-    ifWaitingForNewMemoryRecords = { MainCircleState.WaitingForNewMemoryRecords },
+    ifWaitingForNewEvents = { MainCircleState.WaitingForNewEvents },
     ifWorking = { MainCircleState.Working }
 )

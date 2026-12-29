@@ -58,7 +58,7 @@ class MainCircleStateProjector(
         },
         val mainCircleStateWorking: String = "Работает",
         val mainCircleStateWaitingForLLMConfig: String = "Ожидание настройки подключения к поставщику LLM",
-        val mainCircleStateWaitingForNewMemoryRecords: String = "Ожидание новых событий",
+        val mainCircleStateWaitingForNewEvents: String = "Ожидание новых событий",
     )
 
     private data class StateUIInfo(
@@ -115,13 +115,13 @@ class MainCircleStateProjector(
                             ),
                         )
                     },
-                    ifWaitingForNewMemoryRecords = {
+                    ifWaitingForNewEvents = {
                         StateUIInfo(
                             mood = Mood.Neutral(),
                             icon = Icons.Default.HourglassEmpty,
                             title = dependencies
                                 .strings
-                                .mainCircleStateWaitingForNewMemoryRecords,
+                                .mainCircleStateWaitingForNewEvents,
                         )
                     },
                 )

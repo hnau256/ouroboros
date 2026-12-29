@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.hnau.ouroboros.db.AsyncsStorageImpl
+import org.hnau.ouroboros.db.EventsStorageImpl
 import org.hnau.ouroboros.db.MessagesStorageImpl
 import org.hnau.ouroboros.db.SettingsStorageImpl
 import org.hnau.ouroboros.db.UsersStorageImpl
@@ -122,6 +123,11 @@ internal class UIServerTest {
                         ).api,
                         asyncsStorage = AsyncsStorageImpl(
                             dependencies = AsyncsStorageImpl.Dependencies.impl(
+                                dbAccessor = dbAccessor,
+                            ),
+                        ).api,
+                        eventsStorage = EventsStorageImpl(
+                            dependencies = EventsStorageImpl.Dependencies.impl(
                                 dbAccessor = dbAccessor,
                             ),
                         ).api,

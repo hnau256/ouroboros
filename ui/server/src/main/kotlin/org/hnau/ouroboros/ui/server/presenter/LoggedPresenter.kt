@@ -4,10 +4,11 @@ import kotlinx.coroutines.CoroutineScope
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.ouroboros.processor.api.UserProcessor
+import org.hnau.ouroboros.processor.api.circle.Event
 import org.hnau.ouroboros.processor.api.circle.MainCircle
-import org.hnau.ouroboros.processor.api.memory.MemoryRecord
-import org.hnau.ouroboros.processor.api.memory.MemoryRecordAge
+import org.hnau.ouroboros.processor.api.utils.toTimestampedMap
 import org.hnau.ouroboros.ui.common.AsyncsState
+import org.hnau.ouroboros.ui.common.EventsState
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.MemoryState
 import org.hnau.ouroboros.ui.common.MessagesState
@@ -49,13 +50,16 @@ class LoggedPresenter internal constructor(
                 .mainCircle
                 .memory
                 .records
-                .mapState(scope) { records ->
-                    MemoryRecordAge
-                        .entries
-                        .flatMap { age ->
-                            records[age].map { record -> record to age }
-                        }
-                        .toMap()
+                .toRemoteState(),
+        ),
+        events = EventsState(
+            events = dependencies
+                .userProcessor
+                .mainCircle
+                .eventsQueue
+                .events
+                .mapState(scope) { events ->
+                    events.toTimestampedMap()
                 }
                 .toRemoteMap(),
         ),
@@ -74,10 +78,10 @@ class LoggedPresenter internal constructor(
                 dependencies
                     .userProcessor
                     .mainCircle
-                    .memory
-                    .addNewRecord(
-                        MemoryRecord(
-                            content = "Message from user: $message"
+                    .eventsQueue
+                    .add(
+                        Event(
+                            content = "Message from user: $message",
                         )
                     )
             },

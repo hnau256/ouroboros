@@ -30,6 +30,10 @@ class StatusProjector(
             strings: MessagesInfoProjector.Strings,
         ): MessagesInfoProjector.Dependencies
 
+        fun eventsInfo(
+            strings: EventsInfoProjector.Strings,
+        ): EventsInfoProjector.Dependencies
+
         fun memoryInfo(
             strings: MemoryInfoProjector.Strings,
         ): MemoryInfoProjector.Dependencies
@@ -47,6 +51,7 @@ class StatusProjector(
         val status: String = "Статус",
         val mainCircleState: MainCircleStateProjector.Strings = MainCircleStateProjector.Strings(),
         val messagesInfo: MessagesInfoProjector.Strings = MessagesInfoProjector.Strings(),
+        val eventsInfo: EventsInfoProjector.Strings = EventsInfoProjector.Strings(),
         val memoryInfo: MemoryInfoProjector.Strings = MemoryInfoProjector.Strings(),
         val asyncsInfo: AsyncsInfoProjector.Strings = AsyncsInfoProjector.Strings(),
         val message: MessageProjector.Strings = MessageProjector.Strings(),
@@ -64,6 +69,13 @@ class StatusProjector(
         model = model.messagesInfo,
         dependencies = dependencies.messagesInfo(
             strings = dependencies.strings.messagesInfo,
+        ),
+    )
+
+    private val eventsInfo = EventsInfoProjector(
+        model = model.eventsInfo,
+        dependencies = dependencies.eventsInfo(
+            strings = dependencies.strings.eventsInfo,
         ),
     )
 
@@ -112,7 +124,10 @@ class StatusProjector(
                     scope = this,
                 )
                 separator(
-                    key = "messages_info_memory_info_separator"
+                    key = "messages_info_events_info_separator"
+                )
+                eventsInfo.content(
+                    scope = this,
                 )
                 memoryInfo.content(
                     scope = this,

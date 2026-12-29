@@ -11,6 +11,7 @@ import kotlin.time.Instant
 data class MainCircle(
     val state: StateFlow<State>,
     val memory: Memory,
+    val eventsQueue: EventsQueue,
     val attentions: StateFlow<Map<Instant, Attention>>,
     val asyncs: StateFlow<Map<AsyncLaunchId, AsyncInfo>>,
 ) {
@@ -24,7 +25,7 @@ data class MainCircle(
 
         data object WaitingForLLMConfig : State
 
-        data object WaitingForNewMemoryRecords : State
+        data object WaitingForNewEvents : State
 
         data object Working : State
 

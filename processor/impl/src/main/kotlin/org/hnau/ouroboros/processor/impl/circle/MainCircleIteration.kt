@@ -5,13 +5,14 @@ import arrow.core.raise.context.bind
 import arrow.core.raise.context.result
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
+import org.hnau.commons.kotlin.Timestamped
 import org.hnau.commons.kotlin.coroutines.runCatchingCancellable
-import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.koog.withAIAgentBuilder
+import org.hnau.ouroboros.processor.api.circle.Event
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
-import org.hnau.ouroboros.processor.api.memory.MemoryRecordAgeValues
+import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.processor.api.user.UserPrompt
 import org.hnau.ouroboros.processor.impl.async.AsyncProcessor
 import org.hnau.ouroboros.processor.impl.changes.CompositeDeferredChanges
@@ -45,10 +46,10 @@ internal data object MainCircleIteration {
 
     internal suspend fun launch(
         dependencies: Dependencies,
-        initialMemoryState: MemoryRecordAgeValues<List<MemoryRecord>>,
+        event: Timestamped<Event>,
+        initialMemoryState: List<MemoryRecord>,
         updateMemory: suspend (
-            recordsToRemove: List<MemoryRecord>,
-            recordsToAddAsOld: List<MemoryRecord>,
+            records: List<MemoryRecord>,
         ) -> Unit,
     ): Result<Unit> = result {
 
@@ -85,6 +86,13 @@ internal data object MainCircleIteration {
             KeyValue(
                 key = "Now",
                 value = MarkDown("Current time: ${Clock.System.now()} (UTC)."),
+            ),
+            KeyValue(
+                key = "Incoming event",
+                value = MarkDown(
+                    "Received at: ${event.timestamp} (UTC).\n" +
+                            event.value.content
+                ),
             ),
             KeyValue(
                 key = CirclePrompt.MemoryTitle,

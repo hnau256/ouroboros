@@ -18,6 +18,7 @@ import org.hnau.ouroboros.ui.client.model.LoggedModelElement
 import org.hnau.ouroboros.ui.client.model.fold
 import org.hnau.ouroboros.ui.client.projector.asyncs.AsyncsProjector
 import org.hnau.ouroboros.ui.client.projector.attentions.AttentionsProjector
+import org.hnau.ouroboros.ui.client.projector.events.EventsProjector
 import org.hnau.ouroboros.ui.client.projector.settings.SettingsProjector
 import org.hnau.ouroboros.ui.client.projector.status.StatusProjector
 
@@ -50,6 +51,10 @@ class LoggedProjector(
             strings: MemoryProjector.Strings,
         ): MemoryProjector.Dependencies
 
+        fun events(
+            strings: EventsProjector.Strings,
+        ): EventsProjector.Dependencies
+
         fun asyncs(
             strings: AsyncsProjector.Strings,
         ): AsyncsProjector.Dependencies
@@ -64,6 +69,7 @@ class LoggedProjector(
         val status: StatusProjector.Strings = StatusProjector.Strings(),
         val messages: MessagesProjector.Strings = MessagesProjector.Strings(),
         val memory: MemoryProjector.Strings = MemoryProjector.Strings(),
+        val events: EventsProjector.Strings = EventsProjector.Strings(),
         val asyncs: AsyncsProjector.Strings = AsyncsProjector.Strings(),
         val settings: SettingsProjector.Strings = SettingsProjector.Strings(),
     )
@@ -84,6 +90,7 @@ class LoggedProjector(
             Variant(type = StatusProjector::class),
             Variant(type = MessagesProjector::class),
             Variant(type = MemoryProjector::class),
+            Variant(type = EventsProjector::class),
             Variant(type = AsyncsProjector::class),
             Variant(type = SettingsProjector::class),
         ],
@@ -147,6 +154,15 @@ class LoggedProjector(
                             model = memoryModel,
                             dependencies = dependencies.memory(
                                 strings = dependencies.strings.memory,
+                            ),
+                        )
+                    },
+                    ifEventsModel = { eventsModel ->
+                        Element.eventsProjector(
+                            scope = scope,
+                            model = eventsModel,
+                            dependencies = dependencies.events(
+                                strings = dependencies.strings.events,
                             ),
                         )
                     },

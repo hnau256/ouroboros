@@ -40,6 +40,15 @@ CREATE TABLE messages_to_user (
         FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
 );
 
+CREATE TABLE events_queue (
+    user_id   TEXT NOT NULL,
+    timestamp INTEGER NOT NULL,
+    event     TEXT NOT NULL,
+    PRIMARY KEY (user_id, timestamp),
+    CONSTRAINT events_queue_user_id_fk
+        FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
+);
+
 CREATE TABLE dialogs (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     description   TEXT NOT NULL UNIQUE,

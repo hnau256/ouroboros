@@ -13,9 +13,11 @@ import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.api.UserProcessor
 import org.hnau.ouroboros.processor.api.UsersProcessor
 import org.hnau.ouroboros.processor.api.storage.AsyncsStorage
+import org.hnau.ouroboros.processor.api.storage.EventsStorage
 import org.hnau.ouroboros.processor.api.storage.MessagesStorage
 import org.hnau.ouroboros.processor.api.storage.UsersStorage
 import org.hnau.ouroboros.processor.impl.storage.UserAsyncsStorage
+import org.hnau.ouroboros.processor.impl.storage.UserEventsStorage
 import org.hnau.ouroboros.processor.impl.storage.UserMessagesStorage
 import org.hnau.ouroboros.processor.impl.storage.bind
 
@@ -34,6 +36,8 @@ internal class UsersProcessorImpl private constructor(
 
         val asyncsStorage: AsyncsStorage
 
+        val eventsStorage: EventsStorage
+
         val usersStorage: UsersStorage
 
         val settingsStorage: SettingsStorage
@@ -42,6 +46,7 @@ internal class UsersProcessorImpl private constructor(
             settings: Settings,
             messagesStorage: UserMessagesStorage,
             asyncsStorage: UserAsyncsStorage,
+            eventsStorage: UserEventsStorage,
             strings: UserProcessor.Strings,
         ): UserProcessorImpl.Dependencies
     }
@@ -108,6 +113,7 @@ internal class UsersProcessorImpl private constructor(
                 settings = settings,
                 messagesStorage = dependencies.messagesStorage.bind(userId),
                 asyncsStorage = dependencies.asyncsStorage.bind(userId),
+                eventsStorage = dependencies.eventsStorage.bind(userId),
                 strings = dependencies.strings.user,
             ),
         ).api

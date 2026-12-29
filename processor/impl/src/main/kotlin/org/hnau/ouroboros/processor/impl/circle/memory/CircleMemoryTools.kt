@@ -10,9 +10,8 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.commons.kotlin.ifNull
-import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
-import org.hnau.ouroboros.processor.api.memory.MemoryRecordAge
+import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
 import org.hnau.ouroboros.processor.impl.memory.dto.MemoryRecordId
 import org.hnau.ouroboros.processor.impl.memory.dto.markDown
@@ -57,7 +56,7 @@ internal data object CircleMemoryTools {
                 .updateCircleMemoryState { currentState ->
                     (val newState = first, val resultOrNone = second) = currentState
                         .fold<_, Pair<CircleMemoryState, Option<R>>>(
-                            initial = emptyList<KeyValue<MemoryRecordId, Aged<MemoryRecord>>>() to None,
+                            initial = emptyList<KeyValue<MemoryRecordId, MemoryRecord>>() to None,
                         ) { (val state = first, val resultOrNone = second), idWithRecord ->
 
                             (val currentId = key, val record = value) = idWithRecord
@@ -66,16 +65,13 @@ internal data object CircleMemoryTools {
                                 return@fold stateWithRecord to resultOrNone
                             }
 
-                            (val updatedRecordOrNull = first, val result = second) = update(record.value)
+                            (val updatedRecordOrNull = first, val result = second) = update(record)
                             val newState: CircleMemoryState = updatedRecordOrNull.foldNullable(
                                 ifNull = { state },
                                 ifNotNull = { updatedRecord ->
                                     val newItem = KeyValue(
                                         key = id,
-                                        value = Aged(
-                                            age = record.age,
-                                            value = updatedRecord,
-                                        ),
+                                        value = updatedRecord,
                                     )
                                     state + newItem
                                 }
@@ -149,10 +145,7 @@ internal data object AddTool {
                     .let { id ->
                         val newRecord = KeyValue(
                             key = id,
-                            value = Aged(
-                                age = MemoryRecordAge.Old,
-                                value = MemoryRecord(argument.content)
-                            )
+                            value = MemoryRecord(argument.content)
                         )
                         val newState = current + newRecord
                         newState to id

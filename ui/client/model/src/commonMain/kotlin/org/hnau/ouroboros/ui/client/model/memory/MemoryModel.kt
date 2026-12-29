@@ -9,7 +9,6 @@ import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.stickNotNull
-import org.hnau.ouroboros.processor.api.memory.MemoryRecordAge
 import org.hnau.ouroboros.ui.common.MemoryState
 
 class MemoryModel(
@@ -24,7 +23,6 @@ class MemoryModel(
     }
 
     data class Record(
-        val age: MemoryRecordAge,
         val content: String,
     )
 
@@ -37,14 +35,10 @@ class MemoryModel(
                 scope = scope,
             ) { memory ->
                 memory
-                    .map { entry ->
+                    .map { record ->
                         Record(
-                            age = entry.value,
-                            content = entry.key.content,
+                            content = record.content,
                         )
-                    }
-                    .sortedBy { record ->
-                        record.age.ordinal
                     }
                     .toNonEmptyListOrNull()
             }

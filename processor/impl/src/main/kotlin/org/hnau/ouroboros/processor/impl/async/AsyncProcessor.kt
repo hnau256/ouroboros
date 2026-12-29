@@ -6,10 +6,10 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.ouroboros.processor.api.async.AsyncInfo
 import org.hnau.ouroboros.processor.api.async.AsyncLaunchId
+import org.hnau.ouroboros.processor.api.circle.Event
 import org.hnau.ouroboros.processor.api.tool.ToolId
-import org.hnau.ouroboros.processor.api.memory.MemoryRecord
+import org.hnau.ouroboros.processor.impl.circle.EventsQueueImpl
 import org.hnau.ouroboros.processor.impl.circle.async.CircleAsyncProcessor
-import org.hnau.ouroboros.processor.impl.memory.MemoryImpl
 
 internal class AsyncProcessor internal constructor(
     scope: CoroutineScope,
@@ -20,7 +20,7 @@ internal class AsyncProcessor internal constructor(
     @Pipe
     internal interface Dependencies {
 
-        val memory: MemoryImpl
+        val eventsQueue: EventsQueueImpl
 
         fun registry(): AsyncRegistry.Dependencies
 
@@ -35,9 +35,9 @@ internal class AsyncProcessor internal constructor(
         asyncToolInfos = asyncToolInfos,
         onAsyncToolCompleted = { launchInfo, argumentDescription, resultDescription ->
             dependencies
-                .memory
-                .addNewRecord(
-                    MemoryRecord(
+                .eventsQueue
+                .add(
+                    Event(
                         content = "Async task \"${launchInfo.description.markDown.text}\" " +
                                 "(tool: ${launchInfo.toolId.id}, arguments: ${argumentDescription.text}) " +
                                 "completed with result:\n${resultDescription.text}",

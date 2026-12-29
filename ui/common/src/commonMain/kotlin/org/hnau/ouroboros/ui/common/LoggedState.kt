@@ -10,6 +10,7 @@ data class LoggedState(
     val mainCircleState: RemoteState<MainCircleState>,
     val settings: SettingsState,
     val memory: MemoryState,
+    val events: EventsState,
     val messages: MessagesState,
     val asyncs: AsyncsState,
     val attentions: RemoteMap<Instant, AttentionState>,

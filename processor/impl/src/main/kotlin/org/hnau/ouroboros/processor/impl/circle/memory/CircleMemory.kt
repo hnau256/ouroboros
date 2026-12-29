@@ -3,38 +3,24 @@ package org.hnau.ouroboros.processor.impl.circle.memory
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.Mutable
-import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
-import org.hnau.ouroboros.processor.api.memory.MemoryRecordAge
-import org.hnau.ouroboros.processor.api.memory.MemoryRecordAgeValues
+import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
 import org.hnau.ouroboros.processor.impl.memory.dto.MemoryRecordId
 import org.hnau.ouroboros.processor.impl.memory.dto.markDown
 
 internal class CircleMemory internal constructor(
-    private val initialRecords: MemoryRecordAgeValues<List<MemoryRecord>>,
+    private val initialRecords: List<MemoryRecord>,
     dependencies: Dependencies,
-    updateMemory: suspend (
-        recordsToRemove: List<MemoryRecord>,
-        recordsToAddAsOld: List<MemoryRecord>,
-    ) -> Unit,
+    updateMemory: suspend (records: List<MemoryRecord>) -> Unit,
 ) {
 
-    private val initialState: CircleMemoryState = MemoryRecordAge
-        .entries
-        .flatMap { age ->
-            initialRecords[age].map { record ->
-                Aged(
-                    age = age,
-                    value = record,
-                )
-            }
-        }
-        .mapIndexed { index, agedRecord ->
+    private val initialState: CircleMemoryState = initialRecords
+        .mapIndexed { index, record ->
             KeyValue(
                 key = MemoryRecordId(index),
-                value = agedRecord,
+                value = record,
             )
         }
 
@@ -55,8 +41,9 @@ internal class CircleMemory internal constructor(
         getCurrentState = { state.value },
         applyMemoryUpdates = {
             updateMemory(
-                MemoryRecordAge.entries.flatMap { initialRecords[it] },
-                state.value.map { it.value.value },
+                state
+                    .value
+                    .map { record -> record.value },
             )
         }
     )
@@ -78,19 +65,8 @@ internal class CircleMemory internal constructor(
     )
 
     internal val stateDescription: MarkDown = initialState
-        .partition { record -> record.value.age == MemoryRecordAge.New }
-        .let { (val newRecords = first, val oldRecords = second) ->
-            MarkDown(
-                buildString {
-                    oldRecords.forEach { record ->
-                        appendLine("${record.key.markDown.text} ${record.value.value.content}")
-                    }
-                    appendLine()
-                    appendLine("New events:")
-                    newRecords.forEach { record ->
-                        appendLine("${record.key.markDown.text} ${record.value.value.content}")
-                    }
-                }
-            )
+        .joinToString(separator = "\n") { record ->
+            "${record.key.markDown.text} ${record.value.content}"
         }
+        .let(::MarkDown)
 }

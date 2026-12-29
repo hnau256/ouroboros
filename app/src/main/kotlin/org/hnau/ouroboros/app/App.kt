@@ -6,6 +6,7 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.ouroboros.app.utils.server.HandleUIServerDependencies
 import org.hnau.ouroboros.app.utils.server.handleUIServer
 import org.hnau.ouroboros.db.AsyncsStorageImpl
+import org.hnau.ouroboros.db.EventsStorageImpl
 import org.hnau.ouroboros.db.MessagesStorageImpl
 import org.hnau.ouroboros.db.SettingsStorageImpl
 import org.hnau.ouroboros.db.UsersStorageImpl
@@ -46,6 +47,8 @@ internal data object App {
 
             fun asyncStorage(): AsyncsStorageImpl.Dependencies
 
+            fun eventsStorage(): EventsStorageImpl.Dependencies
+
             fun usersStorage(): UsersStorageImpl.Dependencies
             fun settingsStorage(): SettingsStorageImpl.Dependencies
         }
@@ -81,6 +84,9 @@ internal data object App {
                 ).api,
                 asyncsStorage = AsyncsStorageImpl(
                     dependencies = dependenciesWithDBAccessor.asyncStorage(),
+                ).api,
+                eventsStorage = EventsStorageImpl(
+                    dependencies = dependenciesWithDBAccessor.eventsStorage(),
                 ).api,
                 usersStorage = UsersStorageImpl(
                     dependencies = dependenciesWithDBAccessor.usersStorage(),

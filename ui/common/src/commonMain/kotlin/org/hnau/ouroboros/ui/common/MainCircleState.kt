@@ -14,8 +14,8 @@ sealed interface MainCircleState {
     data object WaitingForLLMConfig : MainCircleState
 
     @Serializable
-    @SerialName("waiting_for_new_memory_records")
-    data object WaitingForNewMemoryRecords : MainCircleState
+    @SerialName("waiting_for_new_events")
+    data object WaitingForNewEvents : MainCircleState
 
     @Serializable
     @SerialName("working")

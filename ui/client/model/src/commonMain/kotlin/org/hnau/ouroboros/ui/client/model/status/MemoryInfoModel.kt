@@ -25,8 +25,8 @@ class MemoryInfoModel(
         .memory
         .records
         .state
-        .mapState(scope) { memory ->
-            memory.size
+        .mapState(scope) { records ->
+            records.size
         }
 
     fun openMemory() {

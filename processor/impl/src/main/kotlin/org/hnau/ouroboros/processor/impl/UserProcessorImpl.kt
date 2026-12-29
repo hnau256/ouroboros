@@ -16,6 +16,7 @@ import org.hnau.ouroboros.processor.api.utils.plusOrIncrease
 import org.hnau.ouroboros.processor.impl.circle.MailboxImpl
 import org.hnau.ouroboros.processor.impl.circle.MainCircleImpl
 import org.hnau.ouroboros.processor.impl.storage.UserAsyncsStorage
+import org.hnau.ouroboros.processor.impl.storage.UserEventsStorage
 import org.hnau.ouroboros.processor.impl.storage.UserMessagesStorage
 import kotlin.time.Instant
 
@@ -32,6 +33,8 @@ internal class UserProcessorImpl(
         val messagesStorage: UserMessagesStorage
 
         val asyncsStorage: UserAsyncsStorage
+
+        val eventsStorage: UserEventsStorage
 
         val strings: UserProcessor.Strings
 

@@ -3,8 +3,7 @@ package org.hnau.ouroboros.processor.api.memory
 import kotlinx.coroutines.flow.StateFlow
 
 data class Memory(
-    val records: StateFlow<MemoryRecordAgeValues<List<MemoryRecord>>>,
-    val addNewRecord: suspend (record: MemoryRecord) -> Unit,
+    val records: StateFlow<List<MemoryRecord>>,
 ) {
 
     companion object

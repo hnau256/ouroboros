@@ -39,7 +39,7 @@ class MainCircleStateModel(
 
         data object WaitingForLLMConfig : State
 
-        data object WaitingForNewMemoryRecords : State
+        data object WaitingForNewEvents : State
 
         data object Working : State
 
@@ -74,7 +74,7 @@ class MainCircleStateModel(
                 },
                 ifWorking = { State.Working },
                 ifWaitingForLLMConfig = { State.WaitingForLLMConfig },
-                ifWaitingForNewMemoryRecords = { State.WaitingForNewMemoryRecords },
+                ifWaitingForNewEvents = { State.WaitingForNewEvents },
             )
         }
 }

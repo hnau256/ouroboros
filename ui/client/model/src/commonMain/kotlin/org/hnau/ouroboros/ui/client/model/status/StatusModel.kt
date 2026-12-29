@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.goback.NeverGoBackHandler
 import org.hnau.commons.gen.pipe.annotations.Pipe
+import org.hnau.ouroboros.ui.client.model.events.EventsOpener
 import org.hnau.ouroboros.ui.client.model.settings.SettingsOpener
 import org.hnau.ouroboros.ui.common.LoggedState
 
@@ -19,11 +20,15 @@ class StatusModel(
 
         val settingsOpener: SettingsOpener
 
+        val eventsOpener: EventsOpener
+
         val loggedState: LoggedState
 
         fun mainCircleState(): MainCircleStateModel.Dependencies
 
         fun messagesInfo(): MessagesInfoModel.Dependencies
+
+        fun eventsInfo(): EventsInfoModel.Dependencies
 
         fun memoryInfo(): MemoryInfoModel.Dependencies
 
@@ -45,6 +50,11 @@ class StatusModel(
     val messagesInfo = MessagesInfoModel(
         scope = scope,
         dependencies = dependencies.messagesInfo(),
+    )
+
+    val eventsInfo = EventsInfoModel(
+        scope = scope,
+        dependencies = dependencies.eventsInfo(),
     )
 
     val memoryInfo = MemoryInfoModel(

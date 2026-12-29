@@ -19,13 +19,12 @@ import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.user.UserId
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
-import org.hnau.ouroboros.processor.api.memory.MemoryRecordAgeValues
 import org.hnau.ouroboros.processor.api.user.UserPrompt
 
 class Settings private constructor(
     val llmConnectionConfig: Setting<LLMConnectionConfig?>,
     val mainCircleUserPrompt: Setting<UserPrompt?>,
-    val memory: Setting<MemoryRecordAgeValues<List<MemoryRecord>>>,
+    val memory: Setting<List<MemoryRecord>>,
 ) {
 
     companion object {
@@ -115,13 +114,11 @@ class Settings private constructor(
                     column = UserSettingsColumn.Memory,
                     valuesFromDB = valuesFromDB,
                     mapper = Json.toMapper(
-                        serializer = MemoryRecordAgeValues.serializer(
-                            typeSerial0 = ListSerializer(
-                                elementSerializer = MemoryRecord.serializer(),
-                            )
+                        serializer = ListSerializer(
+                            elementSerializer = MemoryRecord.serializer(),
                         )
                     ),
-                    createDefaultValue = { MemoryRecordAgeValues.create { emptyList() } },
+                    createDefaultValue = { emptyList() },
                     writeToDB = writeToDB,
                 ),
             )

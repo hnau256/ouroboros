@@ -33,7 +33,7 @@ private fun <T> Map<Instant, T>.plusOrIncrease(
     return this + newItem
 }
 
-private fun Instant.uniqueOrIncreased(
+fun Instant.uniqueOrIncreased(
     other: Set<Instant>,
 ): Instant = other
     .contains(

@@ -18,6 +18,8 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowA
 import org.hnau.ouroboros.ui.client.model.asyncs.AsyncsModel
 import org.hnau.ouroboros.ui.client.model.asyncs.AsyncsOpener
 import org.hnau.ouroboros.ui.client.model.attentions.AttentionsModel
+import org.hnau.ouroboros.ui.client.model.events.EventsModel
+import org.hnau.ouroboros.ui.client.model.events.EventsOpener
 import org.hnau.ouroboros.ui.client.model.memory.MemoryModel
 import org.hnau.ouroboros.ui.client.model.memory.MemoryOpener
 import org.hnau.ouroboros.ui.client.model.messages.MessagesModel
@@ -27,6 +29,7 @@ import org.hnau.ouroboros.ui.client.model.settings.SettingsOpener
 import org.hnau.ouroboros.ui.client.model.status.StatusModel
 import org.hnau.ouroboros.ui.client.model.status.StatusOpener
 import org.hnau.ouroboros.ui.common.AsyncsState
+import org.hnau.ouroboros.ui.common.EventsState
 import org.hnau.ouroboros.ui.common.LoggedState
 import org.hnau.ouroboros.ui.common.MemoryState
 import org.hnau.ouroboros.ui.common.MessagesState
@@ -51,6 +54,7 @@ class LoggedModel(
         fun status(
             settingsOpener: SettingsOpener,
             messagesOpener: MessagesOpener,
+            eventsOpener: EventsOpener,
             memoryOpener: MemoryOpener,
             asyncsOpener: AsyncsOpener,
         ): StatusModel.Dependencies
@@ -71,6 +75,10 @@ class LoggedModel(
             memoryState: MemoryState,
         ): MemoryModel.Dependencies
 
+        fun events(
+            eventsState: EventsState,
+        ): EventsModel.Dependencies
+
         fun settings(
             settingsState: SettingsState,
         ): SettingsModel.Dependencies
@@ -82,6 +90,7 @@ class LoggedModel(
             Variant(type = StatusModel::class),
             Variant(type = MessagesModel::class),
             Variant(type = MemoryModel::class),
+            Variant(type = EventsModel::class),
             Variant(type = AsyncsModel::class),
             Variant(type = SettingsModel::class),
         ],
@@ -99,6 +108,7 @@ class LoggedModel(
             Variant(type = StatusModel.Skeleton::class),
             Variant(type = Unit::class, identifier = "messages"),
             Variant(type = Unit::class, identifier = "memory"),
+            Variant(type = Unit::class, identifier = "events"),
             Variant(type = Unit::class, identifier = "asyncs"),
             Variant(type = SettingsModel.Skeleton::class),
         ],
@@ -184,6 +194,13 @@ class LoggedModel(
                             )
                         }
                     ),
+                    eventsOpener = EventsOpener(
+                        openEvents = {
+                            skeleton.stack.push(
+                                ElementSkeleton.events,
+                            )
+                        }
+                    ),
                     memoryOpener = MemoryOpener(
                         openMemory = {
                             skeleton.stack.push(
@@ -214,6 +231,14 @@ class LoggedModel(
                 scope = modelScope,
                 dependencies = dependencies.memory(
                     memoryState = dependencies.loggedState.memory,
+                ),
+            )
+        },
+        ifEvents = {
+            Element.eventsModel(
+                scope = modelScope,
+                dependencies = dependencies.events(
+                    eventsState = dependencies.loggedState.events,
                 ),
             )
         },

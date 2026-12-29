@@ -23,14 +23,14 @@ internal class CircleMemoryDeferredChanges(
         val previousState = reviewedState
         reviewedState = currentState
         val previousContentById = previousState.associate { record ->
-            record.key to record.value.value.content
+            record.key to record.value.content
         }
         val currentContentById = currentState.associate { record ->
-            record.key to record.value.value.content
+            record.key to record.value.content
         }
         val changes = buildList {
             currentState.forEach { record ->
-                val currentContent = record.value.value
+                val currentContent = record.value
                 previousContentById[record.key].foldNullable(
                     ifNull = {
                         add(

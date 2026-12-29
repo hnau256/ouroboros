@@ -51,6 +51,8 @@ internal class MainCircleImpl(
 
         fun memory(): MemoryImpl.Dependencies
 
+        fun eventsQueue(): EventsQueueImpl.Dependencies
+
         fun circle(
             mailbox: MailboxImpl,
             asyncProcessor: AsyncProcessor,
@@ -59,12 +61,16 @@ internal class MainCircleImpl(
         ): MainCircleIteration.Dependencies
 
         fun asyncProcessor(
-            memory: MemoryImpl,
+            eventsQueue: EventsQueueImpl,
         ): AsyncProcessor.Dependencies
     }
 
     private val memory = MemoryImpl(
         dependencies = dependencies.memory(),
+    )
+
+    private val eventsQueue = EventsQueueImpl(
+        dependencies = dependencies.eventsQueue(),
     )
 
     private val iterationErrorBlockedBy: MutableStateFlow<Throwable?> =
@@ -73,7 +79,7 @@ internal class MainCircleImpl(
     private val asyncProcessor = AsyncProcessor(
         scope = scope,
         dependencies = dependencies.asyncProcessor(
-            memory = memory,
+            eventsQueue = eventsQueue,
         ),
         asyncToolInfos = listOf(
             KeyValue(
@@ -111,7 +117,7 @@ internal class MainCircleImpl(
         state
             .fold(
                 ifWorking = { null },
-                ifWaitingForNewMemoryRecords = { null },
+                ifWaitingForNewEvents = { null },
                 ifIterationError = Attention::MainCircleIterationError,
                 ifWaitingForLLMConfig = { Attention.LLMConnectionIsNotConfigured },
             )
@@ -128,6 +134,7 @@ internal class MainCircleImpl(
     val api: MainCircle = MainCircle(
         state = state,
         memory = memory.api,
+        eventsQueue = eventsQueue.api,
         attentions = attentions,
         asyncs = asyncProcessor.active,
     )
@@ -136,7 +143,7 @@ internal class MainCircleImpl(
         scope: CoroutineScope,
     ): StateFlow<MainCircle.State> {
         val result: MutableStateFlow<MainCircle.State> = MainCircle.State
-            .WaitingForNewMemoryRecords
+            .WaitingForNewEvents
             .toMutableStateFlowAsInitial()
 
         scope.launch {
@@ -162,15 +169,17 @@ internal class MainCircleImpl(
             .filterNotNull()
             .first()
 
-        val initialMemoryState = coroutineScope {
-            val deferredMemory = memory.awaitStateWithNewRecords(
+        val event = coroutineScope {
+            val deferredEvent = eventsQueue.awaitFirstEvent(
                 scope = this,
             )
-            if (!deferredMemory.isCompleted) {
-                onStateChanged(MainCircle.State.WaitingForNewMemoryRecords)
+            if (!deferredEvent.isCompleted) {
+                onStateChanged(MainCircle.State.WaitingForNewEvents)
             }
-            deferredMemory.await()
+            deferredEvent.await()
         }
+
+        val initialMemoryState = memory.records
 
         val mainCircleUserPrompt = dependencies
             .settings
@@ -181,6 +190,7 @@ internal class MainCircleImpl(
         onStateChanged(MainCircle.State.Working)
         MainCircleIteration
             .launch(
+                event = event,
                 initialMemoryState = initialMemoryState,
                 dependencies = dependencies.circle(
                     mailbox = dependencies.mailbox,
@@ -190,8 +200,11 @@ internal class MainCircleImpl(
                 ),
                 updateMemory = memory::update,
             )
-            .onFailure { error ->
-                iterationErrorBlockedBy.value = error
-            }
+            .fold(
+                onSuccess = { eventsQueue.remove(event) },
+                onFailure = { error ->
+                    iterationErrorBlockedBy.value = error
+                },
+            )
     }
 }

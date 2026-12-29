@@ -7,7 +7,6 @@ import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.api.memory.MemoryRecord
 import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.processor.impl.asciikey.AsciiKeyAllocator
-import org.hnau.ouroboros.processor.impl.changes.ReviewedAndNot
 import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
 
 internal class CircleMemory internal constructor(
@@ -25,11 +24,8 @@ internal class CircleMemory internal constructor(
             )
         }
 
-    private val state: Mutable<ReviewedAndNot<CircleMemoryState>> = Mutable(
-        value = ReviewedAndNot(
-            reviewed = initialState,
-            notReviewed = initialState,
-        ),
+    private val state: Mutable<CircleMemoryState> = Mutable(
+        value = initialState,
     )
 
     @Pipe
@@ -40,21 +36,16 @@ internal class CircleMemory internal constructor(
         ): CircleMemoryTools.Dependencies
     }
 
-    internal val deferredChanges = CircleMemoryDeferredChanges(
-        getState = { state.value },
-        markReviewed = {
-            state.value = state.value.copy(
-                reviewed = state.value.notReviewed,
-            )
-        },
+    internal val changes = CircleMemoryChanges(
+        initialRecords = initialState,
+        getCurrentRecords = { state.value },
         applyMemoryUpdates = {
             updateMemory(
                 state
                     .value
-                    .notReviewed
                     .map { record -> record.value },
             )
-        }
+        },
     )
 
     internal val tools: List<KeyValue<ToolId, ToolInfo<*, *>>> = CircleMemoryTools.create(
@@ -64,10 +55,8 @@ internal class CircleMemory internal constructor(
                 override fun <R> updateCircleMemoryState(
                     update: (CircleMemoryState) -> Pair<CircleMemoryState, R>,
                 ): R {
-                    (val newState = first, val result = second) = update(state.value.notReviewed)
-                    state.value = state.value.copy(
-                        notReviewed = newState,
-                    )
+                    (val newState = first, val result = second) = update(state.value)
+                    state.value = newState
                     return result
                 }
 

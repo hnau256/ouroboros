@@ -7,18 +7,15 @@ import ai.koog.agents.core.environment.ToolResultKind
 import ai.koog.prompt.message.Message
 import ai.koog.prompt.message.MessagePart
 import ai.koog.serialization.kotlinx.toKoogJSONObject
-import arrow.core.Either
-import arrow.core.left
 import arrow.core.toNonEmptyListOrNull
 import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.foldNullable
-import org.hnau.commons.kotlin.it
-import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.api.circle.CircleConfig
-import org.hnau.ouroboros.processor.impl.changes.DeferredChanges
+import org.hnau.ouroboros.processor.api.tool.ToolId
+import org.hnau.ouroboros.processor.impl.changes.CircleChanges
 import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
 
 
@@ -31,13 +28,8 @@ internal class CircleStrategy internal constructor(
 
         val circleConfig: CircleConfig
 
-        val deferredChanges: DeferredChanges
+        val circleChanges: CircleChanges
     }
-
-    private data class NotFinished(
-        val message: MarkDown,
-        val isSuccess: Boolean,
-    )
 
     override val name: String = "Circle"
 
@@ -108,18 +100,9 @@ internal class CircleStrategy internal constructor(
             )
         }
 
-        val notFinished = tryFinish().fold(
-            ifLeft = ::it,
-            ifRight = { return null }
-        )
+        dependencies.circleChanges.applyUpdates()
 
-        return context.sendToolResults(
-            otherResults + finishCallResult(
-                call = finishCall,
-                output = notFinished.message,
-                isSuccess = notFinished.isSuccess,
-            )
-        )
+        return null
     }
 
     private fun finishCallResult(
@@ -139,42 +122,16 @@ internal class CircleStrategy internal constructor(
         result = null,
     )
 
-    private suspend fun tryFinish(): Either<NotFinished, Unit> {
-
-        val notReviewedUpdates = dependencies
-            .deferredChanges
-            .getNotReviewedUpdatesAndMarkThemAsReviewed()
-
-        if (notReviewedUpdates != null) {
-            val message = listOf(
-                notReviewedUpdates,
-                MarkDown("Call finish again to confirm, or continue working."),
-            ).joinToString(
-                separator = "\n\n",
-            ) { content ->
-                content.text
-            }.let(::MarkDown)
-            return NotFinished(
-                message = message,
-                isSuccess = true,
-            ).left()
-        }
-
-        return dependencies
-            .deferredChanges
-            .applyUpdates()
-            .mapLeft { error ->
-                NotFinished(
-                    message = error,
-                    isSuccess = false,
-                )
-            }
-    }
-
     internal val tools: List<KeyValue<ToolId, ToolInfo<*, *>>> = listOf(
         KeyValue(
             key = FinishTool.id,
             value = FinishTool.createInfo(),
-        )
+        ),
+        KeyValue(
+            key = ReviewChangesTool.id,
+            value = ReviewChangesTool.create(
+                describeChanges = dependencies.circleChanges::describeUpdates,
+            ),
+        ),
     )
 }

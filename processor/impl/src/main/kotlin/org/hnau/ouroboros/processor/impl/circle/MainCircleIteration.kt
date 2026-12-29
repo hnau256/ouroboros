@@ -16,8 +16,7 @@ import org.hnau.ouroboros.processor.api.tool.ToolId
 import org.hnau.ouroboros.processor.api.user.UserPrompt
 import org.hnau.ouroboros.processor.impl.asciikey.AsciiKeyAllocator
 import org.hnau.ouroboros.processor.impl.async.AsyncProcessor
-import org.hnau.ouroboros.processor.impl.changes.CompositeDeferredChanges
-import org.hnau.ouroboros.processor.impl.changes.DeferredChanges
+import org.hnau.ouroboros.processor.impl.changes.CircleChanges
 import org.hnau.ouroboros.processor.impl.circle.memory.CircleMemory
 import org.hnau.ouroboros.processor.impl.circle.strategy.CircleStrategy
 import org.hnau.ouroboros.processor.impl.circle.tool.ToolInfo
@@ -41,7 +40,7 @@ internal data object MainCircleIteration {
         fun circleMemory(): CircleMemory.Dependencies
 
         fun circleStrategy(
-            deferredChanges: DeferredChanges,
+            circleChanges: CircleChanges,
         ): CircleStrategy.Dependencies
     }
 
@@ -69,22 +68,24 @@ internal data object MainCircleIteration {
                 asciiKeyAllocator = asciiKeyAllocator,
             )
 
-        val deferredChanges: DeferredChanges = CompositeDeferredChanges(
+        val circleChanges = CircleChanges(
             parts = listOf(
-                KeyValue(
-                    key = CirclePrompt.MemoryTitle,
-                    value = memory.deferredChanges,
+                CircleChanges.Part(
+                    title = CirclePrompt.MemoryTitle,
+                    describeUpdates = memory.changes::describeUpdates,
+                    applyUpdates = memory.changes::applyUpdates,
                 ),
-                KeyValue(
-                    key = "Scheduled async tasks",
-                    value = circleAsyncRegistry,
-                )
-            )
+                CircleChanges.Part(
+                    title = "Scheduled async tasks",
+                    describeUpdates = circleAsyncRegistry::describeUpdates,
+                    applyUpdates = circleAsyncRegistry::applyUpdates,
+                ),
+            ),
         )
 
         val circleStrategy = CircleStrategy(
             dependencies = dependencies.circleStrategy(
-                deferredChanges = deferredChanges,
+                circleChanges = circleChanges,
             ),
         )
 

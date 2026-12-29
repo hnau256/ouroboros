@@ -1,9 +1,5 @@
 package org.hnau.ouroboros.processor.impl.async
 
-import arrow.core.Either
-import arrow.core.NonEmptyList
-import arrow.core.raise.either
-import arrow.core.toNonEmptyListOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,7 +10,6 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.KeyValue
 import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.commons.kotlin.partition
 import org.hnau.ouroboros.dto.markdown.MarkDown
 import org.hnau.ouroboros.processor.api.async.AsyncInfo
 import org.hnau.ouroboros.processor.api.async.AsyncLaunchId
@@ -78,9 +73,7 @@ internal class AsyncRegistry internal constructor(
                             startLaunch(
                                 id = id,
                                 launchInfo = launchInfo,
-                                launchAction = preparedLaunch.toLaunchAction(
-                                    launchInfo = launchInfo,
-                                ),
+                                launchAction = preparedLaunch.toLaunchAction(),
                             )
                         },
                     )
@@ -88,48 +81,30 @@ internal class AsyncRegistry internal constructor(
     }
 
     internal suspend fun launch(
-        launchInfos: Map<AsyncLaunchId, AsyncLaunchInfo>,
-    ): Either<NonEmptyList<LaunchAndRemoveError>, Unit> = either {
-        if (launchInfos.isEmpty()) {
-            return@either
+        launches: Map<AsyncLaunchId, PreparedAsyncLaunch>,
+    ) {
+        if (launches.isEmpty()) {
+            return
         }
 
-        (val errors = first, val preparedLaunches = second) = launchInfos
-            .map { (val id = key, val launchInfo = value) ->
-                launchPreparer
-                    .prepare(
-                        launchInfo = launchInfo,
-                    )
-                    .map { preparedLaunch ->
-                        KeyValue(
-                            key = id,
-                            value = preparedLaunch,
-                        )
-                    }
+        dependencies.asyncsStorage.addToDB(
+            launches.mapValues { entry ->
+                entry.value.launchInfo
             }
-            .partition()
+        )
 
-        errors
-            .toNonEmptyListOrNull()
-            ?.let(::raise)
-
-        dependencies.asyncsStorage.addToDB(launchInfos)
-
-        preparedLaunches.forEach { (val id = key, val preparedLaunch = value) ->
-            val launchInfo = launchInfos.getValue(id)
+        launches.forEach { entry ->
+            val id = entry.key
+            val preparedLaunch = entry.value
             startLaunch(
                 id = id,
-                launchInfo = launchInfo,
-                launchAction = preparedLaunch.toLaunchAction(
-                    launchInfo = launchInfo,
-                ),
+                launchInfo = preparedLaunch.launchInfo,
+                launchAction = preparedLaunch.toLaunchAction(),
             )
         }
     }
 
-    private fun PreparedAsyncLaunch.toLaunchAction(
-        launchInfo: AsyncLaunchInfo,
-    ): suspend () -> Unit = {
+    private fun PreparedAsyncLaunch.toLaunchAction(): suspend () -> Unit = {
         val responseDescription = execute()
         onAsyncToolCompleted(
             launchInfo,

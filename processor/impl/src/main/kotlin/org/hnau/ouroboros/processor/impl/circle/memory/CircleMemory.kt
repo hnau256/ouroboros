@@ -86,7 +86,7 @@ internal class CircleMemory internal constructor(
                         appendLine("${record.key.markDown.text} ${record.value.value.content}")
                     }
                     appendLine()
-                    appendLine("New events (must be processed in this iteration):")
+                    appendLine("New events:")
                     newRecords.forEach { record ->
                         appendLine("${record.key.markDown.text} ${record.value.value.content}")
                     }

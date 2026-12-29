@@ -254,8 +254,7 @@ internal data object DeleteTool {
     internal fun create(
         dependencies: Dependencies,
     ): ToolInfo<Argument, String> = ToolInfo.create(
-        description = "Delete an existing memory record by its numeric id. " +
-                "Use it to remove processed events and stale facts.",
+        description = "Delete an existing memory record by its numeric id.",
     ) { argument ->
         dependencies.recordUpdater.updateRecord(
             id = argument.id.let(::MemoryRecordId),

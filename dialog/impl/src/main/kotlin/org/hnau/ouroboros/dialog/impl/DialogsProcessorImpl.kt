@@ -1,5 +1,6 @@
 package org.hnau.ouroboros.dialog.impl
 
+import arrow.core.NonEmptyList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -7,7 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.hnau.commons.kotlin.Timestamped
+import org.hnau.commons.gen.loggable.annotations.Loggable
+import org.hnau.commons.kotlin.coroutines.runCatchingCancellable
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
 import org.hnau.ouroboros.dialog.api.DialogId
@@ -15,13 +17,14 @@ import org.hnau.ouroboros.dialog.api.DialogJson
 import org.hnau.ouroboros.dialog.api.handler.DialogHandler
 import org.hnau.ouroboros.dialog.api.message.DialogMessage
 import org.hnau.ouroboros.dialog.api.processor.Dialog
-import org.hnau.ouroboros.dialog.api.processor.DialogsProcessor
 import org.hnau.ouroboros.dialog.api.processor.DialogSnapshot
+import org.hnau.ouroboros.dialog.api.processor.DialogsProcessor
+import org.hnau.ouroboros.dialog.api.storage.DialogState
 import org.hnau.ouroboros.dialog.api.storage.DialogStorage
 import org.hnau.ouroboros.dialog.api.transport.DialogTransport
 import org.hnau.ouroboros.dto.user.UserId
-import kotlin.coroutines.cancellation.CancellationException
 
+@Loggable
 class DialogsProcessorImpl<D> private constructor(
     private val scope: CoroutineScope,
     private val userId: UserId,
@@ -59,7 +62,7 @@ class DialogsProcessorImpl<D> private constructor(
 
     private suspend fun startDialog(
         state: D,
-        initialMessages: List<DialogMessage>,
+        initialMessages: NonEmptyList<DialogMessage>,
     ): DialogId {
         val dialogId = DialogId.new()
         val timestampedMessages = storage.createDialog(
@@ -68,10 +71,7 @@ class DialogsProcessorImpl<D> private constructor(
             encodeState(state),
             initialMessages,
         )
-        val lastMessage = timestampedMessages.lastOrNull()
-        if (lastMessage == null) {
-            return dialogId
-        }
+        val lastMessage = timestampedMessages.last()
         if (!lastMessage.value.isActive()) {
             return dialogId
         }
@@ -118,7 +118,14 @@ class DialogsProcessorImpl<D> private constructor(
             userId,
             dialogId,
         ) ?: return
-        val state = decodeState(record.state) ?: return
+        val state = handler
+            .decodeState(record.state)
+            .getOrElse { error ->
+                logger.e(error) {
+                    "Failed to decode state of dialog ${dialogId.let(DialogId.stringMapper.reverse)}"
+                }
+                return
+            }
         val timestampedMessage = storage.appendMessage(
             dialogId,
             message,
@@ -166,17 +173,9 @@ class DialogsProcessorImpl<D> private constructor(
 
     private fun encodeState(
         state: D,
-    ): String = DialogJson.encodeToString(handler.stateSerializer, state)
-
-    private fun decodeState(
-        state: String,
-    ): D? = try {
-        DialogJson.decodeFromString(handler.stateSerializer, state)
-    } catch (error: CancellationException) {
-        throw error
-    } catch (error: Throwable) {
-        null
-    }
+    ): DialogState = DialogState(
+        raw = DialogJson.encodeToJsonElement(handler.stateSerializer, state),
+    )
 
     companion object {
 
@@ -194,17 +193,15 @@ class DialogsProcessorImpl<D> private constructor(
             ) { current, entry ->
                 val dialogId = entry.key
                 val record = entry.value
-                val state = try {
-                    DialogJson.decodeFromString(handler.stateSerializer, record.state)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Throwable) {
-                    null
-                }
-                if (state == null) {
-                    return@fold current
-                }
-                val lastMessage = record.lastMessage ?: return@fold current
+                val state = handler
+                    .decodeState(record.state)
+                    .getOrElse { error ->
+                        logger.e(error) {
+                            "Failed to decode state of dialog ${dialogId.let(DialogId.stringMapper.reverse)}"
+                        }
+                        return@fold current
+                    }
+                val lastMessage = record.lastMessage
                 if (!lastMessage.value.isActive()) {
                     return@fold current
                 }
@@ -226,4 +223,10 @@ class DialogsProcessorImpl<D> private constructor(
             ).api
         }
     }
+}
+
+private fun <D> DialogHandler<D>.decodeState(
+    state: DialogState,
+): Result<D> = runCatchingCancellable {
+    DialogJson.decodeFromJsonElement(stateSerializer, state.raw)
 }

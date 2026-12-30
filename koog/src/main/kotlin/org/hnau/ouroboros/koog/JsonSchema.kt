@@ -1,10 +1,11 @@
-package org.hnau.ouroboros.dialog.api.tool
+package org.hnau.ouroboros.koog
 
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.descriptors.SerialDescriptor
 import org.hnau.commons.kotlin.foldBoolean
+import org.hnau.ouroboros.dialog.api.tool.LlmDescription
 import kotlinx.serialization.descriptors.PolymorphicKind
 import kotlinx.serialization.descriptors.PrimitiveKind
-import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.StructureKind
 import kotlinx.serialization.descriptors.elementDescriptors
@@ -18,7 +19,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-fun SerialDescriptor.toJsonSchema(): JsonObject = toJsonSchema(
+internal fun SerialDescriptor.toJsonSchema(): JsonObject = toJsonSchema(
     visiting = emptySet(),
 )
 

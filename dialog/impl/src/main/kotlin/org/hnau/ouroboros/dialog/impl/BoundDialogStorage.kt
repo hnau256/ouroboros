@@ -4,6 +4,7 @@ import org.hnau.commons.kotlin.Timestamped
 import org.hnau.ouroboros.dialog.api.DialogId
 import org.hnau.ouroboros.dialog.api.message.DialogMessage
 import org.hnau.ouroboros.dialog.api.storage.DialogMessageUpdate
+import org.hnau.ouroboros.dialog.api.storage.DialogState
 import org.hnau.ouroboros.dialog.api.storage.DialogStorage
 
 internal data class BoundDialogStorage(
@@ -12,7 +13,7 @@ internal data class BoundDialogStorage(
         message: DialogMessage,
     ) -> Timestamped<DialogMessage>,
     val updateDialog: suspend (
-        state: String,
+        state: DialogState,
         messageUpdate: DialogMessageUpdate?,
     ) -> Unit,
 )

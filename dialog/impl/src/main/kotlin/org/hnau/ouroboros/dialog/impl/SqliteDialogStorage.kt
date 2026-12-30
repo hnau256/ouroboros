@@ -1,5 +1,6 @@
 package org.hnau.ouroboros.dialog.impl
 
+import arrow.core.toNonEmptyListOrThrow
 import org.hnau.commons.kotlin.Timestamped
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dialog.api.DialogId
@@ -7,6 +8,7 @@ import org.hnau.ouroboros.dialog.api.DialogJson
 import org.hnau.ouroboros.dialog.api.message.DialogMessage
 import org.hnau.ouroboros.dialog.api.storage.DialogMessageUpdate
 import org.hnau.ouroboros.dialog.api.storage.DialogRecord
+import org.hnau.ouroboros.dialog.api.storage.DialogState
 import org.hnau.ouroboros.dialog.api.storage.DialogStorage
 import org.hnau.ouroboros.dto.user.UserId
 import java.sql.Connection
@@ -21,257 +23,240 @@ class SqliteDialogStorage(
     private val clock: Clock,
 ) {
 
+    private object Tables {
+
+        const val Dialogs = "dialogs"
+        const val Messages = "dialog_messages"
+    }
+
     private object Columns {
 
-        const val DialogsTable = "dialogs"
-        const val DialogIdColumn = "id"
-        const val DialogUserIdColumn = "user_id"
-        const val DialogStateColumn = "state"
+        const val DialogId = "id"
+        const val DialogUserId = "user_id"
+        const val DialogState = "state"
 
-        const val MessagesTable = "dialog_messages"
-        const val MessageDialogIdColumn = "dialog_id"
-        const val MessageTimestampColumn = "ts"
-        const val MessageContentColumn = "message"
+        const val MessageDialogId = "dialog_id"
+        const val MessageTimestamp = "ts"
+        const val MessageContent = "message"
     }
 
     val api: DialogStorage = DialogStorage(
-        readDialogRecords = ::readDialogRecords,
-        readDialogRecord = ::readDialogRecord,
-        readMessages = ::readMessages,
-        createDialog = ::createDialog,
-        appendMessage = ::appendMessage,
-        updateDialog = ::updateDialog,
-    )
-
-    private suspend fun readDialogRecords(
-        userId: UserId,
-    ): Map<DialogId, DialogRecord> = dbAccessor.withConnection { connection ->
-        connection
-            .prepareStatement(
-                """
-                SELECT d.${Columns.DialogIdColumn},
-                       d.${Columns.DialogStateColumn},
-                       m.${Columns.MessageTimestampColumn},
-                       m.${Columns.MessageContentColumn}
-                FROM ${Columns.DialogsTable} d
-                LEFT JOIN ${Columns.MessagesTable} m
-                  ON m.${Columns.MessageDialogIdColumn} = d.${Columns.DialogIdColumn}
-                 AND m.${Columns.MessageTimestampColumn} = (
-                     SELECT MAX(m2.${Columns.MessageTimestampColumn})
-                     FROM ${Columns.MessagesTable} m2
-                     WHERE m2.${Columns.MessageDialogIdColumn} = d.${Columns.DialogIdColumn}
-                 )
-                WHERE d.${Columns.DialogUserIdColumn} = ?
-                """.trimIndent()
-            )
-            .apply {
-                setString(1, userId.let(UserId.stringMapper.reverse))
-            }
-            .use { statement ->
-                statement
-                    .executeQuery()
-                    .use { resultSet ->
-                        resultSet
-                            .readList { readDialogRecordRow() }
-                            .associate { (dialogId, record) -> dialogId to record }
-                    }
-            }
-    }
-
-    private suspend fun readDialogRecord(
-        userId: UserId,
-        dialogId: DialogId,
-    ): DialogRecord? = dbAccessor.withConnection { connection ->
-        connection
-            .prepareStatement(
-                """
-                SELECT d.${Columns.DialogIdColumn},
-                       d.${Columns.DialogStateColumn},
-                       m.${Columns.MessageTimestampColumn},
-                       m.${Columns.MessageContentColumn}
-                FROM ${Columns.DialogsTable} d
-                LEFT JOIN ${Columns.MessagesTable} m
-                  ON m.${Columns.MessageDialogIdColumn} = d.${Columns.DialogIdColumn}
-                 AND m.${Columns.MessageTimestampColumn} = (
-                     SELECT MAX(m2.${Columns.MessageTimestampColumn})
-                     FROM ${Columns.MessagesTable} m2
-                     WHERE m2.${Columns.MessageDialogIdColumn} = d.${Columns.DialogIdColumn}
-                 )
-                WHERE d.${Columns.DialogUserIdColumn} = ?
-                  AND d.${Columns.DialogIdColumn} = ?
-                """.trimIndent()
-            )
-            .apply {
-                setString(1, userId.let(UserId.stringMapper.reverse))
-                setString(2, dialogId.let(DialogId.stringMapper.reverse))
-            }
-            .use { statement ->
-                statement
-                    .executeQuery()
-                    .use { resultSet ->
-                        resultSet
-                            .readList { readDialogRecordRow() }
-                            .firstOrNull()
-                            ?.let { (_, record) -> record }
-                    }
-            }
-    }
-
-    private suspend fun readMessages(
-        dialogId: DialogId,
-    ): List<Timestamped<DialogMessage>> = dbAccessor.withConnection { connection ->
-        connection
-            .prepareStatement(
-                """
-                SELECT ${Columns.MessageTimestampColumn},
-                       ${Columns.MessageContentColumn}
-                FROM ${Columns.MessagesTable}
-                WHERE ${Columns.MessageDialogIdColumn} = ?
-                ORDER BY ${Columns.MessageTimestampColumn}
-                """.trimIndent()
-            )
-            .apply {
-                setString(1, dialogId.let(DialogId.stringMapper.reverse))
-            }
-            .use { statement ->
-                statement
-                    .executeQuery()
-                    .use { resultSet ->
-                        resultSet.readList {
-                            readTimestampedMessage()
-                        }
-                    }
-            }
-    }
-
-    private suspend fun createDialog(
-        userId: UserId,
-        dialogId: DialogId,
-        state: String,
-        initialMessages: List<DialogMessage>,
-    ): List<Timestamped<DialogMessage>> {
-        val timestampedMessages = initialMessages.fold(
-            initial = emptyList<Timestamped<DialogMessage>>(),
-        ) { messages, message ->
-            val lastTimestamp = messages.lastOrNull()?.timestamp
-            val timestamp = nextTimestamp(lastTimestamp)
-            messages + Timestamped(
-                timestamp = timestamp,
-                value = message,
-            )
-        }
-        dbAccessor.withConnection { connection ->
-            connection.inTransaction {
-                prepareStatement(
-                    """
-                    INSERT INTO ${Columns.DialogsTable} (
-                        ${Columns.DialogIdColumn},
-                        ${Columns.DialogUserIdColumn},
-                        ${Columns.DialogStateColumn}
+        readDialogRecords = { userId ->
+            dbAccessor.withConnection { connection ->
+                connection
+                    .prepareStatement(
+                        """
+                        SELECT d.${Columns.DialogId},
+                               d.${Columns.DialogState},
+                               m.${Columns.MessageTimestamp},
+                               m.${Columns.MessageContent}
+                        FROM ${Tables.Dialogs} d
+                        JOIN ${Tables.Messages} m
+                          ON m.${Columns.MessageDialogId} = d.${Columns.DialogId}
+                         AND m.${Columns.MessageTimestamp} = (
+                             SELECT MAX(m2.${Columns.MessageTimestamp})
+                             FROM ${Tables.Messages} m2
+                             WHERE m2.${Columns.MessageDialogId} = d.${Columns.DialogId}
+                         )
+                        WHERE d.${Columns.DialogUserId} = ?
+                        """.trimIndent()
                     )
-                    VALUES (?, ?, ?)
-                    """.trimIndent()
-                )
                     .apply {
-                        setString(1, dialogId.let(DialogId.stringMapper.reverse))
-                        setString(2, userId.let(UserId.stringMapper.reverse))
-                        setString(3, state)
+                        setString(1, userId.let(UserId.stringMapper.reverse))
                     }
-                    .use(PreparedStatement::executeUpdate)
-
-                timestampedMessages.forEach { message ->
-                    insertMessage(
-                        dialogId = dialogId,
-                        message = message,
-                    )
-                }
+                    .use { statement ->
+                        statement
+                            .executeQuery()
+                            .use { resultSet ->
+                                resultSet
+                                    .readList { readDialogRecordRow() }
+                                    .associate { (dialogId, record) -> dialogId to record }
+                            }
+                    }
             }
-        }
-        return timestampedMessages
-    }
-
-    private suspend fun appendMessage(
-        dialogId: DialogId,
-        message: DialogMessage,
-    ): Timestamped<DialogMessage> = dbAccessor.withConnection { connection ->
-        connection.inTransaction {
-            val lastTimestamp = prepareStatement(
-                """
-                SELECT MAX(${Columns.MessageTimestampColumn})
-                FROM ${Columns.MessagesTable}
-                WHERE ${Columns.MessageDialogIdColumn} = ?
-                """.trimIndent()
-            )
-                .apply {
-                    setString(1, dialogId.let(DialogId.stringMapper.reverse))
-                }
-                .use { statement ->
-                    statement
-                        .executeQuery()
-                        .use { resultSet ->
-                            resultSet.next()
-                            resultSet.getLong(1)
-                                .takeUnless { resultSet.wasNull() }
-                                ?.let(Instant::fromEpochMilliseconds)
-                        }
-                }
-            val timestamped = Timestamped(
-                timestamp = nextTimestamp(lastTimestamp),
-                value = message,
-            )
-            insertMessage(
-                dialogId = dialogId,
-                message = timestamped,
-            )
-            timestamped
-        }
-    }
-
-    private suspend fun updateDialog(
-        dialogId: DialogId,
-        state: String,
-        messageUpdate: DialogMessageUpdate?,
-    ) {
-        dbAccessor.withConnection { connection ->
-            connection.inTransaction {
-                prepareStatement(
-                    """
-                    UPDATE ${Columns.DialogsTable}
-                    SET ${Columns.DialogStateColumn} = ?
-                    WHERE ${Columns.DialogIdColumn} = ?
-                    """.trimIndent()
-                )
+        },
+        readDialogRecord = { userId, dialogId ->
+            dbAccessor.withConnection { connection ->
+                connection
+                    .prepareStatement(
+                        """
+                        SELECT d.${Columns.DialogId},
+                               d.${Columns.DialogState},
+                               m.${Columns.MessageTimestamp},
+                               m.${Columns.MessageContent}
+                        FROM ${Tables.Dialogs} d
+                        JOIN ${Tables.Messages} m
+                          ON m.${Columns.MessageDialogId} = d.${Columns.DialogId}
+                         AND m.${Columns.MessageTimestamp} = (
+                             SELECT MAX(m2.${Columns.MessageTimestamp})
+                             FROM ${Tables.Messages} m2
+                             WHERE m2.${Columns.MessageDialogId} = d.${Columns.DialogId}
+                         )
+                        WHERE d.${Columns.DialogUserId} = ?
+                          AND d.${Columns.DialogId} = ?
+                        """.trimIndent()
+                    )
                     .apply {
-                        setString(1, state)
+                        setString(1, userId.let(UserId.stringMapper.reverse))
                         setString(2, dialogId.let(DialogId.stringMapper.reverse))
                     }
-                    .use(PreparedStatement::executeUpdate)
-
-                if (messageUpdate != null) {
+                    .use { statement ->
+                        statement
+                            .executeQuery()
+                            .use { resultSet ->
+                                resultSet
+                                    .readList { readDialogRecordRow() }
+                                    .firstOrNull()
+                                    ?.let { (_, record) -> record }
+                            }
+                    }
+            }
+        },
+        readMessages = { dialogId ->
+            dbAccessor.withConnection { connection ->
+                connection
+                    .prepareStatement(
+                        """
+                        SELECT ${Columns.MessageTimestamp},
+                               ${Columns.MessageContent}
+                        FROM ${Tables.Messages}
+                        WHERE ${Columns.MessageDialogId} = ?
+                        ORDER BY ${Columns.MessageTimestamp}
+                        """.trimIndent()
+                    )
+                    .apply {
+                        setString(1, dialogId.let(DialogId.stringMapper.reverse))
+                    }
+                    .use { statement ->
+                        statement
+                            .executeQuery()
+                            .use { resultSet ->
+                                resultSet.readList {
+                                    readTimestampedMessage()
+                                }
+                            }
+                    }
+            }
+        },
+        createDialog = { userId, dialogId, state, initialMessages ->
+            val timestampedMessages = initialMessages
+                .fold(
+                    initial = emptyList<Timestamped<DialogMessage>>(),
+                ) { messages, message ->
+                    val lastTimestamp = messages.lastOrNull()?.timestamp
+                    val timestamp = nextTimestamp(lastTimestamp)
+                    messages + Timestamped(
+                        timestamp = timestamp,
+                        value = message,
+                    )
+                }
+                .toNonEmptyListOrThrow()
+            dbAccessor.withConnection { connection ->
+                connection.inTransaction {
                     prepareStatement(
                         """
-                        UPDATE ${Columns.MessagesTable}
-                        SET ${Columns.MessageContentColumn} = ?
-                        WHERE ${Columns.MessageDialogIdColumn} = ?
-                          AND ${Columns.MessageTimestampColumn} = ?
+                        INSERT INTO ${Tables.Dialogs} (
+                            ${Columns.DialogId},
+                            ${Columns.DialogUserId},
+                            ${Columns.DialogState}
+                        )
+                        VALUES (?, ?, ?)
                         """.trimIndent()
                     )
                         .apply {
-                            setString(
-                                1,
-                                DialogJson.encodeToString(
-                                    DialogMessage.serializer(),
-                                    messageUpdate.message,
-                                ),
-                            )
-                            setString(2, dialogId.let(DialogId.stringMapper.reverse))
-                            setLong(3, messageUpdate.timestamp.toEpochMilliseconds())
+                            setString(1, dialogId.let(DialogId.stringMapper.reverse))
+                            setString(2, userId.let(UserId.stringMapper.reverse))
+                            setString(3, state.raw.toString())
                         }
                         .use(PreparedStatement::executeUpdate)
+
+                    timestampedMessages.forEach { message ->
+                        insertMessage(
+                            dialogId = dialogId,
+                            message = message,
+                        )
+                    }
                 }
             }
-        }
-    }
+            timestampedMessages
+        },
+        appendMessage = { dialogId, message ->
+            dbAccessor.withConnection { connection ->
+                connection.inTransaction {
+                    val lastTimestamp = prepareStatement(
+                        """
+                        SELECT MAX(${Columns.MessageTimestamp})
+                        FROM ${Tables.Messages}
+                        WHERE ${Columns.MessageDialogId} = ?
+                        """.trimIndent()
+                    )
+                        .apply {
+                            setString(1, dialogId.let(DialogId.stringMapper.reverse))
+                        }
+                        .use { statement ->
+                            statement
+                                .executeQuery()
+                                .use { resultSet ->
+                                    resultSet.next()
+                                    resultSet.getLong(1)
+                                        .takeUnless { resultSet.wasNull() }
+                                        ?.let(Instant::fromEpochMilliseconds)
+                                }
+                        }
+                    val timestamped = Timestamped(
+                        timestamp = nextTimestamp(lastTimestamp),
+                        value = message,
+                    )
+                    insertMessage(
+                        dialogId = dialogId,
+                        message = timestamped,
+                    )
+                    timestamped
+                }
+            }
+        },
+        updateDialog = { dialogId, state, messageUpdate ->
+            dbAccessor.withConnection { connection ->
+                connection.inTransaction {
+                    prepareStatement(
+                        """
+                        UPDATE ${Tables.Dialogs}
+                        SET ${Columns.DialogState} = ?
+                        WHERE ${Columns.DialogId} = ?
+                        """.trimIndent()
+                    )
+                        .apply {
+                            setString(1, state.raw.toString())
+                            setString(2, dialogId.let(DialogId.stringMapper.reverse))
+                        }
+                        .use(PreparedStatement::executeUpdate)
+
+                    if (messageUpdate != null) {
+                        prepareStatement(
+                            """
+                            UPDATE ${Tables.Messages}
+                            SET ${Columns.MessageContent} = ?
+                            WHERE ${Columns.MessageDialogId} = ?
+                              AND ${Columns.MessageTimestamp} = ?
+                            """.trimIndent()
+                        )
+                            .apply {
+                                setString(
+                                    1,
+                                    DialogJson.encodeToString(
+                                        DialogMessage.serializer(),
+                                        messageUpdate.message,
+                                    ),
+                                )
+                                setString(2, dialogId.let(DialogId.stringMapper.reverse))
+                                setLong(3, messageUpdate.timestamp.toEpochMilliseconds())
+                            }
+                            .use(PreparedStatement::executeUpdate)
+                    }
+                }
+            }
+        },
+    )
 
     private fun Connection.insertMessage(
         dialogId: DialogId,
@@ -279,10 +264,10 @@ class SqliteDialogStorage(
     ) {
         prepareStatement(
             """
-            INSERT INTO ${Columns.MessagesTable} (
-                ${Columns.MessageDialogIdColumn},
-                ${Columns.MessageTimestampColumn},
-                ${Columns.MessageContentColumn}
+            INSERT INTO ${Tables.Messages} (
+                ${Columns.MessageDialogId},
+                ${Columns.MessageTimestamp},
+                ${Columns.MessageContent}
             )
             VALUES (?, ?, ?)
             """.trimIndent()
@@ -302,24 +287,17 @@ class SqliteDialogStorage(
     }
 
     private fun ResultSet.readDialogRecordRow(): Pair<DialogId, DialogRecord> {
-        val dialogId = DialogId.stringMapper.direct(getString(Columns.DialogIdColumn))
-        val state = getString(Columns.DialogStateColumn)
-        val timestamp = getLong(Columns.MessageTimestampColumn)
-            .takeUnless { wasNull() }
-            ?.let(Instant::fromEpochMilliseconds)
-        val messageContent = getString(Columns.MessageContentColumn)
-        val lastMessage = timestamp
-            ?.let { timestamp ->
-                messageContent?.let { messageContent ->
-                    Timestamped(
-                        timestamp = timestamp,
-                        value = DialogJson.decodeFromString(
-                            DialogMessage.serializer(),
-                            messageContent,
-                        ),
-                    )
-                }
-            }
+        val dialogId = DialogId.stringMapper.direct(getString(Columns.DialogId))
+        val state = DialogState(
+            raw = DialogJson.parseToJsonElement(getString(Columns.DialogState)),
+        )
+        val lastMessage = Timestamped(
+            timestamp = Instant.fromEpochMilliseconds(getLong(Columns.MessageTimestamp)),
+            value = DialogJson.decodeFromString(
+                DialogMessage.serializer(),
+                getString(Columns.MessageContent),
+            ),
+        )
         return dialogId to DialogRecord(
             state = state,
             lastMessage = lastMessage,
@@ -327,10 +305,10 @@ class SqliteDialogStorage(
     }
 
     private fun ResultSet.readTimestampedMessage(): Timestamped<DialogMessage> = Timestamped(
-        timestamp = Instant.fromEpochMilliseconds(getLong(Columns.MessageTimestampColumn)),
+        timestamp = Instant.fromEpochMilliseconds(getLong(Columns.MessageTimestamp)),
         value = DialogJson.decodeFromString(
             DialogMessage.serializer(),
-            getString(Columns.MessageContentColumn),
+            getString(Columns.MessageContent),
         ),
     )
 

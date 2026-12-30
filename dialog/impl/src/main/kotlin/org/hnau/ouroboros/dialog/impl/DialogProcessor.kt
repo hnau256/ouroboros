@@ -27,7 +27,10 @@ internal class DialogProcessor<D>(
 ) {
 
     private val state: MutableStateFlow<DialogState<D>> =
-        DialogState.Success<D>(initialDialog).toMutableStateFlowAsInitial()
+        DialogState(
+            snapshot = initialDialog,
+            status = DialogState.Status.Success,
+        ).toMutableStateFlowAsInitial()
 
     val api: Dialog<D> = Dialog(
         state = state.asStateFlow(),
@@ -36,16 +39,11 @@ internal class DialogProcessor<D>(
     init {
         register(this)
         scope.launch {
-            process(
-                initialSnapshot = initialDialog,
-            )
+            process()
         }
     }
 
-    private suspend fun process(
-        initialSnapshot: DialogSnapshot<D>,
-    ) {
-        var snapshot = initialSnapshot
+    private suspend fun process() {
         while (true) {
             val retrySignal = CompletableDeferred<Unit>()
             val launchResult = DialogLaunch(
@@ -53,30 +51,33 @@ internal class DialogProcessor<D>(
                 transport = transport,
                 storage = storage,
                 maxIterations = maxIterations,
-                initialSnapshot = snapshot,
+                readSnapshot = { state.value.snapshot },
                 onSnapshot = { updatedSnapshot ->
-                    snapshot = updatedSnapshot
-                    state.value = DialogState.Success(updatedSnapshot)
+                    state.value = DialogState(
+                        snapshot = updatedSnapshot,
+                        status = DialogState.Status.Success,
+                    )
                 },
             ).execute()
-            val completedSnapshot = launchResult.fold(
-                ifLeft = { error ->
-                    state.value = DialogState.Error(
+            val error = launchResult.exceptionOrNull()
+            if (error != null) {
+                state.value = DialogState(
+                    snapshot = state.value.snapshot,
+                    status = DialogState.Status.Error(
                         error = error,
                         retry = { retrySignal.complete(Unit) },
-                    )
-                    null
-                },
-                ifRight = { completed -> completed },
-            )
-            if (completedSnapshot == null) {
+                    ),
+                )
                 retrySignal.await()
-                state.value = DialogState.Success(snapshot)
+                state.value = DialogState(
+                    snapshot = state.value.snapshot,
+                    status = DialogState.Status.Success,
+                )
                 continue
             }
             onCompleted(
                 this,
-                completedSnapshot,
+                state.value.snapshot,
             )
             return
         }

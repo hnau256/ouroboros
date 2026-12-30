@@ -1,15 +1,12 @@
 package org.hnau.ouroboros.dialog.impl
 
-import arrow.core.Either
 import arrow.core.NonEmptyList
-import arrow.core.left
-import arrow.core.raise.either
-import arrow.core.right
 import arrow.core.toNonEmptyListOrNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import org.hnau.commons.kotlin.Timestamped
+import org.hnau.commons.kotlin.coroutines.runCatchingCancellable
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.ouroboros.dialog.api.DialogJson
 import org.hnau.ouroboros.dialog.api.ToolCallId
@@ -21,9 +18,11 @@ import org.hnau.ouroboros.dialog.api.message.fold
 import org.hnau.ouroboros.dialog.api.message.foldRaw
 import org.hnau.ouroboros.dialog.api.processor.DialogSnapshot
 import org.hnau.ouroboros.dialog.api.storage.DialogMessageUpdate
+import org.hnau.ouroboros.dialog.api.storage.DialogState
+import org.hnau.ouroboros.dialog.api.tool.DialogTool
+import org.hnau.ouroboros.dialog.api.tool.DialogToolDescription
 import org.hnau.ouroboros.dialog.api.tool.StateToolResult
 import org.hnau.ouroboros.dialog.api.tool.fold
-import org.hnau.ouroboros.dialog.api.transport.DialogError
 import org.hnau.ouroboros.dialog.api.transport.DialogTransport
 import kotlin.time.Instant
 
@@ -32,21 +31,18 @@ internal class DialogLaunch<D>(
     private val transport: DialogTransport,
     private val storage: BoundDialogStorage,
     private val maxIterations: Int,
-    private val initialSnapshot: DialogSnapshot<D>,
+    private val readSnapshot: () -> DialogSnapshot<D>,
     private val onSnapshot: (DialogSnapshot<D>) -> Unit,
 ) {
 
-    suspend fun execute(): Either<DialogError, DialogSnapshot<D>> = either {
-        var dialog = initialSnapshot
+    suspend fun execute(): Result<Unit> {
         while (true) {
+            val dialog = readSnapshot()
             val lastMessage = dialog.lastMessage
-            if (lastMessage == null) {
-                break
-            }
             if (!lastMessage.value.isActive()) {
-                break
+                return Result.success(Unit)
             }
-            dialog = lastMessage.value.fold(
+            val stepResult = lastMessage.value.fold(
                 ifRequest = { _, _ ->
                     requestLlm(dialog)
                 },
@@ -56,55 +52,56 @@ internal class DialogLaunch<D>(
                         parts = parts,
                     )
                 },
-            ).bind()
+            )
+            val error = stepResult.exceptionOrNull()
+            if (error != null) {
+                return Result.failure(error)
+            }
         }
-        dialog
     }
 
     private suspend fun requestLlm(
         dialog: DialogSnapshot<D>,
-    ): Either<DialogError, DialogSnapshot<D>> {
+    ): Result<Unit> {
         val messages = storage.readMessages()
         if (messages.size >= maxIterations) {
             val terminalMessage = storage.appendMessage(
                 DialogMessage.Assistant(parts = emptyList()),
             )
-            val completedDialog = DialogSnapshot(
-                state = dialog.state,
-                lastMessage = terminalMessage,
+            setSnapshot(
+                DialogSnapshot(
+                    state = dialog.state,
+                    lastMessage = terminalMessage,
+                )
             )
-            setSnapshot(completedDialog)
-            return completedDialog.right()
+            return Result.success(Unit)
         }
         val tools = handler.tools(dialog.state)
         val result = transport.request(
             messages.map(Timestamped<DialogMessage>::value),
-            tools.map { tool -> tool.description },
+            tools.map { tool -> tool.toDescription() },
         )
-        return result.fold(
-            ifLeft = { error -> error.left() },
-            ifRight = { assistant ->
-                val timestampedAssistant = storage.appendMessage(assistant)
-                val updatedDialog = DialogSnapshot(
+        return result.map { assistant ->
+            val timestampedAssistant = storage.appendMessage(assistant)
+            setSnapshot(
+                DialogSnapshot(
                     state = dialog.state,
                     lastMessage = timestampedAssistant,
                 )
-                setSnapshot(updatedDialog)
-                updatedDialog.right()
-            },
-        )
+            )
+        }
     }
 
     private suspend fun processAssistantParts(
         dialog: DialogSnapshot<D>,
         parts: List<AssistantPart>,
-    ): Either<DialogError, DialogSnapshot<D>> {
+    ): Result<Unit> {
         val toolCalls = parts
             .mapNotNull(AssistantPart::toolCallOrNull)
             .toNonEmptyListOrNull()
         if (toolCalls == null) {
             setSnapshot(dialog)
-            return dialog.right()
+            return Result.success(Unit)
         }
         val pendingToolCalls = toolCalls
             .filter { toolCall -> toolCall.result == null }
@@ -112,11 +109,13 @@ internal class DialogLaunch<D>(
         if (pendingToolCalls == null) {
             return requestLlm(dialog)
         }
-        return executeTools(
+        val updatedDialog = executeTools(
             dialog = dialog,
             assistantParts = parts,
             pendingToolCalls = pendingToolCalls,
-        ).right()
+        )
+        setSnapshot(updatedDialog)
+        return Result.success(Unit)
     }
 
     private suspend fun executeTools(
@@ -124,11 +123,10 @@ internal class DialogLaunch<D>(
         assistantParts: List<AssistantPart>,
         pendingToolCalls: NonEmptyList<AssistantPart.ToolCall>,
     ): DialogSnapshot<D> {
-        val lastMessage = dialog.lastMessage ?: return dialog
-        val assistantTimestamp = lastMessage.timestamp
+        val assistantTimestamp = dialog.lastMessage.timestamp
         val assistantMessage = DialogMessage.Assistant(parts = assistantParts)
         val tools = handler.tools(dialog.state)
-        val toolsById = tools.associateBy { tool -> tool.description.id }
+        val toolsById = tools.associateBy { tool -> tool.id }
         val classifiedCalls = pendingToolCalls.fold(
             initial = ClassifiedCalls<D>(
                 stateless = emptyList(),
@@ -147,23 +145,9 @@ internal class DialogLaunch<D>(
                     ),
                 )
             }
-            tool.execution.fold(
-                ifStatelessToolExecution = { execute ->
-                    current.copy(
-                        stateless = current.stateless + StatelessCall(
-                            call = call,
-                            execute = execute,
-                        ),
-                    )
-                },
-                ifStateBasedToolExecution = { execute ->
-                    current.copy(
-                        stateBased = current.stateBased + StateBasedCall(
-                            call = call,
-                            execute = execute,
-                        ),
-                    )
-                },
+            tool.addCall(
+                call = call,
+                current = current,
             )
         }
         var currentDialog = dialog
@@ -275,7 +259,92 @@ internal class DialogLaunch<D>(
 
     private fun encodeState(
         state: D,
-    ): String = DialogJson.encodeToString(handler.stateSerializer, state)
+    ): DialogState = DialogState(
+        raw = DialogJson.encodeToJsonElement(handler.stateSerializer, state),
+    )
+}
+
+private suspend fun <D, A, R> executeStatelessTool(
+    tool: DialogTool<D, A, R>,
+    execute: suspend (arguments: A) -> Result<R>,
+    arguments: JsonElement,
+): Result<String> = runCatchingCancellable {
+    DialogJson.decodeFromJsonElement(tool.argumentsSerializer, arguments)
+}.fold(
+    onSuccess = { decodedArguments ->
+        execute(decodedArguments)
+            .mapCatching { result ->
+                DialogJson.encodeToString(tool.resultSerializer, result)
+            }
+    },
+    onFailure = { error -> Result.failure(error) },
+)
+
+private suspend fun <D, A, R> executeStateBasedTool(
+    tool: DialogTool<D, A, R>,
+    execute: suspend (
+        state: D,
+        arguments: A,
+    ) -> Result<StateToolResult<D, R>>,
+    state: D,
+    arguments: JsonElement,
+): Result<StateToolResult<D, String>> = runCatchingCancellable {
+    DialogJson.decodeFromJsonElement(tool.argumentsSerializer, arguments)
+}.fold(
+    onSuccess = { decodedArguments ->
+        execute(state, decodedArguments)
+            .mapCatching { result ->
+                StateToolResult(
+                    newState = result.newState,
+                    output = DialogJson.encodeToString(tool.resultSerializer, result.output),
+                )
+            }
+    },
+    onFailure = { error -> Result.failure(error) },
+)
+
+private fun DialogTool<*, *, *>.toDescription(): DialogToolDescription = DialogToolDescription(
+    id = id,
+    description = description,
+    argumentsSerializer = argumentsSerializer,
+)
+
+private fun <D, A, R> DialogTool<D, A, R>.addCall(
+    call: AssistantPart.ToolCall,
+    current: ClassifiedCalls<D>,
+): ClassifiedCalls<D> {
+    val tool = this
+    return execution.fold(
+        ifStateless = { execute ->
+            current.copy(
+                stateless = current.stateless + StatelessCall(
+                    call = call,
+                    execute = { arguments ->
+                        executeStatelessTool(
+                            tool = tool,
+                            execute = execute,
+                            arguments = arguments,
+                        )
+                    },
+                ),
+            )
+        },
+        ifStateBased = { execute ->
+            current.copy(
+                stateBased = current.stateBased + StateBasedCall(
+                    call = call,
+                    execute = { state, arguments ->
+                        executeStateBasedTool(
+                            tool = tool,
+                            execute = execute,
+                            state = state,
+                            arguments = arguments,
+                        )
+                    },
+                ),
+            )
+        },
+    )
 }
 
 private data class ClassifiedCalls<D>(

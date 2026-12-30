@@ -1,5 +1,6 @@
 package org.hnau.ouroboros.dialog.impl
 
+import arrow.core.nonEmptyListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,9 +24,10 @@ import org.hnau.ouroboros.dialog.api.message.foldRaw
 import org.hnau.ouroboros.dialog.api.processor.DialogsProcessor
 import org.hnau.ouroboros.dialog.api.processor.DialogSnapshot
 import org.hnau.ouroboros.dialog.api.processor.fold
+import org.hnau.ouroboros.dialog.api.tool.DialogTool
+import org.hnau.ouroboros.dialog.api.tool.DialogToolExecution
 import org.hnau.ouroboros.dialog.api.tool.LlmDescription
 import org.hnau.ouroboros.dialog.api.tool.StateToolResult
-import org.hnau.ouroboros.dialog.api.tool.stateBasedTool
 import org.hnau.ouroboros.dialog.api.transport.DialogTransport
 import org.hnau.ouroboros.dto.llm.LLMConnectionConfig
 import org.hnau.ouroboros.dto.llm.LLMProviderConfig
@@ -90,19 +92,22 @@ internal suspend fun testDialogWithRealLlm(
             stateSerializer = RealLlmState.serializer(),
             tools = {
                 listOf(
-                    stateBasedTool<RealLlmState, AddItemArguments, String>(
+                    DialogTool<RealLlmState, AddItemArguments, String>(
                         id = DialogToolId("add_item"),
                         description = "Add an item to the list.",
                         argumentsSerializer = AddItemArguments.serializer(),
                         resultSerializer = String.serializer(),
-                    ) { state, arguments ->
-                        Result.success(
-                            StateToolResult(
-                                newState = state.copy(items = state.items + arguments.content),
-                                output = "Added ${arguments.content}",
-                            )
-                        )
-                    },
+                        execution = DialogToolExecution.StateBased(
+                            execute = { state, arguments ->
+                                Result.success(
+                                    StateToolResult(
+                                        newState = state.copy(items = state.items + arguments.content),
+                                        output = "Added ${arguments.content}",
+                                    )
+                                )
+                            },
+                        ),
+                    ),
                 )
             },
             onDialogCompleted = { _, snapshot ->
@@ -118,7 +123,7 @@ internal suspend fun testDialogWithRealLlm(
         )
         val dialogId = processor.startDialog(
             RealLlmState(),
-            listOf(
+            nonEmptyListOf(
                 DialogMessage.Request(
                     role = DialogMessage.Request.Role.System,
                     content = "You are a precise assistant. Use the provided tools when the user asks for an action.",
@@ -143,7 +148,7 @@ internal suspend fun testDialogWithRealLlm(
             .readMessages(dialogId)
             .map(Timestamped<DialogMessage>::value)
         assertEquals(
-            completedSnapshot.lastMessage?.value,
+            completedSnapshot.lastMessage.value,
             messages.lastOrNull(),
         )
         val toolCalls = messages.flatMap { message ->

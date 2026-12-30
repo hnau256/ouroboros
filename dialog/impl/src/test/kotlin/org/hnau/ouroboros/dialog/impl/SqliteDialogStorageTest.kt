@@ -1,12 +1,15 @@
 package org.hnau.ouroboros.dialog.impl
 
+import arrow.core.nonEmptyListOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
 import org.hnau.commons.kotlin.Timestamped
 import org.hnau.ouroboros.db.utils.DBAccessor
 import org.hnau.ouroboros.dialog.api.DialogId
 import org.hnau.ouroboros.dialog.api.message.AssistantPart
 import org.hnau.ouroboros.dialog.api.message.DialogMessage
 import org.hnau.ouroboros.dialog.api.storage.DialogMessageUpdate
+import org.hnau.ouroboros.dialog.api.storage.DialogState
 import org.hnau.ouroboros.dto.user.UserId
 import java.nio.file.Files
 import kotlin.test.Test
@@ -40,8 +43,8 @@ internal class SqliteDialogStorageTest {
             val initialMessages = storage.createDialog(
                 userId,
                 dialogId,
-                "state-0",
-                listOf(
+                DialogState(raw = JsonPrimitive("state-0")),
+                nonEmptyListOf(
                     DialogMessage.Request(
                         role = DialogMessage.Request.Role.User,
                         content = "hello",
@@ -55,17 +58,17 @@ internal class SqliteDialogStorageTest {
                         content = "hello",
                     ),
                 ),
-                initialMessages.map(Timestamped<DialogMessage>::value),
+                initialMessages.map(Timestamped<DialogMessage>::value).toList(),
             )
 
             val initialRecord = storage.readDialogRecords(userId).getValue(dialogId)
-            assertEquals("state-0", initialRecord.state)
+            assertEquals(DialogState(raw = JsonPrimitive("state-0")), initialRecord.state)
             assertEquals(
                 DialogMessage.Request(
                     role = DialogMessage.Request.Role.User,
                     content = "hello",
                 ),
-                initialRecord.lastMessage?.value,
+                initialRecord.lastMessage.value,
             )
             assertNull(storage.readDialogRecord(UserId.new(), dialogId))
 
@@ -78,7 +81,7 @@ internal class SqliteDialogStorageTest {
 
             storage.updateDialog(
                 dialogId,
-                "state-1",
+                DialogState(raw = JsonPrimitive("state-1")),
                 DialogMessageUpdate(
                     timestamp = appendedAssistant.timestamp,
                     message = DialogMessage.Assistant(
@@ -88,7 +91,7 @@ internal class SqliteDialogStorageTest {
             )
 
             val updatedRecord = storage.readDialogRecord(userId, dialogId)
-            assertEquals("state-1", updatedRecord?.state)
+            assertEquals(DialogState(raw = JsonPrimitive("state-1")), updatedRecord?.state)
             assertEquals(
                 listOf(
                     DialogMessage.Request(

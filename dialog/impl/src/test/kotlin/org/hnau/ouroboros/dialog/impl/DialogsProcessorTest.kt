@@ -1,9 +1,9 @@
 package org.hnau.ouroboros.dialog.impl
 
-import arrow.core.Either
-import arrow.core.left
-import arrow.core.right
+import arrow.core.NonEmptyList
+import arrow.core.nonEmptyListOf
 import arrow.core.toNonEmptyListOrNull
+import arrow.core.toNonEmptyListOrThrow
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,9 +19,6 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.hnau.commons.kotlin.Timestamped
 import org.hnau.ouroboros.dialog.api.DialogId
 import org.hnau.ouroboros.dialog.api.DialogJson
@@ -38,15 +35,13 @@ import org.hnau.ouroboros.dialog.api.processor.DialogSnapshot
 import org.hnau.ouroboros.dialog.api.processor.fold
 import org.hnau.ouroboros.dialog.api.storage.DialogMessageUpdate
 import org.hnau.ouroboros.dialog.api.storage.DialogRecord
+import org.hnau.ouroboros.dialog.api.storage.DialogState
 import org.hnau.ouroboros.dialog.api.storage.DialogStorage
 import org.hnau.ouroboros.dialog.api.tool.DialogTool
 import org.hnau.ouroboros.dialog.api.tool.DialogToolDescription
+import org.hnau.ouroboros.dialog.api.tool.DialogToolExecution
 import org.hnau.ouroboros.dialog.api.tool.LlmDescription
 import org.hnau.ouroboros.dialog.api.tool.StateToolResult
-import org.hnau.ouroboros.dialog.api.tool.statelessTool
-import org.hnau.ouroboros.dialog.api.tool.stateBasedTool
-import org.hnau.ouroboros.dialog.api.tool.toJsonSchema
-import org.hnau.ouroboros.dialog.api.transport.DialogError
 import org.hnau.ouroboros.dialog.api.transport.DialogTransport
 import org.hnau.ouroboros.dto.user.UserId
 import kotlin.test.Test
@@ -76,13 +71,6 @@ internal class DialogsProcessorTest {
         val value: Int,
     )
 
-    @Serializable
-    private data class SchemaArgument(
-        @LlmDescription("The content")
-        val content: String,
-        val count: Int = 0,
-    )
-
     private fun testHandler(
         onDialogCompleted: suspend (DialogId, DialogSnapshot<TestState>) -> Unit = { _, _ -> },
     ): DialogHandler<TestState> = DialogHandler(
@@ -90,35 +78,44 @@ internal class DialogsProcessorTest {
         onDialogCompleted = onDialogCompleted,
         tools = {
             listOf(
-                stateBasedTool<TestState, AddArgument, String>(
+                DialogTool<TestState, AddArgument, String>(
                     id = DialogToolId("memory_add"),
                     description = "Add a memory record.",
                     argumentsSerializer = AddArgument.serializer(),
                     resultSerializer = String.serializer(),
-                ) { currentState, argument ->
-                    Result.success(
-                        StateToolResult(
-                            newState = currentState.copy(memory = currentState.memory + argument.content),
-                            output = argument.content,
-                        )
-                    )
-                },
-                statelessTool<TestState, PingArgument, Int>(
+                    execution = DialogToolExecution.StateBased(
+                        execute = { currentState, argument ->
+                            Result.success(
+                                StateToolResult(
+                                    newState = currentState.copy(memory = currentState.memory + argument.content),
+                                    output = argument.content,
+                                )
+                            )
+                        },
+                    ),
+                ),
+                DialogTool<TestState, PingArgument, Int>(
                     id = DialogToolId("ping"),
                     description = "Ping the user.",
                     argumentsSerializer = PingArgument.serializer(),
                     resultSerializer = Int.serializer(),
-                ) { argument ->
-                    Result.success(argument.value)
-                },
-                statelessTool<TestState, Unit, String>(
+                    execution = DialogToolExecution.Stateless(
+                        execute = { argument ->
+                            Result.success(argument.value)
+                        },
+                    ),
+                ),
+                DialogTool<TestState, Unit, String>(
                     id = DialogToolId("fail"),
                     description = "Always fail.",
                     argumentsSerializer = Unit.serializer(),
                     resultSerializer = String.serializer(),
-                ) {
-                    Result.failure(IllegalStateException("fail requested"))
-                },
+                    execution = DialogToolExecution.Stateless(
+                        execute = {
+                            Result.failure(IllegalStateException("fail requested"))
+                        },
+                    ),
+                ),
             )
         },
     )
@@ -132,24 +129,24 @@ internal class DialogsProcessorTest {
             val tools: List<DialogToolDescription>,
         )
 
-        private val responses = ArrayDeque<Either<DialogError, DialogMessage.Assistant>>()
+        private val responses = ArrayDeque<Result<DialogMessage.Assistant>>()
 
         val api: DialogTransport = DialogTransport(
             request = ::request,
         )
 
         fun enqueue(assistant: DialogMessage.Assistant) {
-            responses.addLast(assistant.right())
+            responses.addLast(Result.success(assistant))
         }
 
-        fun enqueueError(error: DialogError) {
-            responses.addLast(error.left())
+        fun enqueueError(error: Throwable) {
+            responses.addLast(Result.failure(error))
         }
 
         private suspend fun request(
             messages: List<DialogMessage>,
             tools: List<DialogToolDescription>,
-        ): Either<DialogError, DialogMessage.Assistant> {
+        ): Result<DialogMessage.Assistant> {
             requests += Request(
                 messages = messages,
                 tools = tools,
@@ -163,8 +160,8 @@ internal class DialogsProcessorTest {
 
         private data class Stored(
             val userId: UserId,
-            val state: String,
-            val messages: List<Timestamped<DialogMessage>>,
+            val state: DialogState,
+            val messages: NonEmptyList<Timestamped<DialogMessage>>,
         )
 
         private var dialogs: Map<DialogId, Stored> = emptyMap()
@@ -180,7 +177,7 @@ internal class DialogsProcessorTest {
             updateDialog = ::updateDialog,
         )
 
-        fun state(dialogId: DialogId): String = dialogs.getValue(dialogId).state
+        fun state(dialogId: DialogId): DialogState = dialogs.getValue(dialogId).state
 
         private fun nextTimestamp(): Instant {
             val now = Clock.System.now().toEpochMilliseconds()
@@ -198,7 +195,7 @@ internal class DialogsProcessorTest {
                 result + (
                     entry.key to DialogRecord(
                         state = entry.value.state,
-                        lastMessage = entry.value.messages.lastOrNull(),
+                        lastMessage = entry.value.messages.last(),
                     )
                 )
             }
@@ -211,7 +208,7 @@ internal class DialogsProcessorTest {
             ?.let { stored ->
                 DialogRecord(
                     state = stored.state,
-                    lastMessage = stored.messages.lastOrNull(),
+                    lastMessage = stored.messages.last(),
                 )
             }
 
@@ -221,15 +218,17 @@ internal class DialogsProcessorTest {
         private suspend fun createDialog(
             userId: UserId,
             dialogId: DialogId,
-            state: String,
-            initialMessages: List<DialogMessage>,
-        ): List<Timestamped<DialogMessage>> {
-            val messages = initialMessages.map { message ->
-                Timestamped(
-                    timestamp = nextTimestamp(),
-                    value = message,
-                )
-            }
+            state: DialogState,
+            initialMessages: NonEmptyList<DialogMessage>,
+        ): NonEmptyList<Timestamped<DialogMessage>> {
+            val messages = initialMessages
+                .map { message ->
+                    Timestamped(
+                        timestamp = nextTimestamp(),
+                        value = message,
+                    )
+                }
+                .toNonEmptyListOrThrow()
             dialogs = dialogs + (
                 dialogId to Stored(
                     userId = userId,
@@ -257,7 +256,7 @@ internal class DialogsProcessorTest {
 
         private suspend fun updateDialog(
             dialogId: DialogId,
-            state: String,
+            state: DialogState,
             messageUpdate: DialogMessageUpdate?,
         ) {
             val stored = dialogs.getValue(dialogId)
@@ -341,7 +340,7 @@ internal class DialogsProcessorTest {
 
         val dialogId = processor.startDialog(
             TestState(),
-            listOf(
+            nonEmptyListOf(
                 DialogMessage.Request(
                     role = DialogMessage.Request.Role.User,
                     content = "start",
@@ -377,20 +376,13 @@ internal class DialogsProcessorTest {
 
         assertEquals(2, transport.requests.size)
         assertEquals(3, transport.requests[0].tools.size)
-        val storedState = DialogJson.decodeFromString(TestState.serializer(), storage.state(dialogId))
+        val storedState = DialogJson.decodeFromJsonElement(TestState.serializer(), storage.state(dialogId).raw)
         assertEquals(listOf("hello"), storedState.memory)
-        val addSchema = transport.requests[0].tools
+        val addTool = transport.requests[0].tools
             .first { description -> description.id == DialogToolId("memory_add") }
-            .argumentsSchema
         assertEquals(
-            "Record content",
-            addSchema["properties"]
-                ?.jsonObject
-                ?.get("content")
-                ?.jsonObject
-                ?.get("description")
-                ?.jsonPrimitive
-                ?.content,
+            AddArgument.serializer().descriptor.serialName,
+            addTool.argumentsSerializer.descriptor.serialName,
         )
         scope.cancel()
     }
@@ -401,7 +393,7 @@ internal class DialogsProcessorTest {
         val storage = MemoryStorage()
         val response = CompletableDeferred<DialogMessage.Assistant>()
         val transport = DialogTransport(
-            request = { _, _ -> response.await().right() },
+            request = { _, _ -> Result.success(response.await()) },
         )
         val processor = DialogsProcessorImpl.create(
             scope = scope,
@@ -413,7 +405,7 @@ internal class DialogsProcessorTest {
 
         val dialogId = processor.startDialog(
             TestState(memory = listOf("a")),
-            listOf(
+            nonEmptyListOf(
                 DialogMessage.Request(
                     role = DialogMessage.Request.Role.User,
                     content = "event",
@@ -455,7 +447,7 @@ internal class DialogsProcessorTest {
         )
         val dialogId = processor.startDialog(
             TestState(),
-            listOf(
+            nonEmptyListOf(
                 DialogMessage.Request(
                     role = DialogMessage.Request.Role.User,
                     content = "event",
@@ -487,9 +479,9 @@ internal class DialogsProcessorTest {
             request = { _, _ ->
                 requestCount++
                 if (requestCount == 1) {
-                    firstResponse.await().right()
+                    Result.success(firstResponse.await())
                 } else {
-                    assistant(AssistantPart.Text("second")).right()
+                    Result.success(assistant(AssistantPart.Text("second")))
                 }
             },
         )
@@ -502,7 +494,7 @@ internal class DialogsProcessorTest {
         )
         val dialogId = processor.startDialog(
             TestState(),
-            listOf(
+            nonEmptyListOf(
                 DialogMessage.Request(
                     role = DialogMessage.Request.Role.User,
                     content = "first",
@@ -546,10 +538,10 @@ internal class DialogsProcessorTest {
             storage = storage.api,
         )
 
-        transport.enqueueError(DialogError("failed"))
+        transport.enqueueError(IllegalStateException("failed"))
         val dialogId = processor.startDialog(
             TestState(),
-            listOf(
+            nonEmptyListOf(
                 DialogMessage.Request(
                     role = DialogMessage.Request.Role.User,
                     content = "event",
@@ -596,7 +588,7 @@ internal class DialogsProcessorTest {
         transport.enqueue(assistant(AssistantPart.Text("first")))
         val dialogId = processor.startDialog(
             TestState(memory = listOf("a")),
-            listOf(
+            nonEmptyListOf(
                 DialogMessage.Request(
                     role = DialogMessage.Request.Role.User,
                     content = "first event",
@@ -634,8 +626,10 @@ internal class DialogsProcessorTest {
         val createdMessages = storage.api.createDialog(
             userId,
             dialogId,
-            DialogJson.encodeToString(TestState.serializer(), TestState()),
-            listOf(
+            DialogState(
+                raw = DialogJson.encodeToJsonElement(TestState.serializer(), TestState()),
+            ),
+            nonEmptyListOf(
                 DialogMessage.Request(
                     role = DialogMessage.Request.Role.User,
                     content = "pending",
@@ -664,15 +658,5 @@ internal class DialogsProcessorTest {
         assertEquals(2, storage.api.readMessages(dialogId).size)
         assertEquals(TestState(), completedSnapshots.single().state)
         scope.cancel()
-    }
-
-    @Test
-    fun `json schema includes field descriptions and required fields`() {
-        val schema = SchemaArgument.serializer().descriptor.toJsonSchema()
-        val properties = schema.getValue("properties").jsonObject
-        val content = properties.getValue("content").jsonObject
-        assertEquals("The content", content.getValue("description").jsonPrimitive.content)
-        val required = schema.getValue("required").jsonArray
-        assertEquals(listOf("content"), required.map { it.jsonPrimitive.content })
     }
 }

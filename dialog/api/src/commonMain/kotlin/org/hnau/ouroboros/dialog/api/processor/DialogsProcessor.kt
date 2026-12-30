@@ -1,29 +1,41 @@
 package org.hnau.ouroboros.dialog.api.processor
 
+import arrow.core.NonEmptyList
 import kotlinx.coroutines.flow.StateFlow
 import org.hnau.commons.gen.fold.annotations.Fold
 import org.hnau.commons.kotlin.Timestamped
 import org.hnau.ouroboros.dialog.api.DialogId
 import org.hnau.ouroboros.dialog.api.message.DialogMessage
-import org.hnau.ouroboros.dialog.api.transport.DialogError
 
 data class DialogSnapshot<D>(
     val state: D,
-    val lastMessage: Timestamped<DialogMessage>?,
+    val lastMessage: Timestamped<DialogMessage>,
 )
 
-@Fold
-sealed interface DialogState<D> {
+data class DialogState<D>(
+    val snapshot: DialogSnapshot<D>,
+    val status: Status,
+) {
 
-    data class Success<D>(
-        val snapshot: DialogSnapshot<D>,
-    ) : DialogState<D>
+    @Fold
+    sealed interface Status {
 
-    data class Error<D>(
-        val error: DialogError,
-        val retry: suspend () -> Unit,
-    ) : DialogState<D>
+        data object Success : Status
+
+        data class Error(
+            val error: Throwable,
+            val retry: suspend () -> Unit,
+        ) : Status
+    }
 }
+
+inline fun <R, D> DialogState<D>.fold(
+    ifSuccess: (snapshot: DialogSnapshot<D>) -> R,
+    ifError: (error: Throwable, retry: suspend () -> Unit) -> R,
+): R = status.fold(
+    ifSuccess = { ifSuccess(snapshot) },
+    ifError = { error, retry -> ifError(error, retry) },
+)
 
 class Dialog<D>(
     val state: StateFlow<DialogState<D>>,
@@ -33,7 +45,7 @@ class DialogsProcessor<D>(
     val active: StateFlow<Map<DialogId, Dialog<D>>>,
     val startDialog: suspend (
         state: D,
-        initialMessages: List<DialogMessage>,
+        initialMessages: NonEmptyList<DialogMessage>,
     ) -> DialogId,
     val appendMessage: suspend (
         dialogId: DialogId,

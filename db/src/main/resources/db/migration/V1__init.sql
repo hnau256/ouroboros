@@ -51,17 +51,22 @@ CREATE TABLE events_queue (
 );
 
 CREATE TABLE dialogs (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    description   TEXT NOT NULL UNIQUE,
-    is_terminated INTEGER NOT NULL DEFAULT 0
+    id      TEXT NOT NULL PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    state   TEXT NOT NULL,
+    CONSTRAINT dialogs_user_id_fk
+        FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
 );
 
-CREATE TABLE messages (
-    dialog_id INTEGER NOT NULL,
-    timestamp INTEGER NOT NULL,
+CREATE INDEX dialogs_user_id_index
+    ON dialogs (user_id);
+
+CREATE TABLE dialog_messages (
+    dialog_id TEXT NOT NULL,
+    ts        INTEGER NOT NULL,
     message   TEXT NOT NULL,
-    PRIMARY KEY (dialog_id, timestamp),
-    CONSTRAINT messages_dialog_id_fk
+    PRIMARY KEY (dialog_id, ts),
+    CONSTRAINT dialog_messages_dialog_id_fk
         FOREIGN KEY (dialog_id) REFERENCES dialogs (id) ON DELETE CASCADE
 );
 

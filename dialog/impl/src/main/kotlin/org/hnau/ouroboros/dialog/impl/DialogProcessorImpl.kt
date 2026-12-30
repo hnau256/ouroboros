@@ -1,0 +1,226 @@
+package org.hnau.ouroboros.dialog.impl
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.hnau.commons.kotlin.Timestamped
+import org.hnau.commons.kotlin.foldBoolean
+import org.hnau.commons.kotlin.coroutines.flow.state.derivedStateFlowOf
+import org.hnau.ouroboros.dialog.api.DialogId
+import org.hnau.ouroboros.dialog.api.DialogJson
+import org.hnau.ouroboros.dialog.api.handler.DialogHandler
+import org.hnau.ouroboros.dialog.api.message.DialogMessage
+import org.hnau.ouroboros.dialog.api.processor.Dialog
+import org.hnau.ouroboros.dialog.api.processor.DialogProcessor
+import org.hnau.ouroboros.dialog.api.processor.DialogSnapshot
+import org.hnau.ouroboros.dialog.api.storage.DialogStorage
+import org.hnau.ouroboros.dialog.api.transport.DialogTransport
+import org.hnau.ouroboros.dto.user.UserId
+import kotlin.coroutines.cancellation.CancellationException
+
+class DialogProcessorImpl<D> private constructor(
+    private val scope: CoroutineScope,
+    private val userId: UserId,
+    private val handler: DialogHandler<D>,
+    private val transport: DialogTransport,
+    private val storage: DialogStorage,
+    private val maxIterations: Int,
+    initialDialogs: Map<DialogId, DialogSnapshot<D>>,
+) {
+
+    private val sessionsState: MutableStateFlow<Map<DialogId, DialogSession<D>>> = MutableStateFlow(emptyMap())
+
+    private val appendMutex = Mutex()
+
+    init {
+        initialDialogs.forEach { (dialogId, dialog) ->
+            createSession(
+                dialogId = dialogId,
+                dialog = dialog,
+            )
+        }
+    }
+
+    private val active: StateFlow<Map<DialogId, Dialog<D>>> = derivedStateFlowOf(scope) {
+        sessionsState.state.entries.associate { entry ->
+            entry.key to entry.value.api
+        }
+    }
+
+    val api: DialogProcessor<D> = DialogProcessor(
+        active = active,
+        startDialog = ::startDialog,
+        appendMessage = ::appendMessage,
+    )
+
+    private suspend fun startDialog(
+        state: D,
+        initialMessages: List<DialogMessage>,
+    ): DialogId {
+        val dialogId = DialogId.new()
+        val timestampedMessages = storage.createDialog(
+            userId,
+            dialogId,
+            encodeState(state),
+            initialMessages,
+        )
+        val lastMessage = timestampedMessages.lastOrNull()
+        if (lastMessage == null) {
+            return dialogId
+        }
+        if (!lastMessage.value.isActive()) {
+            return dialogId
+        }
+        createSession(
+            dialogId = dialogId,
+            dialog = DialogSnapshot(
+                state = state,
+                lastMessage = lastMessage,
+            ),
+        )
+        return dialogId
+    }
+
+    private suspend fun appendMessage(
+        dialogId: DialogId,
+        message: DialogMessage,
+    ) {
+        while (true) {
+            if (sessionsState.value[dialogId] != null) {
+                sessionsState.first { sessions -> sessions[dialogId] == null }
+                continue
+            }
+            val appended = appendMutex.withLock {
+                if (sessionsState.value[dialogId] != null) {
+                    return@withLock false
+                }
+                resumeInactiveDialog(
+                    dialogId = dialogId,
+                    message = message,
+                )
+                true
+            }
+            if (appended) {
+                return
+            }
+        }
+    }
+
+    private suspend fun resumeInactiveDialog(
+        dialogId: DialogId,
+        message: DialogMessage,
+    ) {
+        val record = storage.readDialogRecord(
+            userId,
+            dialogId,
+        ) ?: return
+        val state = decodeState(record.state) ?: return
+        val timestampedMessage = storage.appendMessage(
+            dialogId,
+            message,
+        )
+        if (!timestampedMessage.value.isActive()) {
+            return
+        }
+        createSession(
+            dialogId = dialogId,
+            dialog = DialogSnapshot(
+                state = state,
+                lastMessage = timestampedMessage,
+            ),
+        )
+    }
+
+    private fun createSession(
+        dialogId: DialogId,
+        dialog: DialogSnapshot<D>,
+    ) {
+        DialogSession(
+            scope = scope,
+            dialogId = dialogId,
+            handler = handler,
+            transport = transport,
+            storage = storage,
+            maxIterations = maxIterations,
+            initialDialog = dialog,
+            register = { session ->
+                sessionsState.update { sessions -> sessions + (dialogId to session) }
+            },
+            onCompleted = { completedSession ->
+                sessionsState.update { sessions ->
+                    (sessions[dialogId] === completedSession).foldBoolean(
+                        ifTrue = { sessions - dialogId },
+                        ifFalse = { sessions },
+                    )
+                }
+            },
+        )
+    }
+
+    private fun encodeState(
+        state: D,
+    ): String = DialogJson.encodeToString(handler.stateSerializer, state)
+
+    private fun decodeState(
+        state: String,
+    ): D? = try {
+        DialogJson.decodeFromString(handler.stateSerializer, state)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Throwable) {
+        null
+    }
+
+    companion object {
+
+        suspend fun <D> create(
+            scope: CoroutineScope,
+            userId: UserId,
+            handler: DialogHandler<D>,
+            transport: DialogTransport,
+            storage: DialogStorage,
+            maxIterations: Int = Int.MAX_VALUE,
+        ): DialogProcessor<D> {
+            val records = storage.readDialogRecords(userId)
+            val initial = records.entries.fold(
+                initial = emptyMap<DialogId, DialogSnapshot<D>>(),
+            ) { current, entry ->
+                val dialogId = entry.key
+                val record = entry.value
+                val state = try {
+                    DialogJson.decodeFromString(handler.stateSerializer, record.state)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Throwable) {
+                    null
+                }
+                if (state == null) {
+                    return@fold current
+                }
+                val lastMessage = record.lastMessage ?: return@fold current
+                if (!lastMessage.value.isActive()) {
+                    return@fold current
+                }
+                current + (
+                    dialogId to DialogSnapshot(
+                        state = state,
+                        lastMessage = lastMessage,
+                    )
+                )
+            }
+            return DialogProcessorImpl(
+                scope = scope,
+                userId = userId,
+                handler = handler,
+                transport = transport,
+                storage = storage,
+                maxIterations = maxIterations,
+                initialDialogs = initial,
+            ).api
+        }
+    }
+}

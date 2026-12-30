@@ -141,22 +141,25 @@ class DialogsProcessorImpl<D> private constructor(
     ) {
         DialogProcessor(
             scope = scope,
-            dialogId = dialogId,
             handler = handler,
             transport = transport,
-            storage = storage,
+            storage = storage.bind(dialogId),
             maxIterations = maxIterations,
             initialDialog = dialog,
             register = { processor ->
                 processorsState.update { processors -> processors + (dialogId to processor) }
             },
-            onCompleted = { completedProcessor ->
+            onCompleted = { completedProcessor, snapshot ->
                 processorsState.update { processors ->
                     (processors[dialogId] === completedProcessor).foldBoolean(
                         ifTrue = { processors - dialogId },
                         ifFalse = { processors },
                     )
                 }
+                handler.onDialogCompleted(
+                    dialogId,
+                    snapshot,
+                )
             },
         )
     }

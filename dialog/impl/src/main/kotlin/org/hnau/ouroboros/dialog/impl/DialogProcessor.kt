@@ -6,24 +6,24 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.hnau.commons.kotlin.coroutines.flow.state.mutable.toMutableStateFlowAsInitial
-import org.hnau.ouroboros.dialog.api.DialogId
 import org.hnau.ouroboros.dialog.api.handler.DialogHandler
 import org.hnau.ouroboros.dialog.api.processor.Dialog
 import org.hnau.ouroboros.dialog.api.processor.DialogSnapshot
 import org.hnau.ouroboros.dialog.api.processor.DialogState
-import org.hnau.ouroboros.dialog.api.storage.DialogStorage
 import org.hnau.ouroboros.dialog.api.transport.DialogTransport
 
 internal class DialogProcessor<D>(
     private val scope: CoroutineScope,
-    private val dialogId: DialogId,
     private val handler: DialogHandler<D>,
     private val transport: DialogTransport,
-    private val storage: DialogStorage,
+    private val storage: BoundDialogStorage,
     private val maxIterations: Int,
     initialDialog: DialogSnapshot<D>,
     register: (DialogProcessor<D>) -> Unit,
-    private val onCompleted: suspend (DialogProcessor<D>) -> Unit,
+    private val onCompleted: suspend (
+        processor: DialogProcessor<D>,
+        snapshot: DialogSnapshot<D>,
+    ) -> Unit,
 ) {
 
     private val state: MutableStateFlow<DialogState<D>> =
@@ -49,7 +49,6 @@ internal class DialogProcessor<D>(
         while (true) {
             val retrySignal = CompletableDeferred<Unit>()
             val launchResult = DialogLaunch(
-                dialogId = dialogId,
                 handler = handler,
                 transport = transport,
                 storage = storage,
@@ -75,9 +74,8 @@ internal class DialogProcessor<D>(
                 state.value = DialogState.Success(snapshot)
                 continue
             }
-            onCompleted(this)
-            handler.onDialogCompleted(
-                dialogId,
+            onCompleted(
+                this,
                 completedSnapshot,
             )
             return

@@ -118,6 +118,7 @@ internal class CircleAsyncProcessor internal constructor(
                 "Returns the task key; store it in memory together with the reason for scheduling.",
         inType = tool.inType,
         outType = typeToken<AsyncLaunchId>(),
+        argumentDescriptions = tool.argumentDescriptions,
     ) { argument ->
         val launchId = AsyncLaunchId(
             key = asciiKeyAllocator.next(),

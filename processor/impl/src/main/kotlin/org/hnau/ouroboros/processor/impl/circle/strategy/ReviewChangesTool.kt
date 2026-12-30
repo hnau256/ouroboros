@@ -10,7 +10,7 @@ internal data object ReviewChangesTool {
         describeChanges: () -> MarkDown?,
     ): ToolInfo<Unit, String> = ToolInfo.create<Unit, String>(
         description = "Show the memory changes and async task updates that will be applied " +
-                "when the circle finishes.",
+                "when the iteration finishes.",
     ) {
         describeChanges()
             ?.text

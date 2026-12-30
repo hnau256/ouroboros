@@ -33,7 +33,7 @@ import org.hnau.ouroboros.dialog.api.message.DialogMessage
 import org.hnau.ouroboros.dialog.api.message.DialogToolResult
 import org.hnau.ouroboros.dialog.api.message.fold
 import org.hnau.ouroboros.dialog.api.message.foldRaw
-import org.hnau.ouroboros.dialog.api.processor.DialogProcessor
+import org.hnau.ouroboros.dialog.api.processor.DialogsProcessor
 import org.hnau.ouroboros.dialog.api.processor.DialogSnapshot
 import org.hnau.ouroboros.dialog.api.processor.fold
 import org.hnau.ouroboros.dialog.api.storage.DialogMessageUpdate
@@ -57,7 +57,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-internal class DialogProcessorTest {
+internal class DialogsProcessorTest {
 
     @Serializable
     private data class TestState(
@@ -313,7 +313,7 @@ internal class DialogProcessorTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val storage = MemoryStorage()
         val transport = FakeTransport()
-        val processor = DialogProcessorImpl.create(
+        val processor = DialogsProcessorImpl.create(
             scope = scope,
             userId = UserId.new(),
             handler = testHandler(),
@@ -403,7 +403,7 @@ internal class DialogProcessorTest {
         val transport = DialogTransport(
             request = { _, _ -> response.await().right() },
         )
-        val processor = DialogProcessorImpl.create(
+        val processor = DialogsProcessorImpl.create(
             scope = scope,
             userId = UserId.new(),
             handler = testHandler(),
@@ -443,7 +443,7 @@ internal class DialogProcessorTest {
         val storage = MemoryStorage()
         val transport = FakeTransport()
         val completedSnapshots = mutableListOf<DialogSnapshot<TestState>>()
-        val processor = DialogProcessorImpl.create(
+        val processor = DialogsProcessorImpl.create(
             scope = scope,
             userId = UserId.new(),
             handler = testHandler(
@@ -493,7 +493,7 @@ internal class DialogProcessorTest {
                 }
             },
         )
-        val processor = DialogProcessorImpl.create(
+        val processor = DialogsProcessorImpl.create(
             scope = scope,
             userId = UserId.new(),
             handler = testHandler(),
@@ -538,7 +538,7 @@ internal class DialogProcessorTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val storage = MemoryStorage()
         val transport = FakeTransport()
-        val processor = DialogProcessorImpl.create(
+        val processor = DialogsProcessorImpl.create(
             scope = scope,
             userId = UserId.new(),
             handler = testHandler(),
@@ -585,7 +585,7 @@ internal class DialogProcessorTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val storage = MemoryStorage()
         val transport = FakeTransport()
-        val processor = DialogProcessorImpl.create(
+        val processor = DialogsProcessorImpl.create(
             scope = scope,
             userId = UserId.new(),
             handler = testHandler(),
@@ -647,7 +647,7 @@ internal class DialogProcessorTest {
         val transport = FakeTransport()
         transport.enqueue(assistant(AssistantPart.Text("done")))
         val completedSnapshots = mutableListOf<DialogSnapshot<TestState>>()
-        val processor = DialogProcessorImpl.create(
+        val processor = DialogsProcessorImpl.create(
             scope = scope,
             userId = userId,
             handler = testHandler(

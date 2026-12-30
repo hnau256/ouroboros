@@ -20,7 +20,7 @@ import org.hnau.ouroboros.dialog.api.handler.DialogHandler
 import org.hnau.ouroboros.dialog.api.message.DialogMessage
 import org.hnau.ouroboros.dialog.api.message.fold
 import org.hnau.ouroboros.dialog.api.message.foldRaw
-import org.hnau.ouroboros.dialog.api.processor.DialogProcessor
+import org.hnau.ouroboros.dialog.api.processor.DialogsProcessor
 import org.hnau.ouroboros.dialog.api.processor.DialogSnapshot
 import org.hnau.ouroboros.dialog.api.processor.fold
 import org.hnau.ouroboros.dialog.api.tool.LlmDescription
@@ -109,7 +109,7 @@ internal suspend fun testDialogWithRealLlm(
                 completion.complete(snapshot)
             },
         )
-        val processor = DialogProcessorImpl.create(
+        val processor = DialogsProcessorImpl.create(
             scope = scope,
             userId = userId,
             handler = handler,
@@ -173,7 +173,7 @@ internal suspend fun testDialogWithRealLlm(
 }
 
 private suspend fun awaitDialogSnapshot(
-    processor: DialogProcessor<RealLlmState>,
+    processor: DialogsProcessor<RealLlmState>,
     dialogId: DialogId,
     completion: CompletableDeferred<DialogSnapshot<RealLlmState>>,
 ): DialogSnapshot<RealLlmState> = withTimeout(REAL_LLM_TIMEOUT_MILLIS) {

@@ -15,14 +15,14 @@ import org.hnau.ouroboros.dialog.api.DialogJson
 import org.hnau.ouroboros.dialog.api.handler.DialogHandler
 import org.hnau.ouroboros.dialog.api.message.DialogMessage
 import org.hnau.ouroboros.dialog.api.processor.Dialog
-import org.hnau.ouroboros.dialog.api.processor.DialogProcessor
+import org.hnau.ouroboros.dialog.api.processor.DialogsProcessor
 import org.hnau.ouroboros.dialog.api.processor.DialogSnapshot
 import org.hnau.ouroboros.dialog.api.storage.DialogStorage
 import org.hnau.ouroboros.dialog.api.transport.DialogTransport
 import org.hnau.ouroboros.dto.user.UserId
 import kotlin.coroutines.cancellation.CancellationException
 
-class DialogProcessorImpl<D> private constructor(
+class DialogsProcessorImpl<D> private constructor(
     private val scope: CoroutineScope,
     private val userId: UserId,
     private val handler: DialogHandler<D>,
@@ -32,13 +32,13 @@ class DialogProcessorImpl<D> private constructor(
     initialDialogs: Map<DialogId, DialogSnapshot<D>>,
 ) {
 
-    private val sessionsState: MutableStateFlow<Map<DialogId, DialogSession<D>>> = MutableStateFlow(emptyMap())
+    private val processorsState: MutableStateFlow<Map<DialogId, DialogProcessor<D>>> = MutableStateFlow(emptyMap())
 
     private val appendMutex = Mutex()
 
     init {
         initialDialogs.forEach { (dialogId, dialog) ->
-            createSession(
+            createProcessor(
                 dialogId = dialogId,
                 dialog = dialog,
             )
@@ -46,12 +46,12 @@ class DialogProcessorImpl<D> private constructor(
     }
 
     private val active: StateFlow<Map<DialogId, Dialog<D>>> = derivedStateFlowOf(scope) {
-        sessionsState.state.entries.associate { entry ->
+        processorsState.state.entries.associate { entry ->
             entry.key to entry.value.api
         }
     }
 
-    val api: DialogProcessor<D> = DialogProcessor(
+    val api: DialogsProcessor<D> = DialogsProcessor(
         active = active,
         startDialog = ::startDialog,
         appendMessage = ::appendMessage,
@@ -75,7 +75,7 @@ class DialogProcessorImpl<D> private constructor(
         if (!lastMessage.value.isActive()) {
             return dialogId
         }
-        createSession(
+        createProcessor(
             dialogId = dialogId,
             dialog = DialogSnapshot(
                 state = state,
@@ -90,12 +90,12 @@ class DialogProcessorImpl<D> private constructor(
         message: DialogMessage,
     ) {
         while (true) {
-            if (sessionsState.value[dialogId] != null) {
-                sessionsState.first { sessions -> sessions[dialogId] == null }
+            if (processorsState.value[dialogId] != null) {
+                processorsState.first { processors -> processors[dialogId] == null }
                 continue
             }
             val appended = appendMutex.withLock {
-                if (sessionsState.value[dialogId] != null) {
+                if (processorsState.value[dialogId] != null) {
                     return@withLock false
                 }
                 resumeInactiveDialog(
@@ -126,7 +126,7 @@ class DialogProcessorImpl<D> private constructor(
         if (!timestampedMessage.value.isActive()) {
             return
         }
-        createSession(
+        createProcessor(
             dialogId = dialogId,
             dialog = DialogSnapshot(
                 state = state,
@@ -135,11 +135,11 @@ class DialogProcessorImpl<D> private constructor(
         )
     }
 
-    private fun createSession(
+    private fun createProcessor(
         dialogId: DialogId,
         dialog: DialogSnapshot<D>,
     ) {
-        DialogSession(
+        DialogProcessor(
             scope = scope,
             dialogId = dialogId,
             handler = handler,
@@ -147,14 +147,14 @@ class DialogProcessorImpl<D> private constructor(
             storage = storage,
             maxIterations = maxIterations,
             initialDialog = dialog,
-            register = { session ->
-                sessionsState.update { sessions -> sessions + (dialogId to session) }
+            register = { processor ->
+                processorsState.update { processors -> processors + (dialogId to processor) }
             },
-            onCompleted = { completedSession ->
-                sessionsState.update { sessions ->
-                    (sessions[dialogId] === completedSession).foldBoolean(
-                        ifTrue = { sessions - dialogId },
-                        ifFalse = { sessions },
+            onCompleted = { completedProcessor ->
+                processorsState.update { processors ->
+                    (processors[dialogId] === completedProcessor).foldBoolean(
+                        ifTrue = { processors - dialogId },
+                        ifFalse = { processors },
                     )
                 }
             },
@@ -184,7 +184,7 @@ class DialogProcessorImpl<D> private constructor(
             transport: DialogTransport,
             storage: DialogStorage,
             maxIterations: Int = Int.MAX_VALUE,
-        ): DialogProcessor<D> {
+        ): DialogsProcessor<D> {
             val records = storage.readDialogRecords(userId)
             val initial = records.entries.fold(
                 initial = emptyMap<DialogId, DialogSnapshot<D>>(),
@@ -212,7 +212,7 @@ class DialogProcessorImpl<D> private constructor(
                     )
                 )
             }
-            return DialogProcessorImpl(
+            return DialogsProcessorImpl(
                 scope = scope,
                 userId = userId,
                 handler = handler,

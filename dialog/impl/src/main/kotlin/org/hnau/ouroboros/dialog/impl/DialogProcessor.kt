@@ -14,7 +14,7 @@ import org.hnau.ouroboros.dialog.api.processor.DialogState
 import org.hnau.ouroboros.dialog.api.storage.DialogStorage
 import org.hnau.ouroboros.dialog.api.transport.DialogTransport
 
-internal class DialogSession<D>(
+internal class DialogProcessor<D>(
     private val scope: CoroutineScope,
     private val dialogId: DialogId,
     private val handler: DialogHandler<D>,
@@ -22,8 +22,8 @@ internal class DialogSession<D>(
     private val storage: DialogStorage,
     private val maxIterations: Int,
     initialDialog: DialogSnapshot<D>,
-    register: (DialogSession<D>) -> Unit,
-    private val onCompleted: suspend (DialogSession<D>) -> Unit,
+    register: (DialogProcessor<D>) -> Unit,
+    private val onCompleted: suspend (DialogProcessor<D>) -> Unit,
 ) {
 
     private val state: MutableStateFlow<DialogState<D>> =

@@ -29,7 +29,7 @@ class Dialog<D>(
     val state: StateFlow<DialogState<D>>,
 )
 
-class DialogProcessor<D>(
+class DialogsProcessor<D>(
     val active: StateFlow<Map<DialogId, Dialog<D>>>,
     val startDialog: suspend (
         state: D,
